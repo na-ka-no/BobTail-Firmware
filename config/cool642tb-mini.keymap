@@ -10,9 +10,20 @@
 #define SCROLL 5
 #define NUM 6
 
+/*
+ * &mt / &lt は、設定アプリから長押しの時間などを変えられる hold-tap（nakano,behavior-hold-tap）で動かす。
+ * 中身は ZMK 本体の hold-tap と同じで、ここに書いた値が既定値になる（アプリの「既定に戻す」でこの値に戻る）。
+ * 自分で hold-tap を追加するときも compatible = "nakano,behavior-hold-tap" にすること
+ * （zmk,behavior-hold-tap と混ぜるとビルドエラーで知らせる）。
+ */
 &mt {
+    compatible = "nakano,behavior-hold-tap";
     flavor = "balanced";
     quick-tap-ms = <0>;
+};
+
+&lt {
+    compatible = "nakano,behavior-hold-tap";
 };
 
 / {

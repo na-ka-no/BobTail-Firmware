@@ -111,6 +111,7 @@
   </div>
   <nav id="tabs">
     <button data-tab="km" class="active">キーマップ</button>
+    <button data-tab="ht">長押し</button>
     <button data-tab="tb">トラックボール</button>
     <button data-tab="enc">エンコーダー</button>
     <button data-tab="combo">コンボ</button>
@@ -171,6 +172,28 @@
     </div>
   </section>
 
+  <!-- 長押し（hold-tap） -->
+  <section class="tab" id="tab-ht">
+    <div class="card">
+      <h2>長押しの判定</h2>
+      <p class="desc">「タップと長押しで動作が変わるキー」（例：タップで A、長押しで Win）の判定のしかたを変えます。キーマップで <code>&amp;mt</code> や <code>&amp;lt</code> を使っているキーが対象です。変更はすぐ反映され、キーボードに保存されます。</p>
+      <div id="htNone" class="note" hidden></div>
+    </div>
+    <div id="htList"></div>
+    <div class="card">
+      <h2>判定の方式の違い</h2>
+      <table class="jis-table" style="text-align:left">
+        <tr><th>方式</th><th style="text-align:left">長押しになるとき</th></tr>
+        <tr><td>長押し優先</td><td style="text-align:left">長押しの時間を過ぎたとき、または押している間にほかのキーを押したとき</td></tr>
+        <tr><td>バランス</td><td style="text-align:left">長押しの時間を過ぎたとき、または押している間にほかのキーを<b>押して離した</b>とき</td></tr>
+        <tr><td>タップ優先</td><td style="text-align:left">長押しの時間を過ぎたときだけ</td></tr>
+        <tr><td>割り込みで長押し</td><td style="text-align:left">押している間にほかのキーを押したときだけ（時間では長押しにならない）</td></tr>
+      </table>
+      <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">速く打ったときに長押し扱いになって困る場合は、長押しの時間を長くするか、「バランス」や「タップ優先」にします。逆に長押しが効きにくい場合は、時間を短くします。</p>
+      <div class="ctl" style="margin-top:10px"><button class="danger" id="htResetAll">すべてキーマップの既定に戻す</button></div>
+    </div>
+  </section>
+
   <!-- トラックボール -->
   <section class="tab" id="tab-tb">
     <div class="card">
@@ -194,12 +217,14 @@
         <div><div class="lbl">見え方の良さ（SQUAL）</div><div class="num" id="tbqSq">–</div><div class="bar2"><i id="tbqSqBar"></i></div><div class="lbl" id="tbqSqRange"></div></div>
         <div><div class="lbl">明るさの足りなさ（シャッター）</div><div class="num" id="tbqSh">–</div><div class="lbl" id="tbqShMax"></div></div>
         <div><div class="lbl">読み取り</div><div class="num" id="tbqReads">–</div><div class="lbl" id="tbqDrop"></div></div>
+        <div><div class="lbl">画像の明るさ（画素の平均）</div><div class="num" id="tbqPix">–</div><div class="bar2"><i id="tbqPixBar"></i></div><div class="lbl" id="tbqPixRange"></div></div>
         <div><div class="lbl">賢い補正</div><div class="num" id="tbqSmart">–</div><div class="lbl">暗い・遠いと判断したらオン</div></div>
       </div>
       <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">数字の見方</summary>
         <p style="font-size:13px;margin:6px 0">
         <b>SQUAL</b> はセンサーがボールの表面に見つけた模様の多さです。大きいほどよく見えています。転がしているときに値が小さく揺れる・ときどき 0 近くまで下がるなら、距離が合っていないか、ボールの表面が見えにくい材質です。<br>
         <b>シャッター</b> は1枚撮るのにかけた時間で、大きいほど暗い（光が返ってこない＝遠い、または光を吸う・透ける材質）ことを表します。<br>
+        <b>画像の明るさ</b> はセンサーが撮った画像の画素の値の平均（と最小〜最大）です。センサーは暗いとシャッターを長くして明るさを保とうとするので（ほかの PixArt のセンサーと同じ仕組みと考えられます）、シャッターと合わせて見てください。<br>
         数値の目安はデータシートが公開されていないため示せません。<b>今うまく動いている組み合わせの値を基準に</b>、比べて使ってください。</p>
       </details>
       <div class="row" style="margin-top:6px"><label class="name">賢い補正</label>
@@ -314,7 +339,7 @@
   <section class="tab" id="tab-misc">
     <div class="card">
       <h2>バックアップ</h2>
-      <p class="desc">設定とコンボをファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
+      <p class="desc">設定・コンボ・長押しの判定をファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
       <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
     </div>
     <div class="card">
@@ -422,7 +447,7 @@ long/umd/index.js:
    キーボードの情報（このファームの構成）
    ========================================================================= */
 const PROTOCOL_MIN = 2;
-const PROTOCOL_STUDIO = 3; // この版数から：キーマップの編集・センサーの見え方
+const PROTOCOL_STUDIO = 3; // この版数から：キーマップの編集・センサーの見え方（版数 4 から：長押しの判定・画像の明るさ）
 const HID_FILTER = { usagePage: 0xFF4E, usage: 0x01 };
 const REPORT_SIZE = 32;
 const LAYER_NAMES = ['ベース', 'FUNCTION', 'NUM', 'ARROW', 'MOUSE', 'SCROLL', 'レイヤー6', 'レイヤー7'];
@@ -578,6 +603,7 @@ async function loadAll() {
   const mm = mx && mx.match(/^ok combo max (\d+) (\d+)$/);
   if (mm) { state.comboMax = Number(mm[1]); $('comboMax').textContent = mm[1]; }
   await loadCombos();
+  await ht.load();
   toast('読み込みました');
 }
 
@@ -787,7 +813,8 @@ $('comboReset').onclick = async () => {
    ========================================================================= */
 $('backup').onclick = () => {
   const data = { app: 'nakano-keyboard-settings', version: 1, keyboard: state.name, saved: new Date().toISOString(), settings: state.values, txpwr: state.txpwr,
-                 combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })) };
+                 combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })),
+                 holdTaps: ht.items.map(it => ({ name: it.name, ...it.now })) };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `${state.name}-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -801,6 +828,7 @@ $('restoreFile').onchange = async e => {
   for (const [k, v] of Object.entries(d.settings || {})) if (k in state.values) await link.cmd(`set ${k} ${v}`);
   if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
   for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
+  for (const h of d.holdTaps || []) { const it = ht.items.find(x => x.name === h.name); if (it) await link.cmd(`ht set ${it.i} ${h.term} ${h.quick} ${h.idle} ${h.flavor}`); }
   for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
   await loadAll(); toast('戻しました');
 };
@@ -827,9 +855,14 @@ const tbq = {
   async tick() {
     if (!link) return this.stop();
     const r = await link.cmd('tbq', 1500, true);
-    const m = r && r.match(/^ok tbq (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)$/);
+    const m = r && r.match(/^ok tbq (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)(?: (-?\d+) (-?\d+) (-?\d+))?$/);
     if (m) {
-      const [sq, sh, mn, mx, shmax, reads, dropped, smart] = m.slice(1).map(Number);
+      const [sq, sh, mn, mx, shmax, reads, dropped, smart] = m.slice(1, 9).map(Number);
+      const pix = m[9] === undefined ? null : m.slice(9, 12).map(Number);
+      if (pix && pix[0] >= 0) {
+        $('tbqPix').textContent = pix[0]; $('tbqPixBar').style.width = Math.min(100, pix[0] / 2.55) + '%';
+        $('tbqPixRange').textContent = `いまの画像の最小 ${pix[2]} ／ 最大 ${pix[1]}（0〜255）`;
+      } else { $('tbqPix').textContent = pix ? '読めません' : '–'; $('tbqPixRange').textContent = pix ? '' : 'ファームが古いため表示できません'; }
       this.total.reads += reads; this.total.dropped += dropped;
       if (reads) { this.total.min = Math.min(this.total.min, mn); this.total.max = Math.max(this.total.max, mx); this.total.shmax = Math.max(this.total.shmax, shmax); }
       $('tbqSq').textContent = reads ? `${mn}〜${mx}` : `${sq}`;
@@ -1222,6 +1255,90 @@ function syncLayerNames() {
   drawSel();
   renderCombos();
 }
+
+/* =========================================================================
+   長押し（hold-tap）の判定
+   ========================================================================= */
+const HT_FLAVORS = ['長押し優先', 'バランス', 'タップ優先', '割り込みで長押し'];
+const HT_NAMES = { 'Mod-Tap': 'タップでキー／長押しで修飾キー（&mt）', 'Layer-Tap': 'タップでキー／長押しでレイヤー（&lt）' };
+const ht = {
+  items: [],
+  async load() {
+    this.items = [];
+    $('htList').innerHTML = '';
+    if (state.proto < 4) { $('htNone').hidden = false; $('htNone').textContent = 'キーボードのファームが古いため、この設定は使えません。新しいファームを書き込んでください。'; return; }
+    const c = await link.cmd('ht count');
+    const n = Number((c || '').match(/^ok ht count (\d+)$/)?.[1] ?? 0);
+    if (!n) { $('htNone').hidden = false; $('htNone').textContent = '変えられる長押しのキーがありません（キーマップの hold-tap の compatible が nakano,behavior-hold-tap になっているか確認してください）。'; return; }
+    $('htNone').hidden = true;
+    for (let i = 0; i < n; i++) { const it = this.parse(await link.cmd(`ht get ${i}`)); if (it) this.items.push(it); }
+    this.render();
+  },
+  parse(r) {
+    const m = r && r.match(/^ok ht (\d+) (-?\d+) (-?\d+) (-?\d+) (\d+) (-?\d+) (-?\d+) (-?\d+) (\d+) (\S+) (.*)$/);
+    if (!m) return null;
+    const v = m.slice(1, 10).map(Number);
+    return { i: v[0], now: { term: v[1], quick: v[2], idle: v[3], flavor: v[4] }, def: { term: v[5], quick: v[6], idle: v[7], flavor: v[8] }, name: m[10], display: m[11] };
+  },
+  render() {
+    const box = $('htList'); box.innerHTML = '';
+    this.items.forEach(it => {
+      const card = document.createElement('div'); card.className = 'card';
+      const title = HT_NAMES[it.display] ?? it.display;
+      const same = JSON.stringify(it.now) === JSON.stringify(it.def);
+      const fmtOff = v => v <= 0 ? '使わない' : `${v} ms`;
+      card.innerHTML = `<h2></h2><p class="desc"></p>
+        <div class="row"><label class="name">長押しとみなす時間</label>
+          <div class="ctl"><input type="range" min="50" max="1000" step="10" data-f="term"><span class="val" data-v="term"></span></div>
+          <div class="help">これより長く押したら長押し。短くすると長押しが効きやすく、長くするとタップが安定します。</div></div>
+        <div class="row"><label class="name">判定の方式</label>
+          <div class="ctl"><select data-f="flavor">${HT_FLAVORS.map((f, k) => `<option value="${k}">${f}</option>`).join('')}</select></div>
+          <div class="help">下の「判定の方式の違い」を参照。</div></div>
+        <div class="row"><label class="name">押し直しはタップ</label>
+          <div class="ctl"><input type="range" min="0" max="500" step="10" data-f="quick"><span class="val" data-v="quick"></span></div>
+          <div class="help">タップしたあと、この時間内に同じキーを押して押し続けると、長押しではなく「タップの押しっぱなし」になります（同じ文字の連続入力向け）。</div></div>
+        <div class="row"><label class="name">打鍵中はタップ</label>
+          <div class="ctl"><input type="range" min="0" max="500" step="10" data-f="idle"><span class="val" data-v="idle"></span></div>
+          <div class="help">ほかのキーを打ってからこの時間内に押したら、必ずタップにします（速く文字を打っているときの誤判定を防ぐ）。</div></div>
+        <div class="ctl" style="margin-top:6px"><span style="font-size:12.5px;color:var(--mut)"></span><span class="spacer"></span><button data-reset>このキーを既定に戻す</button></div>`;
+      card.querySelector('h2').textContent = title;
+      card.querySelector('.desc').textContent = `キーボード内の名前: ${it.name}`;
+      const show = () => {
+        card.querySelector('[data-v="term"]').textContent = `${it.now.term} ms`;
+        card.querySelector('[data-v="quick"]').textContent = fmtOff(it.now.quick);
+        card.querySelector('[data-v="idle"]').textContent = fmtOff(it.now.idle);
+      };
+      card.querySelector('[data-f="term"]').value = it.now.term;
+      card.querySelector('[data-f="flavor"]').value = it.now.flavor;
+      card.querySelector('[data-f="quick"]').value = Math.max(0, it.now.quick);
+      card.querySelector('[data-f="idle"]').value = Math.max(0, it.now.idle);
+      card.querySelector('.ctl:last-child span').textContent = same ? 'キーマップの既定のまま' :
+        `既定: ${it.def.term} ms・${HT_FLAVORS[it.def.flavor]}・押し直し ${fmtOff(it.def.quick)}・打鍵中 ${fmtOff(it.def.idle)}`;
+      card.querySelector('[data-reset]').disabled = same;
+      show();
+      card.querySelectorAll('input[type=range]').forEach(el => el.addEventListener('input', () => {
+        const f = el.dataset.f, v = Number(el.value);
+        it.now[f] = (f !== 'term' && v === 0) ? (it.def[f] <= 0 ? it.def[f] : -1) : v; show();
+      }));
+      card.querySelectorAll('[data-f]').forEach(el => el.addEventListener('change', () => {
+        if (el.dataset.f === 'flavor') it.now.flavor = Number(el.value);
+        this.save(it);
+      }));
+      card.querySelector('[data-reset]').onclick = () => { it.now = { ...it.def }; this.save(it); };
+      box.append(card);
+    });
+  },
+  async save(it) {
+    const r = await link.cmd(`ht set ${it.i} ${it.now.term} ${it.now.quick} ${it.now.idle} ${it.now.flavor}`);
+    const nit = this.parse(r);
+    if (nit) { Object.assign(it, nit); toast('保存しました'); } else toast('変更できませんでした');
+    this.render();
+  },
+};
+$('htResetAll').onclick = async () => {
+  if (!confirm('長押しの設定を、すべてキーマップに書かれた既定値に戻しますか？')) return;
+  const r = await link.cmd('ht reset'); if (r && r.startsWith('ok')) { await ht.load(); toast('既定に戻しました'); }
+};
 
 /* =========================================================================
    画面の切り替えなど

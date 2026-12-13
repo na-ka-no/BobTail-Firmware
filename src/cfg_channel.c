@@ -16,6 +16,9 @@
 #include "cfg_channel.h"
 #include "cfg_settings.h"
 #include "combo_rt.h"
+#include "hold_tap_rt.h"
+
+static void handle_ht_cmd(char *args, char *reply, size_t size);
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -254,12 +257,80 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 
+    if (!strncmp(cmd, "ht ", 3)) {
+        handle_ht_cmd(cmd + 3, reply, reply_size);
+        return;
+    }
+
     if (!strncmp(cmd, "combo ", 6)) {
         handle_combo_cmd(cmd + 6, reply, reply_size);
         return;
     }
 
     snprintf(reply, reply_size, "err unknown command");
+}
+
+/* ---- 長押し（hold-tap）：ht count / ht get <i> / ht set <i> <時間> <連打> <直前> <方式> / ht reset ---- */
+static void format_ht(int i, char *reply, size_t size) {
+    struct nakano_ht_params now, def;
+    const char *name, *display;
+    if (nakano_ht_get(i, &now, &def, &name, &display)) {
+        snprintf(reply, size, "err ht index");
+        return;
+    }
+    snprintf(reply, size, "ok ht %d %d %d %d %d %d %d %d %d %s %s", i, (int)now.tapping_term_ms,
+             (int)now.quick_tap_ms, (int)now.require_prior_idle_ms, (int)now.flavor,
+             (int)def.tapping_term_ms, (int)def.quick_tap_ms, (int)def.require_prior_idle_ms,
+             (int)def.flavor, name, display);
+}
+
+static void handle_ht_cmd(char *args, char *reply, size_t size) {
+    if (!strcmp(args, "count")) {
+        snprintf(reply, size, "ok ht count %d", nakano_ht_count());
+        return;
+    }
+    if (!strcmp(args, "reset")) {
+        nakano_ht_reset_all();
+        snprintf(reply, size, "ok ht reset");
+        return;
+    }
+    char *saveptr;
+    char *verb = strtok_r(args, " ", &saveptr);
+    char *idx = strtok_r(NULL, " ", &saveptr);
+    if (!verb || !idx) {
+        snprintf(reply, size, "err ht syntax");
+        return;
+    }
+    int i = atoi(idx);
+    if (!strcmp(verb, "get")) {
+        format_ht(i, reply, size);
+        return;
+    }
+    if (!strcmp(verb, "set")) {
+        long v[4];
+        for (int k = 0; k < 4; k++) {
+            char *t = strtok_r(NULL, " ", &saveptr);
+            char *end;
+            if (!t) {
+                snprintf(reply, size, "err ht set needs 4 values");
+                return;
+            }
+            v[k] = strtol(t, &end, 10);
+            if (*end) {
+                snprintf(reply, size, "err ht bad number");
+                return;
+            }
+        }
+        struct nakano_ht_params p = {.tapping_term_ms = v[0], .quick_tap_ms = v[1],
+                                     .require_prior_idle_ms = v[2], .flavor = v[3]};
+        if (nakano_ht_set(i, &p)) {
+            snprintf(reply, size, "err ht out of range");
+            return;
+        }
+        format_ht(i, reply, size);
+        return;
+    }
+    snprintf(reply, size, "err ht syntax");
 }
 
 static void send_reply(struct nakano_cfg_channel *ch, const char *reply) {

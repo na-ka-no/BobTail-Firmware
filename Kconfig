@@ -17,6 +17,25 @@ config NAKANO_SETTINGS
 
 if NAKANO_SETTINGS
 
+# 実行中に時間を変えられる hold-tap（hold_tap_rt.c）。ZMK 本体の同名の設定と同じ意味・既定値
+config NAKANO_HOLD_TAP_MAX_HELD
+    int "Hold-tap: max simultaneously held"
+    default 10
+    depends on NAKANO_SETTINGS
+
+config NAKANO_HOLD_TAP_MAX_CAPTURED_EVENTS
+    int "Hold-tap: max captured events while undecided"
+    default 40
+    depends on NAKANO_SETTINGS
+
+config NAKANO_HOLD_TAP_TEST_TERM_MS
+    int "Test only: override all hold-tap terms at boot"
+    default 0
+    depends on NAKANO_SETTINGS
+    help
+      試験用（tests/hold-tap-runtime）。0 以外なら、起動時にすべての hold-tap の長押し時間を
+      この値に変える（設定アプリから変えたときと同じ関数を通す）。普段は 0 のまま。
+
 config NAKANO_HOST_JIS_DEFAULT
     int "Default for host.jis (0 = US host, 1 = JIS host)"
     default 0

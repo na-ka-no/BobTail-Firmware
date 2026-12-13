@@ -83,9 +83,13 @@ int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
         /* センサーの見え方（前回の tbq 以降）。設定アプリのメーター用 */
         struct pmw3610_quality q;
         pmw3610_diag_take_quality(trackball, &q);
-        snprintf(reply, size, "ok tbq %u %u %u %u %u %u %u %d", q.squal, q.shutter, q.squal_min,
-                 q.squal_max, q.shutter_max, (unsigned)q.reads, (unsigned)q.dropped,
-                 q.smart_active ? 1 : 0);
+        /* 画素の明るさ（読めなければ -1）。この命令はシステムのワークキューで動くので、
+         * センサーの動きの読み取りと重ならない */
+        uint8_t avg = 0, mx = 0, mn = 0;
+        bool pix_ok = pmw3610_diag_read_pixels(trackball, &avg, &mx, &mn) == 0;
+        snprintf(reply, size, "ok tbq %u %u %u %u %u %u %u %d %d %d %d", q.squal, q.shutter,
+                 q.squal_min, q.squal_max, q.shutter_max, (unsigned)q.reads, (unsigned)q.dropped,
+                 q.smart_active ? 1 : 0, pix_ok ? avg : -1, pix_ok ? mx : -1, pix_ok ? mn : -1);
         return 0;
     }
     if (!strcmp(cmd, "tbinit")) {

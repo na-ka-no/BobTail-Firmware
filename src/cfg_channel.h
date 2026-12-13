@@ -12,7 +12,12 @@
  *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
  *   tbinit                      トラックボールの起動処理をやり直す（診断用）
  *   tbq                         ok tbq <SQUAL> <シャッター> <SQUAL最小> <最大> <シャッター最大> <読み取り回数> <捨てた回数> <賢い補正中>
- *                               （前回の tbq 以降の値。版数 3 から）
+ *                               <画素の平均> <最大> <最小>（-1 = 読めない）
+ *                               （前回の tbq 以降の値。版数 3 から。画素は版数 4 から）
+ *   ht count                    ok ht count <数>（長押し判定のある動作 nakano,behavior-hold-tap の数。版数 4 から）
+ *   ht get <i>                  ok ht <i> <時間> <連打> <直前> <方式> <既定の時間> <既定の連打> <既定の直前> <既定の方式> <名前> <表示名>
+ *   ht set <i> <時間> <連打> <直前> <方式>   変えて保存（ms。-1 = 使わない。方式 0〜3）→ ht get と同じ返事
+ *   ht reset                    すべてキーマップの既定値に戻す
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
  *   それ以外                    err <理由>

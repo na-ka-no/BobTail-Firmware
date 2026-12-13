@@ -9,25 +9,41 @@ endif()
 # キー入力の通知を受け取る順番が大事なので、別ライブラリではなくアプリ本体（app）に組み込む。
 # ZMK はリスナー（通知の受け手）を「リンクされる順」に呼ぶ。
 #   - jis.c       … PC に送る直前（hid_listener）より前に動く必要がある → 先頭に置く
+#   - hold_tap_rt.c … ZMK 本体の hold-tap と同じ場所（behavior_sticky_key.c の直前）に差し込む
 #   - combo_rt.c  … ZMK 本体のコンボと同じく「hold-tap の後、keymap の前」に置く必要がある
 #                   → ZMK の src/keymap.c の直前に差し込む（下の関数）
 # ---------------------------------------------------------------------------
-function(nakano_place_combo_source)
-  get_property(combo_src GLOBAL PROPERTY NAKANO_COMBO_SRC)
+# app の SOURCES の中で、anchors のうち最初に見つかったファイルの直前に src を差し込む
+function(nakano_insert_before src what)
+  set(anchors ${ARGN})
   get_target_property(srcs app SOURCES)
   set(out "")
   set(done FALSE)
-  foreach(s IN LISTS srcs)
-    if(NOT done AND s MATCHES "(^|/)src/keymap\\.c$")
-      list(APPEND out ${combo_src})
-      set(done TRUE)
+  foreach(anchor IN LISTS anchors)
+    if(done)
+      break()
     endif()
-    list(APPEND out ${s})
+    set(out "")
+    foreach(s IN LISTS srcs)
+      if(NOT done AND s MATCHES "(^|/)${anchor}$")
+        list(APPEND out ${src})
+        set(done TRUE)
+      endif()
+      list(APPEND out ${s})
+    endforeach()
   endforeach()
   if(NOT done)
-    message(FATAL_ERROR "nakano: ZMK の src/keymap.c が見つからないため、コンボの処理を正しい順番に置けません")
+    message(FATAL_ERROR "nakano: ZMK の ${anchors} が見つからないため、${what}の処理を正しい順番に置けません")
   endif()
   set_property(TARGET app PROPERTY SOURCES ${out})
+endfunction()
+
+function(nakano_place_sources)
+  # hold-tap … ZMK 本体の behavior_hold_tap.c があった場所（sticky_key / caps_word の直前）
+  nakano_insert_before(${NAKANO_SRC_DIR}/src/hold_tap_rt.c "hold-tap"
+    "src/behaviors/behavior_sticky_key\\.c" "src/behaviors/behavior_caps_word\\.c")
+  # コンボ … ZMK 本体のコンボと同じく hold-tap の後、keymap の前
+  nakano_insert_before(${NAKANO_SRC_DIR}/src/combo_rt.c "コンボ" "src/keymap\\.c")
 endfunction()
 
 if(CONFIG_NAKANO_SETTINGS)
@@ -37,8 +53,8 @@ if(CONFIG_NAKANO_SETTINGS)
     src/tb_settings.c
     src/enc_behavior.c
   )
-  set_property(GLOBAL PROPERTY NAKANO_COMBO_SRC ${CMAKE_CURRENT_LIST_DIR}/src/combo_rt.c)
-  cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_combo_source)
+  set(NAKANO_SRC_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE INTERNAL "")
+  cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_sources)
 endif()
 
 if(CONFIG_NAKANO_CONFIG)
