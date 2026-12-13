@@ -5,25 +5,25 @@
 ---
 include:
   # cool642tb-mini
-  - board: seeeduino_xiao_ble
+  - board: xiao_ble//zmk
     shield: cool642tb-mini_R
     snippet: studio-rpc-usb-uart
     artifact-name: cool642tb-mini_R
   # BobTail
-  - board: seeeduino_xiao_ble
+  - board: xiao_ble//zmk
     shield: cool642tb-mini_R
     snippet: studio-rpc-usb-uart
     cmake-args: -DCONFIG_ZMK_KEYBOARD_NAME=\"BobTail\"
     artifact-name: BobTail_R
   # BobTailESC
-  - board: seeeduino_xiao_ble
+  - board: xiao_ble//zmk
     shield: cool642tb-mini_R
     snippet: studio-rpc-usb-uart
     cmake-args: -DCONFIG_ZMK_KEYBOARD_NAME=\"BobTailESC\"
     artifact-name: BobTailESC_R
   # 左手（サブ側）は3機種共通
-  - board: seeeduino_xiao_ble
+  - board: xiao_ble//zmk
     shield: cool642tb-mini_L
     artifact-name: cool642tb-mini_L
-  - board: seeeduino_xiao_ble
+  - board: xiao_ble//zmk
     shield: settings_reset

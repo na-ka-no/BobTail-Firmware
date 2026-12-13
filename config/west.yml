@@ -8,13 +8,14 @@ manifest:
   projects:
     - name: zmk
       remote: zmkfirmware  # 本家ZMK
-      # 以前使っていたフォーク（na-ka-no/zmk の for-cool642tb_mini）の分岐元と同じ、本家mainのコミット。
-      # フォークでの変更（電池残量の計算式）はこのリポジトリのモジュール側に移した。
-      revision: 0b5a103c187ad337b9f50d824667866c4d7252e1
+      # 本家mainのコミットに固定（2026-12-06、Zephyr 4.1版）。
+      # 更新するときは、ここと .github/workflows/build.yml の両方を同じコミットに揃える。
+      revision: 603bc3c75759ae59ead26d7e772f91157833a2e8
       import: app/west.yml
     - name: zmk-pmw3610-driver
       remote: na-ka-no
-      revision: main
+      # Zephyr 4.1 対応ブランチ（標準ドライバとの名前の衝突を避けるため compatible を nakano,pmw3610 に変更）
+      revision: zephyr-4.1
 
   self:
     path: config

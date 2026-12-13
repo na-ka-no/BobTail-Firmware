@@ -1,6 +1,11 @@
 #include <dt-bindings/zmk/matrix_transform.h>
 #include <physical_layouts.dtsi>
 
+/* NFC用のピン(P0.09 / P0.10)を通常のGPIOとして使う（旧 CONFIG_NFCT_PINS_AS_GPIOS の置き換え） */
+&uicr {
+    nfct-pins-as-gpios;
+};
+
 / {
     chosen {
         zmk,physical-layout = &roba_physical_layout;
