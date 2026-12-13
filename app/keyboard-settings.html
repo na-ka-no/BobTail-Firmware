@@ -77,6 +77,27 @@
   code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
   .jis-table { border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   .jis-table td, .jis-table th { border: 1px solid var(--line); padding: 3px 9px; text-align: center; }
+  /* キーマップ */
+  .km-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .km-layers { display: flex; gap: 4px; flex-wrap: wrap; }
+  .km-layers button { border-radius: 999px; padding: 4px 12px; font-size: 13.5px; }
+  .km-layers button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .km-unsaved { background: var(--acc-weak); border: 1px solid var(--acc); border-radius: 10px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 13.5px; }
+  .kmap { position: relative; margin: 6px auto 8px; }
+  .kmap .k { flex-direction: column; font-size: 12px; }
+  .kmap .k .main { font-weight: 600; font-size: 12.5px; word-break: break-all; }
+  .kmap .k .sub { font-size: 10px; color: var(--mut); margin-top: 1px; word-break: break-all; }
+  .kmap .k.trans .main { color: var(--mut); font-weight: 400; }
+  .kmap .k.sel .sub { color: #fff; }
+  .km-edit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+  .km-edit .row:first-of-type { border-top: 0; }
+  .km-filter { width: 150px; }
+  .meter { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+  .meter > div { background: var(--bg); border-radius: 10px; padding: 8px 12px; }
+  .meter .lbl { font-size: 12px; color: var(--mut); }
+  .meter .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .meter .bar2 { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .meter .bar2 > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .2s; }
 </style>
 </head>
 <body>
@@ -89,7 +110,8 @@
     <button id="disconnect" hidden>切断</button>
   </div>
   <nav id="tabs">
-    <button data-tab="tb" class="active">トラックボール</button>
+    <button data-tab="km" class="active">キーマップ</button>
+    <button data-tab="tb">トラックボール</button>
     <button data-tab="enc">エンコーダー</button>
     <button data-tab="combo">コンボ</button>
     <button data-tab="host">入力（US / JIS）</button>
@@ -107,8 +129,50 @@
   </div>
 
   <div id="app" hidden>
+  <!-- キーマップ（ZMK Studio と同じ仕組みで読み書きする） -->
+  <section class="tab active" id="tab-km">
+    <div id="kmNotReady" class="card">
+      <h2>キーマップ</h2>
+      <p class="desc" id="kmNotReadyMsg">読み込み中…</p>
+      <button id="kmRetry" hidden>もう一度読み込む</button>
+    </div>
+    <div id="kmMain" hidden>
+      <div class="km-unsaved" id="kmUnsaved" hidden>
+        <span>変更はキーボードに反映済みですが、<b>まだ保存されていません</b>（電源を切ると元に戻ります）。</span>
+        <span class="spacer"></span>
+        <button id="kmDiscard">変更を取り消す</button>
+        <button class="primary" id="kmSave">保存する</button>
+      </div>
+      <div class="card">
+        <div class="km-bar">
+          <div class="km-layers" id="kmLayers"></div>
+          <span class="spacer"></span>
+          <select id="kmLayout" hidden></select>
+        </div>
+        <div id="kmap" class="kmap"></div>
+        <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。</div>
+        <div class="km-edit" id="kmEdit" hidden>
+          <div class="row"><label class="name" id="kmEditTitle">キー</label>
+            <div class="ctl"><select id="kmBeh"></select></div></div>
+          <div class="row" id="kmP1Row"><label class="name" id="kmP1Name">値</label><div class="ctl" id="kmP1"></div></div>
+          <div class="row" id="kmP2Row"><label class="name" id="kmP2Name">値</label><div class="ctl" id="kmP2"></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>レイヤー</h2>
+        <p class="desc">選んでいるレイヤーの名前・順番を変えたり、レイヤーを足したり消したりできます。</p>
+        <div class="ctl">
+          <input type="text" id="kmLayerName" style="width:180px"><button id="kmRename">名前を変える</button>
+          <button id="kmMoveL">← 前へ</button><button id="kmMoveR">後ろへ →</button>
+          <span class="spacer"></span>
+          <button id="kmAddLayer">レイヤーを追加</button><button class="danger" id="kmDelLayer">このレイヤーを消す</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- トラックボール -->
-  <section class="tab active" id="tab-tb">
+  <section class="tab" id="tab-tb">
     <div class="card">
       <h2>ポインタの動き</h2>
       <p class="desc">変更はすぐ反映され、キーボードに保存されます。</p>
@@ -121,6 +185,32 @@
       <div class="row"><label class="name">加速</label>
         <div class="ctl"><input type="range" data-key="tb.accel" min="0" max="10" step="1"><span class="val" data-show="tb.accel" data-fmt="accel"></span></div>
         <div class="help">速く転がしたときだけ大きく動かします。ゆっくり動かしたときの細かさは変わりません。</div></div>
+    </div>
+    <div class="card">
+      <h2>センサーの見え方（ボールの材質やセンサーとの距離に合わせる）</h2>
+      <p class="desc">センサーがボールの表面をどれだけはっきり見えているかを表示します。「測る」を押してボールを転がしてください。ケースの寸法やボールを変えたときの確認に使えます。</p>
+      <div class="ctl"><button id="tbqStart">測る</button><span id="tbqState" style="font-size:13px;color:var(--mut)"></span></div>
+      <div class="meter" id="tbqMeter" hidden>
+        <div><div class="lbl">見え方の良さ（SQUAL）</div><div class="num" id="tbqSq">–</div><div class="bar2"><i id="tbqSqBar"></i></div><div class="lbl" id="tbqSqRange"></div></div>
+        <div><div class="lbl">明るさの足りなさ（シャッター）</div><div class="num" id="tbqSh">–</div><div class="lbl" id="tbqShMax"></div></div>
+        <div><div class="lbl">読み取り</div><div class="num" id="tbqReads">–</div><div class="lbl" id="tbqDrop"></div></div>
+        <div><div class="lbl">賢い補正</div><div class="num" id="tbqSmart">–</div><div class="lbl">暗い・遠いと判断したらオン</div></div>
+      </div>
+      <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">数字の見方</summary>
+        <p style="font-size:13px;margin:6px 0">
+        <b>SQUAL</b> はセンサーがボールの表面に見つけた模様の多さです。大きいほどよく見えています。転がしているときに値が小さく揺れる・ときどき 0 近くまで下がるなら、距離が合っていないか、ボールの表面が見えにくい材質です。<br>
+        <b>シャッター</b> は1枚撮るのにかけた時間で、大きいほど暗い（光が返ってこない＝遠い、または光を吸う・透ける材質）ことを表します。<br>
+        数値の目安はデータシートが公開されていないため示せません。<b>今うまく動いている組み合わせの値を基準に</b>、比べて使ってください。</p>
+      </details>
+      <div class="row" style="margin-top:6px"><label class="name">賢い補正</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.smart"> 使う</label></div>
+        <div class="help">暗い・遠い面のとき、センサーの読み取り方を自動で切り替えます（ドライバに元からある機能。既定はオン）。</div></div>
+      <div class="row"><label class="name">見え方が悪いときの動きを捨てる</label>
+        <div class="ctl"><input type="range" data-key="tb.squal_min" min="0" max="150" step="1"><span class="val" data-show="tb.squal_min" data-fmt="off0"></span></div>
+        <div class="help">SQUAL がこの値より小さい読み取りの動きを無視します。ボールを持ち上げたとき・離れすぎたときの勝手な動きを止めます。「測る」で、ボールを外したときと転がしたときの値を見て、その間に設定してください。</div></div>
+      <div class="row"><label class="name">小さな動きを無視</label>
+        <div class="ctl"><input type="range" data-key="tb.jitter" min="0" max="30" step="1"><span class="val" data-show="tb.jitter" data-fmt="off0"></span></div>
+        <div class="help">止まっている状態から動かし始めるとき、0.15 秒以内の動きの合計がこの値を超えるまで動かしません。触っていないのにポインタがじわじわ動くときに使います。大きすぎると細かい操作がしにくくなります。</div></div>
     </div>
     <div class="card">
       <h2>オートマウスレイヤー</h2>
@@ -224,7 +314,7 @@
   <section class="tab" id="tab-misc">
     <div class="card">
       <h2>バックアップ</h2>
-      <p class="desc">設定とコンボをファイルに保存したり、ファイルから戻したりできます（キーマップ本体は ZMK Studio で管理します）。</p>
+      <p class="desc">設定とコンボをファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
       <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
     </div>
     <div class="card">
@@ -252,7 +342,7 @@
   <div class="head"><h3 id="comboDlgTitle">コンボの編集</h3></div>
   <div class="body">
     <p class="desc" style="margin:6px 0 4px;color:var(--mut);font-size:13px">同時に押すキーを、下の図から1〜4個選んでください（キーの文字はベースレイヤーのもの、左上の小さな数字はキーの番号）。</p>
-    <div id="kbd" class="kbd"></div>
+    <div id="kbd" class="kbd kmap"></div>
     <div class="row"><label class="name">押したときの動作</label>
       <div class="ctl">
         <select id="outType">
@@ -297,17 +387,48 @@
 
 <div id="toast"></div>
 
+<!-- BEGIN studio-client（生成物。studio-client/build.sh で作り直す） -->
+<script>
+/* @zmkfirmware/zmk-studio-ts-client 0.0.18 (MIT, ZMK Project), protobufjs (BSD-3-Clause), async-mutex (MIT) をまとめたもの */
+var ZmkStudio=(()=>{var Vt=Object.create;var En=Object.defineProperty;var qt=Object.getOwnPropertyDescriptor;var Yt=Object.getOwnPropertyNames;var Kt=Object.getPrototypeOf,Ft=Object.prototype.hasOwnProperty;var D=(e,n)=>()=>{try{return n||e((n={exports:{}}).exports,n),n.exports}catch(r){throw n=0,r}},Zt=(e,n)=>{for(var r in n)En(e,r,{get:n[r],enumerable:!0})},Fn=(e,n,r,a)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of Yt(n))!Ft.call(e,i)&&i!==r&&En(e,i,{get:()=>n[i],enumerable:!(a=qt(n,i))||a.enumerable});return e};var tn=(e,n,r)=>(r=e!=null?Vt(Kt(e)):{},Fn(n||!e||!e.__esModule?En(r,"default",{value:e,enumerable:!0}):r,e)),Wt=e=>Fn(En({},"__esModule",{value:!0}),e);var Wn=D((Ci,Zn)=>{"use strict";Zn.exports=Ht;function Ht(e,n){for(var r=new Array(arguments.length-1),a=0,i=2,t=!0;i<arguments.length;)r[a++]=arguments[i++];return new Promise(function(h,f){r[a]=function(l){if(t)if(t=!1,l)f(l);else{for(var I=new Array(arguments.length-1),S=0;S<I.length;)I[S++]=arguments[S];h.apply(null,I)}};try{e.apply(n||null,r)}catch(u){t&&(t=!1,f(u))}})}});var $n=D(Xn=>{"use strict";var Rn=Xn;Rn.length=function(n){var r=n.length;if(!r)return 0;for(var a=0;--r%4>1&&n.charAt(r)==="=";)++a;return Math.ceil(n.length*3)/4-a};var De=new Array(64),zn=new Array(123);for(j=0;j<64;)zn[De[j]=j<26?j+65:j<52?j+71:j<62?j-4:j-59|43]=j++;var j;Rn.encode=function(n,r,a){for(var i=null,t=[],s=0,h=0,f;r<a;){var u=n[r++];switch(h){case 0:t[s++]=De[u>>2],f=(u&3)<<4,h=1;break;case 1:t[s++]=De[f|u>>4],f=(u&15)<<2,h=2;break;case 2:t[s++]=De[f|u>>6],t[s++]=De[u&63],h=0;break}s>8191&&((i||(i=[])).push(String.fromCharCode.apply(String,t)),s=0)}return h&&(t[s++]=De[f],t[s++]=61,h===1&&(t[s++]=61)),i?(s&&i.push(String.fromCharCode.apply(String,t.slice(0,s))),i.join("")):String.fromCharCode.apply(String,t.slice(0,s))};var Hn="invalid encoding";Rn.decode=function(n,r,a){for(var i=a,t=0,s,h=0;h<n.length;){var f=n.charCodeAt(h++);if(f===61&&t>1)break;if((f=zn[f])===void 0)throw Error(Hn);switch(t){case 0:s=f,t=1;break;case 1:r[a++]=s<<2|(f&48)>>4,s=f,t=2;break;case 2:r[a++]=(s&15)<<4|(f&60)>>2,s=f,t=3;break;case 3:r[a++]=(s&3)<<6|f,t=0;break}}if(t===1)throw Error(Hn);return a-i};Rn.test=function(n){return/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(n)}});var jn=D((wi,Qn)=>{"use strict";Qn.exports=yn;function yn(){this._listeners=Object.create(null)}yn.prototype.on=function(n,r,a){return(this._listeners[n]||(this._listeners[n]=[])).push({fn:r,ctx:a||this}),this};yn.prototype.off=function(n,r){if(n===void 0)this._listeners=Object.create(null);else if(r===void 0)this._listeners[n]=[];else{var a=this._listeners[n];if(!a)return this;for(var i=0;i<a.length;)a[i].fn===r?a.splice(i,1):++i}return this};yn.prototype.emit=function(n){var r=this._listeners[n];if(r){for(var a=[],i=1;i<arguments.length;)a.push(arguments[i++]);for(i=0;i<r.length;)r[i].fn.apply(r[i++].ctx,a)}return this}});var or=D((bi,ar)=>{"use strict";ar.exports=er(er);function er(e){return typeof Float32Array<"u"?(function(){var n=new Float32Array([-0]),r=new Uint8Array(n.buffer),a=r[3]===128;function i(f,u,l){n[0]=f,u[l]=r[0],u[l+1]=r[1],u[l+2]=r[2],u[l+3]=r[3]}function t(f,u,l){n[0]=f,u[l]=r[3],u[l+1]=r[2],u[l+2]=r[1],u[l+3]=r[0]}e.writeFloatLE=a?i:t,e.writeFloatBE=a?t:i;function s(f,u){return r[0]=f[u],r[1]=f[u+1],r[2]=f[u+2],r[3]=f[u+3],n[0]}function h(f,u){return r[3]=f[u],r[2]=f[u+1],r[1]=f[u+2],r[0]=f[u+3],n[0]}e.readFloatLE=a?s:h,e.readFloatBE=a?h:s})():(function(){function n(a,i,t,s){var h=i<0?1:0;if(h&&(i=-i),i===0)a(1/i>0?0:2147483648,t,s);else if(isNaN(i))a(2143289344,t,s);else if(i>34028234663852886e22)a((h<<31|2139095040)>>>0,t,s);else if(i<11754943508222875e-54)a((h<<31|Math.round(i/1401298464324817e-60))>>>0,t,s);else{var f=Math.floor(Math.log(i)/Math.LN2),u=Math.round(i*Math.pow(2,-f)*8388608)&8388607;a((h<<31|f+127<<23|u)>>>0,t,s)}}e.writeFloatLE=n.bind(null,nr),e.writeFloatBE=n.bind(null,rr);function r(a,i,t){var s=a(i,t),h=(s>>31)*2+1,f=s>>>23&255,u=s&8388607;return f===255?u?NaN:h*(1/0):f===0?h*1401298464324817e-60*u:h*Math.pow(2,f-150)*(u+8388608)}e.readFloatLE=r.bind(null,tr),e.readFloatBE=r.bind(null,ir)})(),typeof Float64Array<"u"?(function(){var n=new Float64Array([-0]),r=new Uint8Array(n.buffer),a=r[7]===128;function i(f,u,l){n[0]=f,u[l]=r[0],u[l+1]=r[1],u[l+2]=r[2],u[l+3]=r[3],u[l+4]=r[4],u[l+5]=r[5],u[l+6]=r[6],u[l+7]=r[7]}function t(f,u,l){n[0]=f,u[l]=r[7],u[l+1]=r[6],u[l+2]=r[5],u[l+3]=r[4],u[l+4]=r[3],u[l+5]=r[2],u[l+6]=r[1],u[l+7]=r[0]}e.writeDoubleLE=a?i:t,e.writeDoubleBE=a?t:i;function s(f,u){return r[0]=f[u],r[1]=f[u+1],r[2]=f[u+2],r[3]=f[u+3],r[4]=f[u+4],r[5]=f[u+5],r[6]=f[u+6],r[7]=f[u+7],n[0]}function h(f,u){return r[7]=f[u],r[6]=f[u+1],r[5]=f[u+2],r[4]=f[u+3],r[3]=f[u+4],r[2]=f[u+5],r[1]=f[u+6],r[0]=f[u+7],n[0]}e.readDoubleLE=a?s:h,e.readDoubleBE=a?h:s})():(function(){function n(a,i,t,s,h,f){var u=s<0?1:0;if(u&&(s=-s),s===0)a(0,h,f+i),a(1/s>0?0:2147483648,h,f+t);else if(isNaN(s))a(0,h,f+i),a(2146959360,h,f+t);else if(s>17976931348623157e292)a(0,h,f+i),a((u<<31|2146435072)>>>0,h,f+t);else{var l;if(s<22250738585072014e-324)l=s/5e-324,a(l>>>0,h,f+i),a((u<<31|l/4294967296)>>>0,h,f+t);else{var I=Math.floor(Math.log(s)/Math.LN2);I===1024&&(I=1023),l=s*Math.pow(2,-I),a(l*4503599627370496>>>0,h,f+i),a((u<<31|I+1023<<20|l*1048576&1048575)>>>0,h,f+t)}}}e.writeDoubleLE=n.bind(null,nr,0,4),e.writeDoubleBE=n.bind(null,rr,4,0);function r(a,i,t,s,h){var f=a(s,h+i),u=a(s,h+t),l=(u>>31)*2+1,I=u>>>20&2047,S=4294967296*(u&1048575)+f;return I===2047?S?NaN:l*(1/0):I===0?l*5e-324*S:l*Math.pow(2,I-1075)*(S+4503599627370496)}e.readDoubleLE=r.bind(null,tr,0,4),e.readDoubleBE=r.bind(null,ir,4,0)})(),e}function nr(e,n,r){n[r]=e&255,n[r+1]=e>>>8&255,n[r+2]=e>>>16&255,n[r+3]=e>>>24}function rr(e,n,r){n[r]=e>>>24,n[r+1]=e>>>16&255,n[r+2]=e>>>8&255,n[r+3]=e&255}function tr(e,n){return(e[n]|e[n+1]<<8|e[n+2]<<16|e[n+3]<<24)>>>0}function ir(e,n){return(e[n]<<24|e[n+1]<<16|e[n+2]<<8|e[n+3])>>>0}});var sr=D(ur=>{"use strict";var gn=ur,Ln=65533;gn.length=function(n){for(var r=0,a=0,i=0;i<n.length;++i)a=n.charCodeAt(i),a<128?r+=1:a<2048?r+=2:(a&64512)===55296&&(n.charCodeAt(i+1)&64512)===56320?(++i,r+=4):r+=3;return r};gn.read=function(n,r,a){if(a-r<1)return"";for(var i=null,t=[],s=0,h,f,u,l;r<a;)h=n[r++],h<=127?t[s++]=h:h>=192&&h<224?(u=(h&31)<<6|n[r++]&63,t[s++]=u>=128?u:Ln):h>=224&&h<240?(l=(h&15)<<12|(n[r++]&63)<<6|n[r++]&63,t[s++]=l>=2048?l:Ln):h>=240&&(f=(h&7)<<18|(n[r++]&63)<<12|(n[r++]&63)<<6|n[r++]&63,f<65536||f>1114111?t[s++]=Ln:(f-=65536,t[s++]=55296+(f>>10),t[s++]=56320+(f&1023))),s>8191&&((i||(i=[])).push(String.fromCharCode.apply(String,t.slice(0,s))),s=0);return i?(s&&i.push(String.fromCharCode.apply(String,t.slice(0,s))),i.join("")):String.fromCharCode.apply(String,t.slice(0,s))};gn.write=function(n,r,a){for(var i=a,t,s,h=0;h<n.length;++h)t=n.charCodeAt(h),t<128?r[a++]=t:t<2048?(r[a++]=t>>6|192,r[a++]=t&63|128):(t&64512)===55296&&((s=n.charCodeAt(h+1))&64512)===56320?(t=65536+((t&1023)<<10)+(s&1023),++h,r[a++]=t>>18|240,r[a++]=t>>12&63|128,r[a++]=t>>6&63|128,r[a++]=t&63|128):(r[a++]=t>>12|224,r[a++]=t>>6&63|128,r[a++]=t&63|128);return a-i}});var dr=D((Ui,fr)=>{"use strict";fr.exports=zt;function zt(e,n,r){var a=r||8192,i=a>>>1,t=null,s=a;return function(f){if(f<1||f>i)return e(f);s+f>a&&(t=e(a),s=0);var u=n.call(t,s,s+=f);return s&7&&(s=(s|7)+1),u}}});var lr=D((Ji,cr)=>{"use strict";cr.exports=P;var an=ce();function P(e,n){this.lo=e>>>0,this.hi=n>>>0}var _e=P.zero=new P(0,0);_e.toNumber=function(){return 0};_e.zzEncode=_e.zzDecode=function(){return this};_e.length=function(){return 1};var Xt=P.zeroHash="\0\0\0\0\0\0\0\0";P.fromNumber=function(n){if(n===0)return _e;var r=n<0;r&&(n=-n);var a=n>>>0,i=(n-a)/4294967296>>>0;return r&&(i=~i>>>0,a=~a>>>0,++a>4294967295&&(a=0,++i>4294967295&&(i=0))),new P(a,i)};P.from=function(n){if(typeof n=="number")return P.fromNumber(n);if(an.isString(n))if(an.Long)n=an.Long.fromString(n);else return P.fromNumber(parseInt(n,10));return n.low||n.high?new P(n.low>>>0,n.high>>>0):_e};P.prototype.toNumber=function(n){if(!n&&this.hi>>>31){var r=~this.lo+1>>>0,a=~this.hi>>>0;return r||(a=a+1>>>0),-(r+a*4294967296)}return this.lo+this.hi*4294967296};P.prototype.toLong=function(n){return an.Long?new an.Long(this.lo|0,this.hi|0,!!n):{low:this.lo|0,high:this.hi|0,unsigned:!!n}};var de=String.prototype.charCodeAt;P.fromHash=function(n){return n===Xt?_e:new P((de.call(n,0)|de.call(n,1)<<8|de.call(n,2)<<16|de.call(n,3)<<24)>>>0,(de.call(n,4)|de.call(n,5)<<8|de.call(n,6)<<16|de.call(n,7)<<24)>>>0)};P.prototype.toHash=function(){return String.fromCharCode(this.lo&255,this.lo>>>8&255,this.lo>>>16&255,this.lo>>>24,this.hi&255,this.hi>>>8&255,this.hi>>>16&255,this.hi>>>24)};P.prototype.zzEncode=function(){var n=this.hi>>31;return this.hi=((this.hi<<1|this.lo>>>31)^n)>>>0,this.lo=(this.lo<<1^n)>>>0,this};P.prototype.zzDecode=function(){var n=-(this.lo&1);return this.lo=((this.lo>>>1|this.hi<<31)^n)>>>0,this.hi=(this.hi>>>1^n)>>>0,this};P.prototype.length=function(){var n=this.lo,r=(this.lo>>>28|this.hi<<4)>>>0,a=this.hi>>>24;return a===0?r===0?n<16384?n<128?1:2:n<2097152?3:4:r<16384?r<128?5:6:r<2097152?7:8:a<128?9:10}});var hr=D((on,On)=>{(function(e,n){function r(a){return a.default||a}typeof define=="function"&&define.amd?define([],function(){var a={};return n(a),r(a)}):typeof on=="object"?(n(on),typeof On=="object"&&(On.exports=r(on))):(function(){var a={};n(a),e.Long=r(a)})()})(typeof globalThis<"u"?globalThis:typeof self<"u"?self:on,function(e){"use strict";Object.defineProperty(e,"__esModule",{value:!0}),e.default=void 0;var n=null;try{n=new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0,1,13,2,96,0,1,127,96,4,127,127,127,127,1,127,3,7,6,0,1,1,1,1,1,6,6,1,127,1,65,0,11,7,50,6,3,109,117,108,0,1,5,100,105,118,95,115,0,2,5,100,105,118,95,117,0,3,5,114,101,109,95,115,0,4,5,114,101,109,95,117,0,5,8,103,101,116,95,104,105,103,104,0,0,10,191,1,6,4,0,35,0,11,36,1,1,126,32,0,173,32,1,173,66,32,134,132,32,2,173,32,3,173,66,32,134,132,126,34,4,66,32,135,167,36,0,32,4,167,11,36,1,1,126,32,0,173,32,1,173,66,32,134,132,32,2,173,32,3,173,66,32,134,132,127,34,4,66,32,135,167,36,0,32,4,167,11,36,1,1,126,32,0,173,32,1,173,66,32,134,132,32,2,173,32,3,173,66,32,134,132,128,34,4,66,32,135,167,36,0,32,4,167,11,36,1,1,126,32,0,173,32,1,173,66,32,134,132,32,2,173,32,3,173,66,32,134,132,129,34,4,66,32,135,167,36,0,32,4,167,11,36,1,1,126,32,0,173,32,1,173,66,32,134,132,32,2,173,32,3,173,66,32,134,132,130,34,4,66,32,135,167,36,0,32,4,167,11])),{}).exports}catch{}function r(d,o,_){this.low=d|0,this.high=o|0,this.unsigned=!!_}r.prototype.__isLong__,Object.defineProperty(r.prototype,"__isLong__",{value:!0});function a(d){return(d&&d.__isLong__)===!0}function i(d){var o=Math.clz32(d&-d);return d?31-o:o}r.isLong=a;var t={},s={};function h(d,o){var _,p,g;return o?(d>>>=0,(g=0<=d&&d<256)&&(p=s[d],p)?p:(_=u(d,0,!0),g&&(s[d]=_),_)):(d|=0,(g=-128<=d&&d<128)&&(p=t[d],p)?p:(_=u(d,d<0?-1:0,!1),g&&(t[d]=_),_))}r.fromInt=h;function f(d,o){if(isNaN(d))return o?fe:Q;if(o){if(d<0)return fe;if(d>=Gn)return Kn}else{if(d<=-Mn)return b;if(d+1>=Mn)return Yn}return d<0?f(-d,o).neg():u(d%ke|0,d/ke|0,o)}r.fromNumber=f;function u(d,o,_){return new r(d,o,_)}r.fromBits=u;var l=Math.pow;function I(d,o,_){if(d.length===0)throw Error("empty string");if(typeof o=="number"?(_=o,o=!1):o=!!o,d==="NaN"||d==="Infinity"||d==="+Infinity"||d==="-Infinity")return o?fe:Q;if(_=_||10,_<2||36<_)throw RangeError("radix");var p;if((p=d.indexOf("-"))>0)throw Error("interior hyphen");if(p===0)return I(d.substring(1),o,_).neg();for(var g=f(l(_,8)),L=Q,k=0;k<d.length;k+=8){var B=Math.min(8,d.length-k),K=parseInt(d.substring(k,k+B),_);if(B<8){var C=f(l(_,B));L=L.mul(C).add(f(K))}else L=L.mul(g),L=L.add(f(K))}return L.unsigned=o,L}r.fromString=I;function S(d,o){return typeof d=="number"?f(d,o):typeof d=="string"?I(d,o):u(d.low,d.high,typeof o=="boolean"?o:d.unsigned)}r.fromValue=S;var Jn=65536,Mt=1<<24,ke=Jn*Jn,Gn=ke*ke,Mn=Gn/2,Vn=h(Mt),Q=h(0);r.ZERO=Q;var fe=h(0,!0);r.UZERO=fe;var ve=h(1);r.ONE=ve;var qn=h(1,!0);r.UONE=qn;var In=h(-1);r.NEG_ONE=In;var Yn=u(-1,2147483647,!1);r.MAX_VALUE=Yn;var Kn=u(-1,-1,!0);r.MAX_UNSIGNED_VALUE=Kn;var b=u(0,-2147483648,!1);r.MIN_VALUE=b;var c=r.prototype;c.toInt=function(){return this.unsigned?this.low>>>0:this.low},c.toNumber=function(){return this.unsigned?(this.high>>>0)*ke+(this.low>>>0):this.high*ke+(this.low>>>0)},c.toString=function(o){if(o=o||10,o<2||36<o)throw RangeError("radix");if(this.isZero())return"0";if(this.isNegative())if(this.eq(b)){var _=f(o),p=this.div(_),g=p.mul(_).sub(this);return p.toString(o)+g.toInt().toString(o)}else return"-"+this.neg().toString(o);for(var L=f(l(o,6),this.unsigned),k=this,B="";;){var K=k.div(L),C=k.sub(K.mul(L)).toInt()>>>0,A=C.toString(o);if(k=K,k.isZero())return A+B;for(;A.length<6;)A="0"+A;B=""+A+B}},c.getHighBits=function(){return this.high},c.getHighBitsUnsigned=function(){return this.high>>>0},c.getLowBits=function(){return this.low},c.getLowBitsUnsigned=function(){return this.low>>>0},c.getNumBitsAbs=function(){if(this.isNegative())return this.eq(b)?64:this.neg().getNumBitsAbs();for(var o=this.high!=0?this.high:this.low,_=31;_>0&&(o&1<<_)==0;_--);return this.high!=0?_+33:_+1},c.isSafeInteger=function(){var o=this.high>>21;return o?this.unsigned?!1:o===-1&&!(this.low===0&&this.high===-2097152):!0},c.isZero=function(){return this.high===0&&this.low===0},c.eqz=c.isZero,c.isNegative=function(){return!this.unsigned&&this.high<0},c.isPositive=function(){return this.unsigned||this.high>=0},c.isOdd=function(){return(this.low&1)===1},c.isEven=function(){return(this.low&1)===0},c.equals=function(o){return a(o)||(o=S(o)),this.unsigned!==o.unsigned&&this.high>>>31===1&&o.high>>>31===1?!1:this.high===o.high&&this.low===o.low},c.eq=c.equals,c.notEquals=function(o){return!this.eq(o)},c.neq=c.notEquals,c.ne=c.notEquals,c.lessThan=function(o){return this.comp(o)<0},c.lt=c.lessThan,c.lessThanOrEqual=function(o){return this.comp(o)<=0},c.lte=c.lessThanOrEqual,c.le=c.lessThanOrEqual,c.greaterThan=function(o){return this.comp(o)>0},c.gt=c.greaterThan,c.greaterThanOrEqual=function(o){return this.comp(o)>=0},c.gte=c.greaterThanOrEqual,c.ge=c.greaterThanOrEqual,c.compare=function(o){if(a(o)||(o=S(o)),this.eq(o))return 0;var _=this.isNegative(),p=o.isNegative();return _&&!p?-1:!_&&p?1:this.unsigned?o.high>>>0>this.high>>>0||o.high===this.high&&o.low>>>0>this.low>>>0?-1:1:this.sub(o).isNegative()?-1:1},c.comp=c.compare,c.negate=function(){return!this.unsigned&&this.eq(b)?b:this.not().add(ve)},c.neg=c.negate,c.add=function(o){a(o)||(o=S(o));var _=this.high>>>16,p=this.high&65535,g=this.low>>>16,L=this.low&65535,k=o.high>>>16,B=o.high&65535,K=o.low>>>16,C=o.low&65535,A=0,F=0,v=0,q=0;return q+=L+C,v+=q>>>16,q&=65535,v+=g+K,F+=v>>>16,v&=65535,F+=p+B,A+=F>>>16,F&=65535,A+=_+k,A&=65535,u(v<<16|q,A<<16|F,this.unsigned)},c.subtract=function(o){return a(o)||(o=S(o)),this.add(o.neg())},c.sub=c.subtract,c.multiply=function(o){if(this.isZero())return this;if(a(o)||(o=S(o)),n){var _=n.mul(this.low,this.high,o.low,o.high);return u(_,n.get_high(),this.unsigned)}if(o.isZero())return this.unsigned?fe:Q;if(this.eq(b))return o.isOdd()?b:Q;if(o.eq(b))return this.isOdd()?b:Q;if(this.isNegative())return o.isNegative()?this.neg().mul(o.neg()):this.neg().mul(o).neg();if(o.isNegative())return this.mul(o.neg()).neg();if(this.lt(Vn)&&o.lt(Vn))return f(this.toNumber()*o.toNumber(),this.unsigned);var p=this.high>>>16,g=this.high&65535,L=this.low>>>16,k=this.low&65535,B=o.high>>>16,K=o.high&65535,C=o.low>>>16,A=o.low&65535,F=0,v=0,q=0,_n=0;return _n+=k*A,q+=_n>>>16,_n&=65535,q+=L*A,v+=q>>>16,q&=65535,q+=k*C,v+=q>>>16,q&=65535,v+=g*A,F+=v>>>16,v&=65535,v+=L*C,F+=v>>>16,v&=65535,v+=k*K,F+=v>>>16,v&=65535,F+=p*A+g*C+L*K+k*B,F&=65535,u(q<<16|_n,F<<16|v,this.unsigned)},c.mul=c.multiply,c.divide=function(o){if(a(o)||(o=S(o)),o.isZero())throw Error("division by zero");if(n){if(!this.unsigned&&this.high===-2147483648&&o.low===-1&&o.high===-1)return this;var _=(this.unsigned?n.div_u:n.div_s)(this.low,this.high,o.low,o.high);return u(_,n.get_high(),this.unsigned)}if(this.isZero())return this.unsigned?fe:Q;var p,g,L;if(this.unsigned){if(o.unsigned||(o=o.toUnsigned()),o.gt(this))return fe;if(o.gt(this.shru(1)))return qn;L=fe}else{if(this.eq(b)){if(o.eq(ve)||o.eq(In))return b;if(o.eq(b))return ve;var k=this.shr(1);return p=k.div(o).shl(1),p.eq(Q)?o.isNegative()?ve:In:(g=this.sub(o.mul(p)),L=p.add(g.div(o)),L)}else if(o.eq(b))return this.unsigned?fe:Q;if(this.isNegative())return o.isNegative()?this.neg().div(o.neg()):this.neg().div(o).neg();if(o.isNegative())return this.div(o.neg()).neg();L=Q}for(g=this;g.gte(o);){p=Math.max(1,Math.floor(g.toNumber()/o.toNumber()));for(var B=Math.ceil(Math.log(p)/Math.LN2),K=B<=48?1:l(2,B-48),C=f(p),A=C.mul(o);A.isNegative()||A.gt(g);)p-=K,C=f(p,this.unsigned),A=C.mul(o);C.isZero()&&(C=ve),L=L.add(C),g=g.sub(A)}return L},c.div=c.divide,c.modulo=function(o){if(a(o)||(o=S(o)),n){var _=(this.unsigned?n.rem_u:n.rem_s)(this.low,this.high,o.low,o.high);return u(_,n.get_high(),this.unsigned)}return this.sub(this.div(o).mul(o))},c.mod=c.modulo,c.rem=c.modulo,c.not=function(){return u(~this.low,~this.high,this.unsigned)},c.countLeadingZeros=function(){return this.high?Math.clz32(this.high):Math.clz32(this.low)+32},c.clz=c.countLeadingZeros,c.countTrailingZeros=function(){return this.low?i(this.low):i(this.high)+32},c.ctz=c.countTrailingZeros,c.and=function(o){return a(o)||(o=S(o)),u(this.low&o.low,this.high&o.high,this.unsigned)},c.or=function(o){return a(o)||(o=S(o)),u(this.low|o.low,this.high|o.high,this.unsigned)},c.xor=function(o){return a(o)||(o=S(o)),u(this.low^o.low,this.high^o.high,this.unsigned)},c.shiftLeft=function(o){return a(o)&&(o=o.toInt()),(o&=63)===0?this:o<32?u(this.low<<o,this.high<<o|this.low>>>32-o,this.unsigned):u(0,this.low<<o-32,this.unsigned)},c.shl=c.shiftLeft,c.shiftRight=function(o){return a(o)&&(o=o.toInt()),(o&=63)===0?this:o<32?u(this.low>>>o|this.high<<32-o,this.high>>o,this.unsigned):u(this.high>>o-32,this.high>=0?0:-1,this.unsigned)},c.shr=c.shiftRight,c.shiftRightUnsigned=function(o){return a(o)&&(o=o.toInt()),(o&=63)===0?this:o<32?u(this.low>>>o|this.high<<32-o,this.high>>>o,this.unsigned):o===32?u(this.high,0,this.unsigned):u(this.high>>>o-32,0,this.unsigned)},c.shru=c.shiftRightUnsigned,c.shr_u=c.shiftRightUnsigned,c.rotateLeft=function(o){var _;return a(o)&&(o=o.toInt()),(o&=63)===0?this:o===32?u(this.high,this.low,this.unsigned):o<32?(_=32-o,u(this.low<<o|this.high>>>_,this.high<<o|this.low>>>_,this.unsigned)):(o-=32,_=32-o,u(this.high<<o|this.low>>>_,this.low<<o|this.high>>>_,this.unsigned))},c.rotl=c.rotateLeft,c.rotateRight=function(o){var _;return a(o)&&(o=o.toInt()),(o&=63)===0?this:o===32?u(this.high,this.low,this.unsigned):o<32?(_=32-o,u(this.high<<_|this.low>>>o,this.low<<_|this.high>>>o,this.unsigned)):(o-=32,_=32-o,u(this.low<<_|this.high>>>o,this.high<<_|this.low>>>o,this.unsigned))},c.rotr=c.rotateRight,c.toSigned=function(){return this.unsigned?u(this.low,this.high,!1):this},c.toUnsigned=function(){return this.unsigned?this:u(this.low,this.high,!0)},c.toBytes=function(o){return o?this.toBytesLE():this.toBytesBE()},c.toBytesLE=function(){var o=this.high,_=this.low;return[_&255,_>>>8&255,_>>>16&255,_>>>24,o&255,o>>>8&255,o>>>16&255,o>>>24]},c.toBytesBE=function(){var o=this.high,_=this.low;return[o>>>24,o>>>16&255,o>>>8&255,o&255,_>>>24,_>>>16&255,_>>>8&255,_&255]},r.fromBytes=function(o,_,p){return p?r.fromBytesLE(o,_):r.fromBytesBE(o,_)},r.fromBytesLE=function(o,_){return new r(o[0]|o[1]<<8|o[2]<<16|o[3]<<24,o[4]|o[5]<<8|o[6]<<16|o[7]<<24,_)},r.fromBytesBE=function(o,_){return new r(o[4]<<24|o[5]<<16|o[6]<<8|o[7],o[0]<<24|o[1]<<16|o[2]<<8|o[3],_)},typeof BigInt=="function"&&(r.fromBigInt=function(o,_){var p=Number(BigInt.asIntN(32,o)),g=Number(BigInt.asIntN(32,o>>BigInt(32)));return u(p,g,_)},r.fromValue=function(o,_){return typeof o=="bigint"?r.fromBigInt(o,_):S(o,_)},c.toBigInt=function(){var o=BigInt(this.low>>>0),_=BigInt(this.unsigned?this.high>>>0:this.high);return _<<BigInt(32)|o});var Pi=e.default=r})});var ce=D(Sn=>{"use strict";var y=Sn;y.asPromise=Wn();y.base64=$n();y.EventEmitter=jn();y.float=or();y.utf8=sr();y.pool=dr();y.LongBits=lr();function _r(e){return e==="__proto__"||e==="prototype"||e==="constructor"}y.isUnsafeProperty=_r;y.isNode=!!(typeof global<"u"&&global&&global.process&&global.process.versions&&global.process.versions.node);y.global=y.isNode&&global||typeof window<"u"&&window||typeof self<"u"&&self||Sn;y.emptyArray=Object.freeze?Object.freeze([]):[];y.emptyObject=Object.freeze?Object.freeze({}):{};y.isInteger=Number.isInteger||function(n){return typeof n=="number"&&isFinite(n)&&Math.floor(n)===n};y.isString=function(n){return typeof n=="string"||n instanceof String};y.isObject=function(n){return n&&typeof n=="object"};y.isset=y.isSet=function(n,r){var a=n[r];return a!=null&&Object.hasOwnProperty.call(n,r)?typeof a!="object"||(Array.isArray(a)?a.length:Object.keys(a).length)>0:!1};y.Buffer=(function(){try{var e=y.global.Buffer;return e.prototype.utf8Write?e:null}catch{return null}})();y._Buffer_from=null;y._Buffer_allocUnsafe=null;y.newBuffer=function(n){return typeof n=="number"?y.Buffer?y._Buffer_allocUnsafe(n):new y.Array(n):y.Buffer?y._Buffer_from(n):typeof Uint8Array>"u"?n:new Uint8Array(n)};y.Array=typeof Uint8Array<"u"?Uint8Array:Array;y.Long=y.global.dcodeIO&&y.global.dcodeIO.Long||y.global.Long||(function(){try{var e=hr();return e&&e.isLong?e:null}catch{return null}})();y.key2Re=/^true|false|0|1$/;y.key32Re=/^-?(?:0|[1-9][0-9]*)$/;y.key64Re=/^(?:[\\x00-\\xff]{8}|-?(?:0|[1-9][0-9]*))$/;y.longToHash=function(n){return n?y.LongBits.from(n).toHash():y.LongBits.zeroHash};y.longFromHash=function(n,r){var a=y.LongBits.fromHash(n);return y.Long?y.Long.fromBits(a.lo,a.hi,r):a.toNumber(!!r)};function Er(e){var n=typeof arguments[arguments.length-1]=="boolean",r=n?arguments.length-1:arguments.length;n=n&&arguments[arguments.length-1];for(var a=1;a<r;++a){var i=arguments[a];if(i)for(var t=Object.keys(i),s=0;s<t.length;++s)!_r(t[s])&&(e[t[s]]===void 0||!n)&&(e[t[s]]=i[t[s]])}return e}y.merge=Er;y.nestingLimit=32;y.recursionLimit=100;y.makeProp=function(n,r){Object.defineProperty(n,r,{enumerable:!0,configurable:!0,writable:!0})};y.lcFirst=function(n){return n.charAt(0).toLowerCase()+n.substring(1)};function Rr(e){function n(r,a){if(!(this instanceof n))return new n(r,a);Object.defineProperty(this,"message",{get:function(){return r}}),Error.captureStackTrace?Error.captureStackTrace(this,n):Object.defineProperty(this,"stack",{value:new Error().stack||""}),a&&Er(this,a)}return n.prototype=Object.create(Error.prototype,{constructor:{value:n,writable:!0,enumerable:!1,configurable:!0},name:{get:function(){return e},set:void 0,enumerable:!1,configurable:!0},toString:{value:function(){return this.name+": "+this.message},writable:!0,enumerable:!1,configurable:!0}}),n}y.newError=Rr;y.ProtocolError=Rr("ProtocolError");y.oneOfGetter=function(n){for(var r={},a=0;a<n.length;++a)r[n[a]]=1;return function(){for(var i=Object.keys(this),t=i.length-1;t>-1;--t)if(r[i[t]]===1&&this[i[t]]!==void 0&&this[i[t]]!==null)return i[t]}};y.oneOfSetter=function(n){return function(r){for(var a=0;a<n.length;++a)n[a]!==r&&delete this[n[a]]}};y.toJSONOptions={longs:String,enums:String,bytes:String,json:!0};y._configure=function(){var e=y.Buffer;if(!e){y._Buffer_from=y._Buffer_allocUnsafe=null;return}y._Buffer_from=e.from!==Uint8Array.from&&e.from||function(r,a){return new e(r,a)},y._Buffer_allocUnsafe=e.allocUnsafe||function(r){return new e(r)}}});var Cn=D((Mi,Nr)=>{"use strict";Nr.exports=N;var Z=ce(),An,mn=Z.LongBits,yr=Z.base64,mr=Z.utf8;function un(e,n,r){this.fn=e,this.len=n,this.next=void 0,this.val=r}function vn(){}function $t(e){this.head=e.head,this.tail=e.tail,this.len=e.len,this.next=e.states}function N(){this.len=0,this.head=new un(vn,0,0),this.tail=this.head,this.states=null}var pr=function(){return Z.Buffer?function(){return(N.create=function(){return new An})()}:function(){return new N}};N.create=pr();N.alloc=function(n){return new Z.Array(n)};Z.Array!==Array&&(N.alloc=Z.pool(N.alloc,Z.Array.prototype.subarray));N.prototype._push=function(n,r,a){return this.tail=this.tail.next=new un(n,r,a),this.len+=r,this};function Dn(e,n,r){n[r]=e&255}function Qt(e,n,r){for(;e>127;)n[r++]=e&127|128,e>>>=7;n[r]=e}function Pn(e,n){this.len=e,this.next=void 0,this.val=n}Pn.prototype=Object.create(un.prototype);Pn.prototype.fn=Qt;N.prototype.uint32=function(n){return this.len+=(this.tail=this.tail.next=new Pn((n=n>>>0)<128?1:n<16384?2:n<2097152?3:n<268435456?4:5,n)).len,this};N.prototype.int32=function(n){return(n|=0)<0?this._push(Tn,10,mn.fromNumber(n)):this.uint32(n)};N.prototype.sint32=function(n){return this.uint32((n<<1^n>>31)>>>0)};function Tn(e,n,r){for(var a=e.lo,i=e.hi;i;)n[r++]=a&127|128,a=(a>>>7|i<<25)>>>0,i>>>=7;for(;a>127;)n[r++]=a&127|128,a=a>>>7;n[r++]=a}N.prototype.uint64=function(n){var r=mn.from(n);return this._push(Tn,r.length(),r)};N.prototype.int64=N.prototype.uint64;N.prototype.sint64=function(n){var r=mn.from(n).zzEncode();return this._push(Tn,r.length(),r)};N.prototype.bool=function(n){return this._push(Dn,1,n?1:0)};function kn(e,n,r){n[r]=e&255,n[r+1]=e>>>8&255,n[r+2]=e>>>16&255,n[r+3]=e>>>24}N.prototype.fixed32=function(n){return this._push(kn,4,n>>>0)};N.prototype.sfixed32=N.prototype.fixed32;N.prototype.fixed64=function(n){var r=mn.from(n);return this._push(kn,4,r.lo)._push(kn,4,r.hi)};N.prototype.sfixed64=N.prototype.fixed64;N.prototype.float=function(n){return this._push(Z.float.writeFloatLE,4,n)};N.prototype.double=function(n){return this._push(Z.float.writeDoubleLE,8,n)};var jt=Z.Array.prototype.set?function(n,r,a){r.set(n,a)}:function(n,r,a){for(var i=0;i<n.length;++i)r[a+i]=n[i]};N.prototype.bytes=function(n){var r=n.length>>>0;if(!r)return this._push(Dn,1,0);if(Z.isString(n)){var a=N.alloc(r=yr.length(n));yr.decode(n,a,0),n=a}return this.uint32(r)._push(jt,r,n)};N.prototype.string=function(n){var r=mr.length(n);return r?this.uint32(r)._push(mr.write,r,n):this._push(Dn,1,0)};N.prototype.fork=function(){return this.states=new $t(this),this.head=this.tail=new un(vn,0,0),this.len=0,this};N.prototype.reset=function(){return this.states?(this.head=this.states.head,this.tail=this.states.tail,this.len=this.states.len,this.states=this.states.next):(this.head=this.tail=new un(vn,0,0),this.len=0),this};N.prototype.ldelim=function(){var n=this.head,r=this.tail,a=this.len;return this.reset().uint32(a),a&&(this.tail.next=n.next,this.tail=r,this.len+=a),this};N.prototype.finish=function(){for(var n=this.head.next,r=this.constructor.alloc(this.len),a=0;n;)n.fn(n.val,r,a),a+=n.len,n=n.next;return r};N._configure=function(e){An=e,N.create=pr(),An._configure()}});var gr=D((Vi,Lr)=>{"use strict";Lr.exports=re;var Ir=Cn();(re.prototype=Object.create(Ir.prototype)).constructor=re;var le=ce();function re(){Ir.call(this)}re._configure=function(){re.alloc=le._Buffer_allocUnsafe,re.writeBytesBuffer=le.Buffer&&le.Buffer.prototype instanceof Uint8Array&&le.Buffer.prototype.set.name==="set"?function(n,r,a){r.set(n,a)}:function(n,r,a){if(n.copy)n.copy(r,a,0,n.length);else for(var i=0;i<n.length;)r[a++]=n[i++]}};re.prototype.bytes=function(n){le.isString(n)&&(n=le._Buffer_from(n,"base64"));var r=n.length>>>0;return this.uint32(r),r&&this._push(re.writeBytesBuffer,r,n),this};function ei(e,n,r){e.length<40?le.utf8.write(e,n,r):n.utf8Write?n.utf8Write(e,r):n.write(e,r)}re.prototype.string=function(n){var r=le.Buffer.byteLength(n);return this.uint32(r),r&&this._push(ei,r,n),this};re._configure()});var bn=D((qi,vr)=>{"use strict";vr.exports=O;var W=ce(),wn,Ar=W.LongBits,ni=W.utf8;function U(e,n){return RangeError("index out of range: "+e.pos+" + "+(n||1)+" > "+e.len)}function O(e){this.buf=e,this.pos=0,this.len=e.length}var Or=typeof Uint8Array<"u"?function(n){if(n instanceof Uint8Array||Array.isArray(n))return new O(n);throw Error("illegal buffer")}:function(n){if(Array.isArray(n))return new O(n);throw Error("illegal buffer")},kr=function(){return W.Buffer?function(r){return(O.create=function(i){return W.Buffer.isBuffer(i)?new wn(i):Or(i)})(r)}:Or};O.create=kr();O.prototype._slice=W.Array.prototype.subarray||W.Array.prototype.slice;function ri(e){for(var n=0,r=0;r<4;++r){if(e.pos>=e.len)throw U(e);var a=e.buf[e.pos++];if(n=(n|(a&127)<<r*7)>>>0,a<128)return n}throw U(e)}O.prototype.uint32=(function(){var n=4294967295;return function(){if(this.len-this.pos<5){if(this.pos>=this.len)throw U(this);if(this.buf[this.pos]>=128)return ri(this)}if(n=(this.buf[this.pos]&127)>>>0,this.buf[this.pos++]<128||(n=(n|(this.buf[this.pos]&127)<<7)>>>0,this.buf[this.pos++]<128)||(n=(n|(this.buf[this.pos]&127)<<14)>>>0,this.buf[this.pos++]<128)||(n=(n|(this.buf[this.pos]&127)<<21)>>>0,this.buf[this.pos++]<128)||(n=(n|(this.buf[this.pos]&15)<<28)>>>0,this.buf[this.pos++]<128))return n;if((this.pos+=5)>this.len)throw this.pos=this.len,U(this,10);return n}})();O.prototype.int32=function(){return this.uint32()|0};O.prototype.sint32=function(){var n=this.uint32();return n>>>1^-(n&1)|0};function xn(){var e=new Ar(0,0),n=0;if(this.len-this.pos>4){for(;n<4;++n)if(e.lo=(e.lo|(this.buf[this.pos]&127)<<n*7)>>>0,this.buf[this.pos++]<128)return e;if(e.lo=(e.lo|(this.buf[this.pos]&127)<<28)>>>0,e.hi=(e.hi|(this.buf[this.pos]&127)>>4)>>>0,this.buf[this.pos++]<128)return e;n=0}else{for(;n<3;++n){if(this.pos>=this.len)throw U(this);if(e.lo=(e.lo|(this.buf[this.pos]&127)<<n*7)>>>0,this.buf[this.pos++]<128)return e}return e.lo=(e.lo|(this.buf[this.pos++]&127)<<n*7)>>>0,e}if(this.len-this.pos>4){for(;n<5;++n)if(e.hi=(e.hi|(this.buf[this.pos]&127)<<n*7+3)>>>0,this.buf[this.pos++]<128)return e}else for(;n<5;++n){if(this.pos>=this.len)throw U(this);if(e.hi=(e.hi|(this.buf[this.pos]&127)<<n*7+3)>>>0,this.buf[this.pos++]<128)return e}throw Error("invalid varint encoding")}O.prototype.bool=function(){return this.uint32()!==0};function pn(e,n){return(e[n-4]|e[n-3]<<8|e[n-2]<<16|e[n-1]<<24)>>>0}O.prototype.fixed32=function(){if(this.pos+4>this.len)throw U(this,4);return pn(this.buf,this.pos+=4)};O.prototype.sfixed32=function(){if(this.pos+4>this.len)throw U(this,4);return pn(this.buf,this.pos+=4)|0};function Sr(){if(this.pos+8>this.len)throw U(this,8);return new Ar(pn(this.buf,this.pos+=4),pn(this.buf,this.pos+=4))}O.prototype.float=function(){if(this.pos+4>this.len)throw U(this,4);var n=W.float.readFloatLE(this.buf,this.pos);return this.pos+=4,n};O.prototype.double=function(){if(this.pos+8>this.len)throw U(this,4);var n=W.float.readDoubleLE(this.buf,this.pos);return this.pos+=8,n};O.prototype.bytes=function(){var n=this.uint32(),r=this.pos,a=this.pos+n;if(a>this.len)throw U(this,n);if(this.pos+=n,Array.isArray(this.buf))return this.buf.slice(r,a);if(r===a){var i=W.Buffer;return i?i.alloc(0):new this.buf.constructor(0)}return this._slice.call(this.buf,r,a)};O.prototype.string=function(){var n=this.bytes();return ni.read(n,0,n.length)};O.prototype.skip=function(n){if(typeof n=="number"){if(this.pos+n>this.len)throw U(this,n);this.pos+=n}else do if(this.pos>=this.len)throw U(this);while(this.buf[this.pos++]&128);return this};O.recursionLimit=W.recursionLimit;O.prototype.skipType=function(e,n){if(n===void 0&&(n=0),n>O.recursionLimit)throw Error("maximum nesting depth exceeded");switch(e){case 0:this.skip();break;case 1:this.skip(8);break;case 2:this.skip(this.uint32());break;case 3:for(;(e=this.uint32()&7)!==4;)this.skipType(e,n+1);break;case 5:this.skip(4);break;default:throw Error("invalid wire type "+e+" at offset "+this.pos)}return this};O._configure=function(e){wn=e,O.create=kr(),wn._configure();var n=W.Long?"toLong":"toNumber";W.merge(O.prototype,{int64:function(){return xn.call(this)[n](!1)},uint64:function(){return xn.call(this)[n](!0)},sint64:function(){return xn.call(this).zzDecode()[n](!1)},fixed64:function(){return Sr.call(this)[n](!0)},sfixed64:function(){return Sr.call(this)[n](!1)}})}});var Cr=D((Yi,Tr)=>{"use strict";Tr.exports=Ee;var Pr=bn();(Ee.prototype=Object.create(Pr.prototype)).constructor=Ee;var Dr=ce();function Ee(e){Pr.call(this,e)}Ee._configure=function(){Dr.Buffer&&(Ee.prototype._slice=Dr.Buffer.prototype.slice)};Ee.prototype.string=function(){var n=this.uint32();return this.buf.utf8Slice?this.buf.utf8Slice(this.pos,this.pos=Math.min(this.pos+n,this.len)):this.buf.toString("utf-8",this.pos,this.pos=Math.min(this.pos+n,this.len))};Ee._configure()});var wr=D((Ki,xr)=>{"use strict";xr.exports=sn;var Bn=ce();(sn.prototype=Object.create(Bn.EventEmitter.prototype)).constructor=sn;function sn(e,n,r){if(typeof e!="function")throw TypeError("rpcImpl must be a function");Bn.EventEmitter.call(this),this.rpcImpl=e,this.requestDelimited=!!n,this.responseDelimited=!!r}sn.prototype.rpcCall=function e(n,r,a,i,t){if(!i)throw TypeError("request must be specified");var s=this;if(!t)return Bn.asPromise(e,s,n,r,a,i);if(!s.rpcImpl){setTimeout(function(){t(Error("already ended"))},0);return}try{return s.rpcImpl(n,r[s.requestDelimited?"encodeDelimited":"encode"](i).finish(),function(f,u){if(f)return s.emit("error",f,n),t(f);if(u===null){s.end(!0);return}if(!(u instanceof a))try{u=a[s.responseDelimited?"decodeDelimited":"decode"](u)}catch(l){return s.emit("error",l,n),t(l)}return s.emit("data",u,n),t(null,u)})}catch(h){s.emit("error",h,n),setTimeout(function(){t(h)},0);return}};sn.prototype.end=function(n){return this.rpcImpl&&(n||this.rpcImpl(null,null,null),this.rpcImpl=null,this.emit("end").off()),this}});var Br=D(br=>{"use strict";var ti=br;ti.Service=wr()});var Jr=D((Zi,Ur)=>{"use strict";Ur.exports=Object.create(null)});var Vr=D(Mr=>{"use strict";var J=Mr;J.build="minimal";J.Writer=Cn();J.BufferWriter=gr();J.Reader=bn();J.BufferReader=Cr();J.util=ce();J.rpc=Br();J.roots=Jr();J.configure=Gr;function Gr(){J.util._configure(),J.Writer._configure(J.BufferWriter),J.Reader._configure(J.BufferReader)}Gr()});var Pe=D((Hi,qr)=>{"use strict";qr.exports=Vr()});var Di={};Zt(Di,{MetaError:()=>hn,NoResponseError:()=>ln,Request:()=>dn,Response:()=>cn,call_rpc:()=>Gt,create_rpc_connection:()=>Jt});var V=tn(Pe(),1);var m=tn(Pe(),1);function Yr(){return{listAllBehaviors:void 0,getBehaviorDetails:void 0}}var Re={encode(e,n=m.Writer.create()){return e.listAllBehaviors!==void 0&&n.uint32(8).bool(e.listAllBehaviors),e.getBehaviorDetails!==void 0&&Te.encode(e.getBehaviorDetails,n.uint32(18).fork()).ldelim(),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Yr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.listAllBehaviors=r.bool();continue;case 2:if(t!==18)break;i.getBehaviorDetails=Te.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{listAllBehaviors:T(e.listAllBehaviors)?globalThis.Boolean(e.listAllBehaviors):void 0,getBehaviorDetails:T(e.getBehaviorDetails)?Te.fromJSON(e.getBehaviorDetails):void 0}},toJSON(e){let n={};return e.listAllBehaviors!==void 0&&(n.listAllBehaviors=e.listAllBehaviors),e.getBehaviorDetails!==void 0&&(n.getBehaviorDetails=Te.toJSON(e.getBehaviorDetails)),n},create(e){return Re.fromPartial(e??{})},fromPartial(e){let n=Yr();return n.listAllBehaviors=e.listAllBehaviors??void 0,n.getBehaviorDetails=e.getBehaviorDetails!==void 0&&e.getBehaviorDetails!==null?Te.fromPartial(e.getBehaviorDetails):void 0,n}};function Kr(){return{behaviorId:0}}var Te={encode(e,n=m.Writer.create()){return e.behaviorId!==0&&n.uint32(8).uint32(e.behaviorId),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Kr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.behaviorId=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{behaviorId:T(e.behaviorId)?globalThis.Number(e.behaviorId):0}},toJSON(e){let n={};return e.behaviorId!==0&&(n.behaviorId=Math.round(e.behaviorId)),n},create(e){return Te.fromPartial(e??{})},fromPartial(e){let n=Kr();return n.behaviorId=e.behaviorId??0,n}};function Fr(){return{listAllBehaviors:void 0,getBehaviorDetails:void 0}}var ye={encode(e,n=m.Writer.create()){return e.listAllBehaviors!==void 0&&Ce.encode(e.listAllBehaviors,n.uint32(10).fork()).ldelim(),e.getBehaviorDetails!==void 0&&xe.encode(e.getBehaviorDetails,n.uint32(18).fork()).ldelim(),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Fr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.listAllBehaviors=Ce.decode(r,r.uint32());continue;case 2:if(t!==18)break;i.getBehaviorDetails=xe.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{listAllBehaviors:T(e.listAllBehaviors)?Ce.fromJSON(e.listAllBehaviors):void 0,getBehaviorDetails:T(e.getBehaviorDetails)?xe.fromJSON(e.getBehaviorDetails):void 0}},toJSON(e){let n={};return e.listAllBehaviors!==void 0&&(n.listAllBehaviors=Ce.toJSON(e.listAllBehaviors)),e.getBehaviorDetails!==void 0&&(n.getBehaviorDetails=xe.toJSON(e.getBehaviorDetails)),n},create(e){return ye.fromPartial(e??{})},fromPartial(e){let n=Fr();return n.listAllBehaviors=e.listAllBehaviors!==void 0&&e.listAllBehaviors!==null?Ce.fromPartial(e.listAllBehaviors):void 0,n.getBehaviorDetails=e.getBehaviorDetails!==void 0&&e.getBehaviorDetails!==null?xe.fromPartial(e.getBehaviorDetails):void 0,n}};function Zr(){return{behaviors:[]}}var Ce={encode(e,n=m.Writer.create()){n.uint32(10).fork();for(let r of e.behaviors)n.uint32(r);return n.ldelim(),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Zr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t===8){i.behaviors.push(r.uint32());continue}if(t===10){let s=r.uint32()+r.pos;for(;r.pos<s;)i.behaviors.push(r.uint32());continue}break}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{behaviors:globalThis.Array.isArray(e?.behaviors)?e.behaviors.map(n=>globalThis.Number(n)):[]}},toJSON(e){let n={};return e.behaviors?.length&&(n.behaviors=e.behaviors.map(r=>Math.round(r))),n},create(e){return Ce.fromPartial(e??{})},fromPartial(e){let n=Zr();return n.behaviors=e.behaviors?.map(r=>r)||[],n}};function Wr(){return{id:0,displayName:"",metadata:[]}}var xe={encode(e,n=m.Writer.create()){e.id!==0&&n.uint32(8).uint32(e.id),e.displayName!==""&&n.uint32(18).string(e.displayName);for(let r of e.metadata)we.encode(r,n.uint32(26).fork()).ldelim();return n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Wr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.id=r.uint32();continue;case 2:if(t!==18)break;i.displayName=r.string();continue;case 3:if(t!==26)break;i.metadata.push(we.decode(r,r.uint32()));continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{id:T(e.id)?globalThis.Number(e.id):0,displayName:T(e.displayName)?globalThis.String(e.displayName):"",metadata:globalThis.Array.isArray(e?.metadata)?e.metadata.map(n=>we.fromJSON(n)):[]}},toJSON(e){let n={};return e.id!==0&&(n.id=Math.round(e.id)),e.displayName!==""&&(n.displayName=e.displayName),e.metadata?.length&&(n.metadata=e.metadata.map(r=>we.toJSON(r))),n},create(e){return xe.fromPartial(e??{})},fromPartial(e){let n=Wr();return n.id=e.id??0,n.displayName=e.displayName??"",n.metadata=e.metadata?.map(r=>we.fromPartial(r))||[],n}};function Hr(){return{param1:[],param2:[]}}var we={encode(e,n=m.Writer.create()){for(let r of e.param1)ee.encode(r,n.uint32(10).fork()).ldelim();for(let r of e.param2)ee.encode(r,n.uint32(18).fork()).ldelim();return n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Hr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.param1.push(ee.decode(r,r.uint32()));continue;case 2:if(t!==18)break;i.param2.push(ee.decode(r,r.uint32()));continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{param1:globalThis.Array.isArray(e?.param1)?e.param1.map(n=>ee.fromJSON(n)):[],param2:globalThis.Array.isArray(e?.param2)?e.param2.map(n=>ee.fromJSON(n)):[]}},toJSON(e){let n={};return e.param1?.length&&(n.param1=e.param1.map(r=>ee.toJSON(r))),e.param2?.length&&(n.param2=e.param2.map(r=>ee.toJSON(r))),n},create(e){return we.fromPartial(e??{})},fromPartial(e){let n=Hr();return n.param1=e.param1?.map(r=>ee.fromPartial(r))||[],n.param2=e.param2?.map(r=>ee.fromPartial(r))||[],n}};function zr(){return{min:0,max:0}}var be={encode(e,n=m.Writer.create()){return e.min!==0&&n.uint32(8).int32(e.min),e.max!==0&&n.uint32(16).int32(e.max),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=zr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.min=r.int32();continue;case 2:if(t!==16)break;i.max=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{min:T(e.min)?globalThis.Number(e.min):0,max:T(e.max)?globalThis.Number(e.max):0}},toJSON(e){let n={};return e.min!==0&&(n.min=Math.round(e.min)),e.max!==0&&(n.max=Math.round(e.max)),n},create(e){return be.fromPartial(e??{})},fromPartial(e){let n=zr();return n.min=e.min??0,n.max=e.max??0,n}};function Xr(){return{}}var Be={encode(e,n=m.Writer.create()){return n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Xr();for(;r.pos<a;){let t=r.uint32();if(t>>>3,(t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{}},toJSON(e){return{}},create(e){return Be.fromPartial(e??{})},fromPartial(e){return Xr()}};function $r(){return{}}var Ue={encode(e,n=m.Writer.create()){return n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=$r();for(;r.pos<a;){let t=r.uint32();if(t>>>3,(t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{}},toJSON(e){return{}},create(e){return Ue.fromPartial(e??{})},fromPartial(e){return $r()}};function Qr(){return{keyboardMax:0,consumerMax:0}}var Je={encode(e,n=m.Writer.create()){return e.keyboardMax!==0&&n.uint32(8).uint32(e.keyboardMax),e.consumerMax!==0&&n.uint32(16).uint32(e.consumerMax),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Qr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.keyboardMax=r.uint32();continue;case 2:if(t!==16)break;i.consumerMax=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{keyboardMax:T(e.keyboardMax)?globalThis.Number(e.keyboardMax):0,consumerMax:T(e.consumerMax)?globalThis.Number(e.consumerMax):0}},toJSON(e){let n={};return e.keyboardMax!==0&&(n.keyboardMax=Math.round(e.keyboardMax)),e.consumerMax!==0&&(n.consumerMax=Math.round(e.consumerMax)),n},create(e){return Je.fromPartial(e??{})},fromPartial(e){let n=Qr();return n.keyboardMax=e.keyboardMax??0,n.consumerMax=e.consumerMax??0,n}};function jr(){return{name:"",nil:void 0,constant:void 0,range:void 0,hidUsage:void 0,layerId:void 0}}var ee={encode(e,n=m.Writer.create()){return e.name!==""&&n.uint32(10).string(e.name),e.nil!==void 0&&Be.encode(e.nil,n.uint32(18).fork()).ldelim(),e.constant!==void 0&&n.uint32(24).uint32(e.constant),e.range!==void 0&&be.encode(e.range,n.uint32(34).fork()).ldelim(),e.hidUsage!==void 0&&Je.encode(e.hidUsage,n.uint32(42).fork()).ldelim(),e.layerId!==void 0&&Ue.encode(e.layerId,n.uint32(50).fork()).ldelim(),n},decode(e,n){let r=e instanceof m.Reader?e:m.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=jr();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.name=r.string();continue;case 2:if(t!==18)break;i.nil=Be.decode(r,r.uint32());continue;case 3:if(t!==24)break;i.constant=r.uint32();continue;case 4:if(t!==34)break;i.range=be.decode(r,r.uint32());continue;case 5:if(t!==42)break;i.hidUsage=Je.decode(r,r.uint32());continue;case 6:if(t!==50)break;i.layerId=Ue.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{name:T(e.name)?globalThis.String(e.name):"",nil:T(e.nil)?Be.fromJSON(e.nil):void 0,constant:T(e.constant)?globalThis.Number(e.constant):void 0,range:T(e.range)?be.fromJSON(e.range):void 0,hidUsage:T(e.hidUsage)?Je.fromJSON(e.hidUsage):void 0,layerId:T(e.layerId)?Ue.fromJSON(e.layerId):void 0}},toJSON(e){let n={};return e.name!==""&&(n.name=e.name),e.nil!==void 0&&(n.nil=Be.toJSON(e.nil)),e.constant!==void 0&&(n.constant=Math.round(e.constant)),e.range!==void 0&&(n.range=be.toJSON(e.range)),e.hidUsage!==void 0&&(n.hidUsage=Je.toJSON(e.hidUsage)),e.layerId!==void 0&&(n.layerId=Ue.toJSON(e.layerId)),n},create(e){return ee.fromPartial(e??{})},fromPartial(e){let n=jr();return n.name=e.name??"",n.nil=e.nil!==void 0&&e.nil!==null?Be.fromPartial(e.nil):void 0,n.constant=e.constant??void 0,n.range=e.range!==void 0&&e.range!==null?be.fromPartial(e.range):void 0,n.hidUsage=e.hidUsage!==void 0&&e.hidUsage!==null?Je.fromPartial(e.hidUsage):void 0,n.layerId=e.layerId!==void 0&&e.layerId!==null?Ue.fromPartial(e.layerId):void 0,n}};function T(e){return e!=null}var G=tn(Pe(),1);var he;(function(e){e[e.ZMK_STUDIO_CORE_LOCK_STATE_LOCKED=0]="ZMK_STUDIO_CORE_LOCK_STATE_LOCKED",e[e.ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED=1]="ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(he||(he={}));function it(e){switch(e){case 0:case"ZMK_STUDIO_CORE_LOCK_STATE_LOCKED":return he.ZMK_STUDIO_CORE_LOCK_STATE_LOCKED;case 1:case"ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED":return he.ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED;default:return he.UNRECOGNIZED}}function at(e){switch(e){case he.ZMK_STUDIO_CORE_LOCK_STATE_LOCKED:return"ZMK_STUDIO_CORE_LOCK_STATE_LOCKED";case he.ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED:return"ZMK_STUDIO_CORE_LOCK_STATE_UNLOCKED";case he.UNRECOGNIZED:default:return"UNRECOGNIZED"}}function et(){return{getDeviceInfo:void 0,getLockState:void 0,lock:void 0,resetSettings:void 0}}var me={encode(e,n=G.Writer.create()){return e.getDeviceInfo!==void 0&&n.uint32(8).bool(e.getDeviceInfo),e.getLockState!==void 0&&n.uint32(16).bool(e.getLockState),e.lock!==void 0&&n.uint32(24).bool(e.lock),e.resetSettings!==void 0&&n.uint32(32).bool(e.resetSettings),n},decode(e,n){let r=e instanceof G.Reader?e:G.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=et();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.getDeviceInfo=r.bool();continue;case 2:if(t!==16)break;i.getLockState=r.bool();continue;case 3:if(t!==24)break;i.lock=r.bool();continue;case 4:if(t!==32)break;i.resetSettings=r.bool();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{getDeviceInfo:te(e.getDeviceInfo)?globalThis.Boolean(e.getDeviceInfo):void 0,getLockState:te(e.getLockState)?globalThis.Boolean(e.getLockState):void 0,lock:te(e.lock)?globalThis.Boolean(e.lock):void 0,resetSettings:te(e.resetSettings)?globalThis.Boolean(e.resetSettings):void 0}},toJSON(e){let n={};return e.getDeviceInfo!==void 0&&(n.getDeviceInfo=e.getDeviceInfo),e.getLockState!==void 0&&(n.getLockState=e.getLockState),e.lock!==void 0&&(n.lock=e.lock),e.resetSettings!==void 0&&(n.resetSettings=e.resetSettings),n},create(e){return me.fromPartial(e??{})},fromPartial(e){let n=et();return n.getDeviceInfo=e.getDeviceInfo??void 0,n.getLockState=e.getLockState??void 0,n.lock=e.lock??void 0,n.resetSettings=e.resetSettings??void 0,n}};function nt(){return{getDeviceInfo:void 0,getLockState:void 0,resetSettings:void 0}}var pe={encode(e,n=G.Writer.create()){return e.getDeviceInfo!==void 0&&Ge.encode(e.getDeviceInfo,n.uint32(10).fork()).ldelim(),e.getLockState!==void 0&&n.uint32(16).int32(e.getLockState),e.resetSettings!==void 0&&n.uint32(32).bool(e.resetSettings),n},decode(e,n){let r=e instanceof G.Reader?e:G.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=nt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.getDeviceInfo=Ge.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.getLockState=r.int32();continue;case 4:if(t!==32)break;i.resetSettings=r.bool();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{getDeviceInfo:te(e.getDeviceInfo)?Ge.fromJSON(e.getDeviceInfo):void 0,getLockState:te(e.getLockState)?it(e.getLockState):void 0,resetSettings:te(e.resetSettings)?globalThis.Boolean(e.resetSettings):void 0}},toJSON(e){let n={};return e.getDeviceInfo!==void 0&&(n.getDeviceInfo=Ge.toJSON(e.getDeviceInfo)),e.getLockState!==void 0&&(n.getLockState=at(e.getLockState)),e.resetSettings!==void 0&&(n.resetSettings=e.resetSettings),n},create(e){return pe.fromPartial(e??{})},fromPartial(e){let n=nt();return n.getDeviceInfo=e.getDeviceInfo!==void 0&&e.getDeviceInfo!==null?Ge.fromPartial(e.getDeviceInfo):void 0,n.getLockState=e.getLockState??void 0,n.resetSettings=e.resetSettings??void 0,n}};function rt(){return{name:"",serialNumber:new Uint8Array(0)}}var Ge={encode(e,n=G.Writer.create()){return e.name!==""&&n.uint32(10).string(e.name),e.serialNumber.length!==0&&n.uint32(18).bytes(e.serialNumber),n},decode(e,n){let r=e instanceof G.Reader?e:G.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=rt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.name=r.string();continue;case 2:if(t!==18)break;i.serialNumber=r.bytes();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{name:te(e.name)?globalThis.String(e.name):"",serialNumber:te(e.serialNumber)?ii(e.serialNumber):new Uint8Array(0)}},toJSON(e){let n={};return e.name!==""&&(n.name=e.name),e.serialNumber.length!==0&&(n.serialNumber=ai(e.serialNumber)),n},create(e){return Ge.fromPartial(e??{})},fromPartial(e){let n=rt();return n.name=e.name??"",n.serialNumber=e.serialNumber??new Uint8Array(0),n}};function tt(){return{lockStateChanged:void 0}}var Ne={encode(e,n=G.Writer.create()){return e.lockStateChanged!==void 0&&n.uint32(8).int32(e.lockStateChanged),n},decode(e,n){let r=e instanceof G.Reader?e:G.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=tt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.lockStateChanged=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{lockStateChanged:te(e.lockStateChanged)?it(e.lockStateChanged):void 0}},toJSON(e){let n={};return e.lockStateChanged!==void 0&&(n.lockStateChanged=at(e.lockStateChanged)),n},create(e){return Ne.fromPartial(e??{})},fromPartial(e){let n=tt();return n.lockStateChanged=e.lockStateChanged??void 0,n}};function ii(e){let n=globalThis.atob(e),r=new Uint8Array(n.length);for(let a=0;a<n.length;++a)r[a]=n.charCodeAt(a);return r}function ai(e){let n=[];return e.forEach(r=>{n.push(globalThis.String.fromCharCode(r))}),globalThis.btoa(n.join(""))}function te(e){return e!=null}var E=tn(Pe(),1);var H;(function(e){e[e.SAVE_CHANGES_ERR_OK=0]="SAVE_CHANGES_ERR_OK",e[e.SAVE_CHANGES_ERR_GENERIC=1]="SAVE_CHANGES_ERR_GENERIC",e[e.SAVE_CHANGES_ERR_NOT_SUPPORTED=2]="SAVE_CHANGES_ERR_NOT_SUPPORTED",e[e.SAVE_CHANGES_ERR_NO_SPACE=3]="SAVE_CHANGES_ERR_NO_SPACE",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(H||(H={}));function oi(e){switch(e){case 0:case"SAVE_CHANGES_ERR_OK":return H.SAVE_CHANGES_ERR_OK;case 1:case"SAVE_CHANGES_ERR_GENERIC":return H.SAVE_CHANGES_ERR_GENERIC;case 2:case"SAVE_CHANGES_ERR_NOT_SUPPORTED":return H.SAVE_CHANGES_ERR_NOT_SUPPORTED;case 3:case"SAVE_CHANGES_ERR_NO_SPACE":return H.SAVE_CHANGES_ERR_NO_SPACE;default:return H.UNRECOGNIZED}}function ui(e){switch(e){case H.SAVE_CHANGES_ERR_OK:return"SAVE_CHANGES_ERR_OK";case H.SAVE_CHANGES_ERR_GENERIC:return"SAVE_CHANGES_ERR_GENERIC";case H.SAVE_CHANGES_ERR_NOT_SUPPORTED:return"SAVE_CHANGES_ERR_NOT_SUPPORTED";case H.SAVE_CHANGES_ERR_NO_SPACE:return"SAVE_CHANGES_ERR_NO_SPACE";case H.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var z;(function(e){e[e.SET_LAYER_BINDING_RESP_OK=0]="SET_LAYER_BINDING_RESP_OK",e[e.SET_LAYER_BINDING_RESP_INVALID_LOCATION=1]="SET_LAYER_BINDING_RESP_INVALID_LOCATION",e[e.SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR=2]="SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR",e[e.SET_LAYER_BINDING_RESP_INVALID_PARAMETERS=3]="SET_LAYER_BINDING_RESP_INVALID_PARAMETERS",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(z||(z={}));function si(e){switch(e){case 0:case"SET_LAYER_BINDING_RESP_OK":return z.SET_LAYER_BINDING_RESP_OK;case 1:case"SET_LAYER_BINDING_RESP_INVALID_LOCATION":return z.SET_LAYER_BINDING_RESP_INVALID_LOCATION;case 2:case"SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR":return z.SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR;case 3:case"SET_LAYER_BINDING_RESP_INVALID_PARAMETERS":return z.SET_LAYER_BINDING_RESP_INVALID_PARAMETERS;default:return z.UNRECOGNIZED}}function fi(e){switch(e){case z.SET_LAYER_BINDING_RESP_OK:return"SET_LAYER_BINDING_RESP_OK";case z.SET_LAYER_BINDING_RESP_INVALID_LOCATION:return"SET_LAYER_BINDING_RESP_INVALID_LOCATION";case z.SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR:return"SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR";case z.SET_LAYER_BINDING_RESP_INVALID_PARAMETERS:return"SET_LAYER_BINDING_RESP_INVALID_PARAMETERS";case z.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var X;(function(e){e[e.MOVE_LAYER_ERR_OK=0]="MOVE_LAYER_ERR_OK",e[e.MOVE_LAYER_ERR_GENERIC=1]="MOVE_LAYER_ERR_GENERIC",e[e.MOVE_LAYER_ERR_INVALID_LAYER=2]="MOVE_LAYER_ERR_INVALID_LAYER",e[e.MOVE_LAYER_ERR_INVALID_DESTINATION=3]="MOVE_LAYER_ERR_INVALID_DESTINATION",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(X||(X={}));function di(e){switch(e){case 0:case"MOVE_LAYER_ERR_OK":return X.MOVE_LAYER_ERR_OK;case 1:case"MOVE_LAYER_ERR_GENERIC":return X.MOVE_LAYER_ERR_GENERIC;case 2:case"MOVE_LAYER_ERR_INVALID_LAYER":return X.MOVE_LAYER_ERR_INVALID_LAYER;case 3:case"MOVE_LAYER_ERR_INVALID_DESTINATION":return X.MOVE_LAYER_ERR_INVALID_DESTINATION;default:return X.UNRECOGNIZED}}function ci(e){switch(e){case X.MOVE_LAYER_ERR_OK:return"MOVE_LAYER_ERR_OK";case X.MOVE_LAYER_ERR_GENERIC:return"MOVE_LAYER_ERR_GENERIC";case X.MOVE_LAYER_ERR_INVALID_LAYER:return"MOVE_LAYER_ERR_INVALID_LAYER";case X.MOVE_LAYER_ERR_INVALID_DESTINATION:return"MOVE_LAYER_ERR_INVALID_DESTINATION";case X.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var ie;(function(e){e[e.ADD_LAYER_ERR_OK=0]="ADD_LAYER_ERR_OK",e[e.ADD_LAYER_ERR_GENERIC=1]="ADD_LAYER_ERR_GENERIC",e[e.ADD_LAYER_ERR_NO_SPACE=2]="ADD_LAYER_ERR_NO_SPACE",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(ie||(ie={}));function li(e){switch(e){case 0:case"ADD_LAYER_ERR_OK":return ie.ADD_LAYER_ERR_OK;case 1:case"ADD_LAYER_ERR_GENERIC":return ie.ADD_LAYER_ERR_GENERIC;case 2:case"ADD_LAYER_ERR_NO_SPACE":return ie.ADD_LAYER_ERR_NO_SPACE;default:return ie.UNRECOGNIZED}}function hi(e){switch(e){case ie.ADD_LAYER_ERR_OK:return"ADD_LAYER_ERR_OK";case ie.ADD_LAYER_ERR_GENERIC:return"ADD_LAYER_ERR_GENERIC";case ie.ADD_LAYER_ERR_NO_SPACE:return"ADD_LAYER_ERR_NO_SPACE";case ie.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var ae;(function(e){e[e.REMOVE_LAYER_ERR_OK=0]="REMOVE_LAYER_ERR_OK",e[e.REMOVE_LAYER_ERR_GENERIC=1]="REMOVE_LAYER_ERR_GENERIC",e[e.REMOVE_LAYER_ERR_INVALID_INDEX=2]="REMOVE_LAYER_ERR_INVALID_INDEX",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(ae||(ae={}));function _i(e){switch(e){case 0:case"REMOVE_LAYER_ERR_OK":return ae.REMOVE_LAYER_ERR_OK;case 1:case"REMOVE_LAYER_ERR_GENERIC":return ae.REMOVE_LAYER_ERR_GENERIC;case 2:case"REMOVE_LAYER_ERR_INVALID_INDEX":return ae.REMOVE_LAYER_ERR_INVALID_INDEX;default:return ae.UNRECOGNIZED}}function Ei(e){switch(e){case ae.REMOVE_LAYER_ERR_OK:return"REMOVE_LAYER_ERR_OK";case ae.REMOVE_LAYER_ERR_GENERIC:return"REMOVE_LAYER_ERR_GENERIC";case ae.REMOVE_LAYER_ERR_INVALID_INDEX:return"REMOVE_LAYER_ERR_INVALID_INDEX";case ae.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var $;(function(e){e[e.RESTORE_LAYER_ERR_OK=0]="RESTORE_LAYER_ERR_OK",e[e.RESTORE_LAYER_ERR_GENERIC=1]="RESTORE_LAYER_ERR_GENERIC",e[e.RESTORE_LAYER_ERR_INVALID_ID=2]="RESTORE_LAYER_ERR_INVALID_ID",e[e.RESTORE_LAYER_ERR_INVALID_INDEX=3]="RESTORE_LAYER_ERR_INVALID_INDEX",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})($||($={}));function Ri(e){switch(e){case 0:case"RESTORE_LAYER_ERR_OK":return $.RESTORE_LAYER_ERR_OK;case 1:case"RESTORE_LAYER_ERR_GENERIC":return $.RESTORE_LAYER_ERR_GENERIC;case 2:case"RESTORE_LAYER_ERR_INVALID_ID":return $.RESTORE_LAYER_ERR_INVALID_ID;case 3:case"RESTORE_LAYER_ERR_INVALID_INDEX":return $.RESTORE_LAYER_ERR_INVALID_INDEX;default:return $.UNRECOGNIZED}}function yi(e){switch(e){case $.RESTORE_LAYER_ERR_OK:return"RESTORE_LAYER_ERR_OK";case $.RESTORE_LAYER_ERR_GENERIC:return"RESTORE_LAYER_ERR_GENERIC";case $.RESTORE_LAYER_ERR_INVALID_ID:return"RESTORE_LAYER_ERR_INVALID_ID";case $.RESTORE_LAYER_ERR_INVALID_INDEX:return"RESTORE_LAYER_ERR_INVALID_INDEX";case $.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var oe;(function(e){e[e.SET_LAYER_PROPS_RESP_OK=0]="SET_LAYER_PROPS_RESP_OK",e[e.SET_LAYER_PROPS_RESP_ERR_GENERIC=1]="SET_LAYER_PROPS_RESP_ERR_GENERIC",e[e.SET_LAYER_PROPS_RESP_ERR_INVALID_ID=2]="SET_LAYER_PROPS_RESP_ERR_INVALID_ID",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(oe||(oe={}));function mi(e){switch(e){case 0:case"SET_LAYER_PROPS_RESP_OK":return oe.SET_LAYER_PROPS_RESP_OK;case 1:case"SET_LAYER_PROPS_RESP_ERR_GENERIC":return oe.SET_LAYER_PROPS_RESP_ERR_GENERIC;case 2:case"SET_LAYER_PROPS_RESP_ERR_INVALID_ID":return oe.SET_LAYER_PROPS_RESP_ERR_INVALID_ID;default:return oe.UNRECOGNIZED}}function pi(e){switch(e){case oe.SET_LAYER_PROPS_RESP_OK:return"SET_LAYER_PROPS_RESP_OK";case oe.SET_LAYER_PROPS_RESP_ERR_GENERIC:return"SET_LAYER_PROPS_RESP_ERR_GENERIC";case oe.SET_LAYER_PROPS_RESP_ERR_INVALID_ID:return"SET_LAYER_PROPS_RESP_ERR_INVALID_ID";case oe.UNRECOGNIZED:default:return"UNRECOGNIZED"}}var ue;(function(e){e[e.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK=0]="SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK",e[e.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC=1]="SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC",e[e.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX=2]="SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(ue||(ue={}));function Ni(e){switch(e){case 0:case"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK":return ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK;case 1:case"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC":return ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC;case 2:case"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX":return ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX;default:return ue.UNRECOGNIZED}}function Ii(e){switch(e){case ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK:return"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_OK";case ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC:return"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC";case ue.SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX:return"SET_ACTIVE_PHYSICAL_LAYOUT_ERR_INVALID_LAYOUT_INDEX";case ue.UNRECOGNIZED:default:return"UNRECOGNIZED"}}function ot(){return{getKeymap:void 0,setLayerBinding:void 0,checkUnsavedChanges:void 0,saveChanges:void 0,discardChanges:void 0,getPhysicalLayouts:void 0,setActivePhysicalLayout:void 0,moveLayer:void 0,addLayer:void 0,removeLayer:void 0,restoreLayer:void 0,setLayerProps:void 0}}var Ie={encode(e,n=E.Writer.create()){return e.getKeymap!==void 0&&n.uint32(8).bool(e.getKeymap),e.setLayerBinding!==void 0&&He.encode(e.setLayerBinding,n.uint32(18).fork()).ldelim(),e.checkUnsavedChanges!==void 0&&n.uint32(24).bool(e.checkUnsavedChanges),e.saveChanges!==void 0&&n.uint32(32).bool(e.saveChanges),e.discardChanges!==void 0&&n.uint32(40).bool(e.discardChanges),e.getPhysicalLayouts!==void 0&&n.uint32(48).bool(e.getPhysicalLayouts),e.setActivePhysicalLayout!==void 0&&n.uint32(56).uint32(e.setActivePhysicalLayout),e.moveLayer!==void 0&&ze.encode(e.moveLayer,n.uint32(66).fork()).ldelim(),e.addLayer!==void 0&&Xe.encode(e.addLayer,n.uint32(74).fork()).ldelim(),e.removeLayer!==void 0&&$e.encode(e.removeLayer,n.uint32(82).fork()).ldelim(),e.restoreLayer!==void 0&&Qe.encode(e.restoreLayer,n.uint32(90).fork()).ldelim(),e.setLayerProps!==void 0&&je.encode(e.setLayerProps,n.uint32(98).fork()).ldelim(),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=ot();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.getKeymap=r.bool();continue;case 2:if(t!==18)break;i.setLayerBinding=He.decode(r,r.uint32());continue;case 3:if(t!==24)break;i.checkUnsavedChanges=r.bool();continue;case 4:if(t!==32)break;i.saveChanges=r.bool();continue;case 5:if(t!==40)break;i.discardChanges=r.bool();continue;case 6:if(t!==48)break;i.getPhysicalLayouts=r.bool();continue;case 7:if(t!==56)break;i.setActivePhysicalLayout=r.uint32();continue;case 8:if(t!==66)break;i.moveLayer=ze.decode(r,r.uint32());continue;case 9:if(t!==74)break;i.addLayer=Xe.decode(r,r.uint32());continue;case 10:if(t!==82)break;i.removeLayer=$e.decode(r,r.uint32());continue;case 11:if(t!==90)break;i.restoreLayer=Qe.decode(r,r.uint32());continue;case 12:if(t!==98)break;i.setLayerProps=je.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{getKeymap:R(e.getKeymap)?globalThis.Boolean(e.getKeymap):void 0,setLayerBinding:R(e.setLayerBinding)?He.fromJSON(e.setLayerBinding):void 0,checkUnsavedChanges:R(e.checkUnsavedChanges)?globalThis.Boolean(e.checkUnsavedChanges):void 0,saveChanges:R(e.saveChanges)?globalThis.Boolean(e.saveChanges):void 0,discardChanges:R(e.discardChanges)?globalThis.Boolean(e.discardChanges):void 0,getPhysicalLayouts:R(e.getPhysicalLayouts)?globalThis.Boolean(e.getPhysicalLayouts):void 0,setActivePhysicalLayout:R(e.setActivePhysicalLayout)?globalThis.Number(e.setActivePhysicalLayout):void 0,moveLayer:R(e.moveLayer)?ze.fromJSON(e.moveLayer):void 0,addLayer:R(e.addLayer)?Xe.fromJSON(e.addLayer):void 0,removeLayer:R(e.removeLayer)?$e.fromJSON(e.removeLayer):void 0,restoreLayer:R(e.restoreLayer)?Qe.fromJSON(e.restoreLayer):void 0,setLayerProps:R(e.setLayerProps)?je.fromJSON(e.setLayerProps):void 0}},toJSON(e){let n={};return e.getKeymap!==void 0&&(n.getKeymap=e.getKeymap),e.setLayerBinding!==void 0&&(n.setLayerBinding=He.toJSON(e.setLayerBinding)),e.checkUnsavedChanges!==void 0&&(n.checkUnsavedChanges=e.checkUnsavedChanges),e.saveChanges!==void 0&&(n.saveChanges=e.saveChanges),e.discardChanges!==void 0&&(n.discardChanges=e.discardChanges),e.getPhysicalLayouts!==void 0&&(n.getPhysicalLayouts=e.getPhysicalLayouts),e.setActivePhysicalLayout!==void 0&&(n.setActivePhysicalLayout=Math.round(e.setActivePhysicalLayout)),e.moveLayer!==void 0&&(n.moveLayer=ze.toJSON(e.moveLayer)),e.addLayer!==void 0&&(n.addLayer=Xe.toJSON(e.addLayer)),e.removeLayer!==void 0&&(n.removeLayer=$e.toJSON(e.removeLayer)),e.restoreLayer!==void 0&&(n.restoreLayer=Qe.toJSON(e.restoreLayer)),e.setLayerProps!==void 0&&(n.setLayerProps=je.toJSON(e.setLayerProps)),n},create(e){return Ie.fromPartial(e??{})},fromPartial(e){let n=ot();return n.getKeymap=e.getKeymap??void 0,n.setLayerBinding=e.setLayerBinding!==void 0&&e.setLayerBinding!==null?He.fromPartial(e.setLayerBinding):void 0,n.checkUnsavedChanges=e.checkUnsavedChanges??void 0,n.saveChanges=e.saveChanges??void 0,n.discardChanges=e.discardChanges??void 0,n.getPhysicalLayouts=e.getPhysicalLayouts??void 0,n.setActivePhysicalLayout=e.setActivePhysicalLayout??void 0,n.moveLayer=e.moveLayer!==void 0&&e.moveLayer!==null?ze.fromPartial(e.moveLayer):void 0,n.addLayer=e.addLayer!==void 0&&e.addLayer!==null?Xe.fromPartial(e.addLayer):void 0,n.removeLayer=e.removeLayer!==void 0&&e.removeLayer!==null?$e.fromPartial(e.removeLayer):void 0,n.restoreLayer=e.restoreLayer!==void 0&&e.restoreLayer!==null?Qe.fromPartial(e.restoreLayer):void 0,n.setLayerProps=e.setLayerProps!==void 0&&e.setLayerProps!==null?je.fromPartial(e.setLayerProps):void 0,n}};function ut(){return{getKeymap:void 0,setLayerBinding:void 0,checkUnsavedChanges:void 0,saveChanges:void 0,discardChanges:void 0,getPhysicalLayouts:void 0,setActivePhysicalLayout:void 0,moveLayer:void 0,addLayer:void 0,removeLayer:void 0,restoreLayer:void 0,setLayerProps:void 0}}var Le={encode(e,n=E.Writer.create()){return e.getKeymap!==void 0&&x.encode(e.getKeymap,n.uint32(10).fork()).ldelim(),e.setLayerBinding!==void 0&&n.uint32(16).int32(e.setLayerBinding),e.checkUnsavedChanges!==void 0&&n.uint32(24).bool(e.checkUnsavedChanges),e.saveChanges!==void 0&&Me.encode(e.saveChanges,n.uint32(34).fork()).ldelim(),e.discardChanges!==void 0&&n.uint32(40).bool(e.discardChanges),e.getPhysicalLayouts!==void 0&&en.encode(e.getPhysicalLayouts,n.uint32(50).fork()).ldelim(),e.setActivePhysicalLayout!==void 0&&Ve.encode(e.setActivePhysicalLayout,n.uint32(58).fork()).ldelim(),e.moveLayer!==void 0&&qe.encode(e.moveLayer,n.uint32(66).fork()).ldelim(),e.addLayer!==void 0&&Ye.encode(e.addLayer,n.uint32(74).fork()).ldelim(),e.removeLayer!==void 0&&Fe.encode(e.removeLayer,n.uint32(82).fork()).ldelim(),e.restoreLayer!==void 0&&We.encode(e.restoreLayer,n.uint32(90).fork()).ldelim(),e.setLayerProps!==void 0&&n.uint32(96).int32(e.setLayerProps),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=ut();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.getKeymap=x.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.setLayerBinding=r.int32();continue;case 3:if(t!==24)break;i.checkUnsavedChanges=r.bool();continue;case 4:if(t!==34)break;i.saveChanges=Me.decode(r,r.uint32());continue;case 5:if(t!==40)break;i.discardChanges=r.bool();continue;case 6:if(t!==50)break;i.getPhysicalLayouts=en.decode(r,r.uint32());continue;case 7:if(t!==58)break;i.setActivePhysicalLayout=Ve.decode(r,r.uint32());continue;case 8:if(t!==66)break;i.moveLayer=qe.decode(r,r.uint32());continue;case 9:if(t!==74)break;i.addLayer=Ye.decode(r,r.uint32());continue;case 10:if(t!==82)break;i.removeLayer=Fe.decode(r,r.uint32());continue;case 11:if(t!==90)break;i.restoreLayer=We.decode(r,r.uint32());continue;case 12:if(t!==96)break;i.setLayerProps=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{getKeymap:R(e.getKeymap)?x.fromJSON(e.getKeymap):void 0,setLayerBinding:R(e.setLayerBinding)?si(e.setLayerBinding):void 0,checkUnsavedChanges:R(e.checkUnsavedChanges)?globalThis.Boolean(e.checkUnsavedChanges):void 0,saveChanges:R(e.saveChanges)?Me.fromJSON(e.saveChanges):void 0,discardChanges:R(e.discardChanges)?globalThis.Boolean(e.discardChanges):void 0,getPhysicalLayouts:R(e.getPhysicalLayouts)?en.fromJSON(e.getPhysicalLayouts):void 0,setActivePhysicalLayout:R(e.setActivePhysicalLayout)?Ve.fromJSON(e.setActivePhysicalLayout):void 0,moveLayer:R(e.moveLayer)?qe.fromJSON(e.moveLayer):void 0,addLayer:R(e.addLayer)?Ye.fromJSON(e.addLayer):void 0,removeLayer:R(e.removeLayer)?Fe.fromJSON(e.removeLayer):void 0,restoreLayer:R(e.restoreLayer)?We.fromJSON(e.restoreLayer):void 0,setLayerProps:R(e.setLayerProps)?mi(e.setLayerProps):void 0}},toJSON(e){let n={};return e.getKeymap!==void 0&&(n.getKeymap=x.toJSON(e.getKeymap)),e.setLayerBinding!==void 0&&(n.setLayerBinding=fi(e.setLayerBinding)),e.checkUnsavedChanges!==void 0&&(n.checkUnsavedChanges=e.checkUnsavedChanges),e.saveChanges!==void 0&&(n.saveChanges=Me.toJSON(e.saveChanges)),e.discardChanges!==void 0&&(n.discardChanges=e.discardChanges),e.getPhysicalLayouts!==void 0&&(n.getPhysicalLayouts=en.toJSON(e.getPhysicalLayouts)),e.setActivePhysicalLayout!==void 0&&(n.setActivePhysicalLayout=Ve.toJSON(e.setActivePhysicalLayout)),e.moveLayer!==void 0&&(n.moveLayer=qe.toJSON(e.moveLayer)),e.addLayer!==void 0&&(n.addLayer=Ye.toJSON(e.addLayer)),e.removeLayer!==void 0&&(n.removeLayer=Fe.toJSON(e.removeLayer)),e.restoreLayer!==void 0&&(n.restoreLayer=We.toJSON(e.restoreLayer)),e.setLayerProps!==void 0&&(n.setLayerProps=pi(e.setLayerProps)),n},create(e){return Le.fromPartial(e??{})},fromPartial(e){let n=ut();return n.getKeymap=e.getKeymap!==void 0&&e.getKeymap!==null?x.fromPartial(e.getKeymap):void 0,n.setLayerBinding=e.setLayerBinding??void 0,n.checkUnsavedChanges=e.checkUnsavedChanges??void 0,n.saveChanges=e.saveChanges!==void 0&&e.saveChanges!==null?Me.fromPartial(e.saveChanges):void 0,n.discardChanges=e.discardChanges??void 0,n.getPhysicalLayouts=e.getPhysicalLayouts!==void 0&&e.getPhysicalLayouts!==null?en.fromPartial(e.getPhysicalLayouts):void 0,n.setActivePhysicalLayout=e.setActivePhysicalLayout!==void 0&&e.setActivePhysicalLayout!==null?Ve.fromPartial(e.setActivePhysicalLayout):void 0,n.moveLayer=e.moveLayer!==void 0&&e.moveLayer!==null?qe.fromPartial(e.moveLayer):void 0,n.addLayer=e.addLayer!==void 0&&e.addLayer!==null?Ye.fromPartial(e.addLayer):void 0,n.removeLayer=e.removeLayer!==void 0&&e.removeLayer!==null?Fe.fromPartial(e.removeLayer):void 0,n.restoreLayer=e.restoreLayer!==void 0&&e.restoreLayer!==null?We.fromPartial(e.restoreLayer):void 0,n.setLayerProps=e.setLayerProps??void 0,n}};function st(){return{unsavedChangesStatusChanged:void 0}}var ge={encode(e,n=E.Writer.create()){return e.unsavedChangesStatusChanged!==void 0&&n.uint32(8).bool(e.unsavedChangesStatusChanged),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=st();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.unsavedChangesStatusChanged=r.bool();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{unsavedChangesStatusChanged:R(e.unsavedChangesStatusChanged)?globalThis.Boolean(e.unsavedChangesStatusChanged):void 0}},toJSON(e){let n={};return e.unsavedChangesStatusChanged!==void 0&&(n.unsavedChangesStatusChanged=e.unsavedChangesStatusChanged),n},create(e){return ge.fromPartial(e??{})},fromPartial(e){let n=st();return n.unsavedChangesStatusChanged=e.unsavedChangesStatusChanged??void 0,n}};function ft(){return{ok:void 0,err:void 0}}var Me={encode(e,n=E.Writer.create()){return e.ok!==void 0&&n.uint32(8).bool(e.ok),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=ft();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.ok=r.bool();continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?globalThis.Boolean(e.ok):void 0,err:R(e.err)?oi(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=e.ok),e.err!==void 0&&(n.err=ui(e.err)),n},create(e){return Me.fromPartial(e??{})},fromPartial(e){let n=ft();return n.ok=e.ok??void 0,n.err=e.err??void 0,n}};function dt(){return{ok:void 0,err:void 0}}var Ve={encode(e,n=E.Writer.create()){return e.ok!==void 0&&x.encode(e.ok,n.uint32(10).fork()).ldelim(),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=dt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.ok=x.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?x.fromJSON(e.ok):void 0,err:R(e.err)?Ni(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=x.toJSON(e.ok)),e.err!==void 0&&(n.err=Ii(e.err)),n},create(e){return Ve.fromPartial(e??{})},fromPartial(e){let n=dt();return n.ok=e.ok!==void 0&&e.ok!==null?x.fromPartial(e.ok):void 0,n.err=e.err??void 0,n}};function ct(){return{ok:void 0,err:void 0}}var qe={encode(e,n=E.Writer.create()){return e.ok!==void 0&&x.encode(e.ok,n.uint32(10).fork()).ldelim(),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=ct();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.ok=x.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?x.fromJSON(e.ok):void 0,err:R(e.err)?di(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=x.toJSON(e.ok)),e.err!==void 0&&(n.err=ci(e.err)),n},create(e){return qe.fromPartial(e??{})},fromPartial(e){let n=ct();return n.ok=e.ok!==void 0&&e.ok!==null?x.fromPartial(e.ok):void 0,n.err=e.err??void 0,n}};function lt(){return{ok:void 0,err:void 0}}var Ye={encode(e,n=E.Writer.create()){return e.ok!==void 0&&Ke.encode(e.ok,n.uint32(10).fork()).ldelim(),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=lt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.ok=Ke.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?Ke.fromJSON(e.ok):void 0,err:R(e.err)?li(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=Ke.toJSON(e.ok)),e.err!==void 0&&(n.err=hi(e.err)),n},create(e){return Ye.fromPartial(e??{})},fromPartial(e){let n=lt();return n.ok=e.ok!==void 0&&e.ok!==null?Ke.fromPartial(e.ok):void 0,n.err=e.err??void 0,n}};function ht(){return{index:0,layer:void 0}}var Ke={encode(e,n=E.Writer.create()){return e.index!==0&&n.uint32(8).uint32(e.index),e.layer!==void 0&&w.encode(e.layer,n.uint32(18).fork()).ldelim(),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=ht();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.index=r.uint32();continue;case 2:if(t!==18)break;i.layer=w.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{index:R(e.index)?globalThis.Number(e.index):0,layer:R(e.layer)?w.fromJSON(e.layer):void 0}},toJSON(e){let n={};return e.index!==0&&(n.index=Math.round(e.index)),e.layer!==void 0&&(n.layer=w.toJSON(e.layer)),n},create(e){return Ke.fromPartial(e??{})},fromPartial(e){let n=ht();return n.index=e.index??0,n.layer=e.layer!==void 0&&e.layer!==null?w.fromPartial(e.layer):void 0,n}};function _t(){return{ok:void 0,err:void 0}}var Fe={encode(e,n=E.Writer.create()){return e.ok!==void 0&&Ze.encode(e.ok,n.uint32(10).fork()).ldelim(),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=_t();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.ok=Ze.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?Ze.fromJSON(e.ok):void 0,err:R(e.err)?_i(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=Ze.toJSON(e.ok)),e.err!==void 0&&(n.err=Ei(e.err)),n},create(e){return Fe.fromPartial(e??{})},fromPartial(e){let n=_t();return n.ok=e.ok!==void 0&&e.ok!==null?Ze.fromPartial(e.ok):void 0,n.err=e.err??void 0,n}};function Et(){return{}}var Ze={encode(e,n=E.Writer.create()){return n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Et();for(;r.pos<a;){let t=r.uint32();if(t>>>3,(t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{}},toJSON(e){return{}},create(e){return Ze.fromPartial(e??{})},fromPartial(e){return Et()}};function Rt(){return{ok:void 0,err:void 0}}var We={encode(e,n=E.Writer.create()){return e.ok!==void 0&&w.encode(e.ok,n.uint32(10).fork()).ldelim(),e.err!==void 0&&n.uint32(16).int32(e.err),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Rt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.ok=w.decode(r,r.uint32());continue;case 2:if(t!==16)break;i.err=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{ok:R(e.ok)?w.fromJSON(e.ok):void 0,err:R(e.err)?Ri(e.err):void 0}},toJSON(e){let n={};return e.ok!==void 0&&(n.ok=w.toJSON(e.ok)),e.err!==void 0&&(n.err=yi(e.err)),n},create(e){return We.fromPartial(e??{})},fromPartial(e){let n=Rt();return n.ok=e.ok!==void 0&&e.ok!==null?w.fromPartial(e.ok):void 0,n.err=e.err??void 0,n}};function yt(){return{layerId:0,keyPosition:0,binding:void 0}}var He={encode(e,n=E.Writer.create()){return e.layerId!==0&&n.uint32(8).uint32(e.layerId),e.keyPosition!==0&&n.uint32(16).int32(e.keyPosition),e.binding!==void 0&&ne.encode(e.binding,n.uint32(26).fork()).ldelim(),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=yt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.layerId=r.uint32();continue;case 2:if(t!==16)break;i.keyPosition=r.int32();continue;case 3:if(t!==26)break;i.binding=ne.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{layerId:R(e.layerId)?globalThis.Number(e.layerId):0,keyPosition:R(e.keyPosition)?globalThis.Number(e.keyPosition):0,binding:R(e.binding)?ne.fromJSON(e.binding):void 0}},toJSON(e){let n={};return e.layerId!==0&&(n.layerId=Math.round(e.layerId)),e.keyPosition!==0&&(n.keyPosition=Math.round(e.keyPosition)),e.binding!==void 0&&(n.binding=ne.toJSON(e.binding)),n},create(e){return He.fromPartial(e??{})},fromPartial(e){let n=yt();return n.layerId=e.layerId??0,n.keyPosition=e.keyPosition??0,n.binding=e.binding!==void 0&&e.binding!==null?ne.fromPartial(e.binding):void 0,n}};function mt(){return{startIndex:0,destIndex:0}}var ze={encode(e,n=E.Writer.create()){return e.startIndex!==0&&n.uint32(8).uint32(e.startIndex),e.destIndex!==0&&n.uint32(16).uint32(e.destIndex),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=mt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.startIndex=r.uint32();continue;case 2:if(t!==16)break;i.destIndex=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{startIndex:R(e.startIndex)?globalThis.Number(e.startIndex):0,destIndex:R(e.destIndex)?globalThis.Number(e.destIndex):0}},toJSON(e){let n={};return e.startIndex!==0&&(n.startIndex=Math.round(e.startIndex)),e.destIndex!==0&&(n.destIndex=Math.round(e.destIndex)),n},create(e){return ze.fromPartial(e??{})},fromPartial(e){let n=mt();return n.startIndex=e.startIndex??0,n.destIndex=e.destIndex??0,n}};function pt(){return{}}var Xe={encode(e,n=E.Writer.create()){return n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=pt();for(;r.pos<a;){let t=r.uint32();if(t>>>3,(t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{}},toJSON(e){return{}},create(e){return Xe.fromPartial(e??{})},fromPartial(e){return pt()}};function Nt(){return{layerIndex:0}}var $e={encode(e,n=E.Writer.create()){return e.layerIndex!==0&&n.uint32(8).uint32(e.layerIndex),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Nt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.layerIndex=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{layerIndex:R(e.layerIndex)?globalThis.Number(e.layerIndex):0}},toJSON(e){let n={};return e.layerIndex!==0&&(n.layerIndex=Math.round(e.layerIndex)),n},create(e){return $e.fromPartial(e??{})},fromPartial(e){let n=Nt();return n.layerIndex=e.layerIndex??0,n}};function It(){return{layerId:0,atIndex:0}}var Qe={encode(e,n=E.Writer.create()){return e.layerId!==0&&n.uint32(8).uint32(e.layerId),e.atIndex!==0&&n.uint32(16).uint32(e.atIndex),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=It();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.layerId=r.uint32();continue;case 2:if(t!==16)break;i.atIndex=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{layerId:R(e.layerId)?globalThis.Number(e.layerId):0,atIndex:R(e.atIndex)?globalThis.Number(e.atIndex):0}},toJSON(e){let n={};return e.layerId!==0&&(n.layerId=Math.round(e.layerId)),e.atIndex!==0&&(n.atIndex=Math.round(e.atIndex)),n},create(e){return Qe.fromPartial(e??{})},fromPartial(e){let n=It();return n.layerId=e.layerId??0,n.atIndex=e.atIndex??0,n}};function Lt(){return{layerId:0,name:""}}var je={encode(e,n=E.Writer.create()){return e.layerId!==0&&n.uint32(8).uint32(e.layerId),e.name!==""&&n.uint32(18).string(e.name),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Lt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.layerId=r.uint32();continue;case 2:if(t!==18)break;i.name=r.string();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{layerId:R(e.layerId)?globalThis.Number(e.layerId):0,name:R(e.name)?globalThis.String(e.name):""}},toJSON(e){let n={};return e.layerId!==0&&(n.layerId=Math.round(e.layerId)),e.name!==""&&(n.name=e.name),n},create(e){return je.fromPartial(e??{})},fromPartial(e){let n=Lt();return n.layerId=e.layerId??0,n.name=e.name??"",n}};function gt(){return{layers:[],availableLayers:0,maxLayerNameLength:0}}var x={encode(e,n=E.Writer.create()){for(let r of e.layers)w.encode(r,n.uint32(10).fork()).ldelim();return e.availableLayers!==0&&n.uint32(16).uint32(e.availableLayers),e.maxLayerNameLength!==0&&n.uint32(24).uint32(e.maxLayerNameLength),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=gt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.layers.push(w.decode(r,r.uint32()));continue;case 2:if(t!==16)break;i.availableLayers=r.uint32();continue;case 3:if(t!==24)break;i.maxLayerNameLength=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{layers:globalThis.Array.isArray(e?.layers)?e.layers.map(n=>w.fromJSON(n)):[],availableLayers:R(e.availableLayers)?globalThis.Number(e.availableLayers):0,maxLayerNameLength:R(e.maxLayerNameLength)?globalThis.Number(e.maxLayerNameLength):0}},toJSON(e){let n={};return e.layers?.length&&(n.layers=e.layers.map(r=>w.toJSON(r))),e.availableLayers!==0&&(n.availableLayers=Math.round(e.availableLayers)),e.maxLayerNameLength!==0&&(n.maxLayerNameLength=Math.round(e.maxLayerNameLength)),n},create(e){return x.fromPartial(e??{})},fromPartial(e){let n=gt();return n.layers=e.layers?.map(r=>w.fromPartial(r))||[],n.availableLayers=e.availableLayers??0,n.maxLayerNameLength=e.maxLayerNameLength??0,n}};function Ot(){return{id:0,name:"",bindings:[]}}var w={encode(e,n=E.Writer.create()){e.id!==0&&n.uint32(8).uint32(e.id),e.name!==""&&n.uint32(18).string(e.name);for(let r of e.bindings)ne.encode(r,n.uint32(26).fork()).ldelim();return n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Ot();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.id=r.uint32();continue;case 2:if(t!==18)break;i.name=r.string();continue;case 3:if(t!==26)break;i.bindings.push(ne.decode(r,r.uint32()));continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{id:R(e.id)?globalThis.Number(e.id):0,name:R(e.name)?globalThis.String(e.name):"",bindings:globalThis.Array.isArray(e?.bindings)?e.bindings.map(n=>ne.fromJSON(n)):[]}},toJSON(e){let n={};return e.id!==0&&(n.id=Math.round(e.id)),e.name!==""&&(n.name=e.name),e.bindings?.length&&(n.bindings=e.bindings.map(r=>ne.toJSON(r))),n},create(e){return w.fromPartial(e??{})},fromPartial(e){let n=Ot();return n.id=e.id??0,n.name=e.name??"",n.bindings=e.bindings?.map(r=>ne.fromPartial(r))||[],n}};function St(){return{behaviorId:0,param1:0,param2:0}}var ne={encode(e,n=E.Writer.create()){return e.behaviorId!==0&&n.uint32(8).sint32(e.behaviorId),e.param1!==0&&n.uint32(16).uint32(e.param1),e.param2!==0&&n.uint32(24).uint32(e.param2),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=St();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.behaviorId=r.sint32();continue;case 2:if(t!==16)break;i.param1=r.uint32();continue;case 3:if(t!==24)break;i.param2=r.uint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{behaviorId:R(e.behaviorId)?globalThis.Number(e.behaviorId):0,param1:R(e.param1)?globalThis.Number(e.param1):0,param2:R(e.param2)?globalThis.Number(e.param2):0}},toJSON(e){let n={};return e.behaviorId!==0&&(n.behaviorId=Math.round(e.behaviorId)),e.param1!==0&&(n.param1=Math.round(e.param1)),e.param2!==0&&(n.param2=Math.round(e.param2)),n},create(e){return ne.fromPartial(e??{})},fromPartial(e){let n=St();return n.behaviorId=e.behaviorId??0,n.param1=e.param1??0,n.param2=e.param2??0,n}};function At(){return{activeLayoutIndex:0,layouts:[]}}var en={encode(e,n=E.Writer.create()){e.activeLayoutIndex!==0&&n.uint32(8).uint32(e.activeLayoutIndex);for(let r of e.layouts)nn.encode(r,n.uint32(18).fork()).ldelim();return n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=At();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.activeLayoutIndex=r.uint32();continue;case 2:if(t!==18)break;i.layouts.push(nn.decode(r,r.uint32()));continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{activeLayoutIndex:R(e.activeLayoutIndex)?globalThis.Number(e.activeLayoutIndex):0,layouts:globalThis.Array.isArray(e?.layouts)?e.layouts.map(n=>nn.fromJSON(n)):[]}},toJSON(e){let n={};return e.activeLayoutIndex!==0&&(n.activeLayoutIndex=Math.round(e.activeLayoutIndex)),e.layouts?.length&&(n.layouts=e.layouts.map(r=>nn.toJSON(r))),n},create(e){return en.fromPartial(e??{})},fromPartial(e){let n=At();return n.activeLayoutIndex=e.activeLayoutIndex??0,n.layouts=e.layouts?.map(r=>nn.fromPartial(r))||[],n}};function kt(){return{name:"",keys:[]}}var nn={encode(e,n=E.Writer.create()){e.name!==""&&n.uint32(10).string(e.name);for(let r of e.keys)rn.encode(r,n.uint32(18).fork()).ldelim();return n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=kt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.name=r.string();continue;case 2:if(t!==18)break;i.keys.push(rn.decode(r,r.uint32()));continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{name:R(e.name)?globalThis.String(e.name):"",keys:globalThis.Array.isArray(e?.keys)?e.keys.map(n=>rn.fromJSON(n)):[]}},toJSON(e){let n={};return e.name!==""&&(n.name=e.name),e.keys?.length&&(n.keys=e.keys.map(r=>rn.toJSON(r))),n},create(e){return nn.fromPartial(e??{})},fromPartial(e){let n=kt();return n.name=e.name??"",n.keys=e.keys?.map(r=>rn.fromPartial(r))||[],n}};function vt(){return{width:0,height:0,x:0,y:0,r:0,rx:0,ry:0}}var rn={encode(e,n=E.Writer.create()){return e.width!==0&&n.uint32(8).sint32(e.width),e.height!==0&&n.uint32(16).sint32(e.height),e.x!==0&&n.uint32(24).sint32(e.x),e.y!==0&&n.uint32(32).sint32(e.y),e.r!==0&&n.uint32(40).sint32(e.r),e.rx!==0&&n.uint32(48).sint32(e.rx),e.ry!==0&&n.uint32(56).sint32(e.ry),n},decode(e,n){let r=e instanceof E.Reader?e:E.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=vt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.width=r.sint32();continue;case 2:if(t!==16)break;i.height=r.sint32();continue;case 3:if(t!==24)break;i.x=r.sint32();continue;case 4:if(t!==32)break;i.y=r.sint32();continue;case 5:if(t!==40)break;i.r=r.sint32();continue;case 6:if(t!==48)break;i.rx=r.sint32();continue;case 7:if(t!==56)break;i.ry=r.sint32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{width:R(e.width)?globalThis.Number(e.width):0,height:R(e.height)?globalThis.Number(e.height):0,x:R(e.x)?globalThis.Number(e.x):0,y:R(e.y)?globalThis.Number(e.y):0,r:R(e.r)?globalThis.Number(e.r):0,rx:R(e.rx)?globalThis.Number(e.rx):0,ry:R(e.ry)?globalThis.Number(e.ry):0}},toJSON(e){let n={};return e.width!==0&&(n.width=Math.round(e.width)),e.height!==0&&(n.height=Math.round(e.height)),e.x!==0&&(n.x=Math.round(e.x)),e.y!==0&&(n.y=Math.round(e.y)),e.r!==0&&(n.r=Math.round(e.r)),e.rx!==0&&(n.rx=Math.round(e.rx)),e.ry!==0&&(n.ry=Math.round(e.ry)),n},create(e){return rn.fromPartial(e??{})},fromPartial(e){let n=vt();return n.width=e.width??0,n.height=e.height??0,n.x=e.x??0,n.y=e.y??0,n.r=e.r??0,n.rx=e.rx??0,n.ry=e.ry??0,n}};function R(e){return e!=null}var fn=tn(Pe(),1);var M;(function(e){e[e.GENERIC=0]="GENERIC",e[e.UNLOCK_REQUIRED=1]="UNLOCK_REQUIRED",e[e.RPC_NOT_FOUND=2]="RPC_NOT_FOUND",e[e.MSG_DECODE_FAILED=3]="MSG_DECODE_FAILED",e[e.MSG_ENCODE_FAILED=4]="MSG_ENCODE_FAILED",e[e.UNRECOGNIZED=-1]="UNRECOGNIZED"})(M||(M={}));function Li(e){switch(e){case 0:case"GENERIC":return M.GENERIC;case 1:case"UNLOCK_REQUIRED":return M.UNLOCK_REQUIRED;case 2:case"RPC_NOT_FOUND":return M.RPC_NOT_FOUND;case 3:case"MSG_DECODE_FAILED":return M.MSG_DECODE_FAILED;case 4:case"MSG_ENCODE_FAILED":return M.MSG_ENCODE_FAILED;default:return M.UNRECOGNIZED}}function gi(e){switch(e){case M.GENERIC:return"GENERIC";case M.UNLOCK_REQUIRED:return"UNLOCK_REQUIRED";case M.RPC_NOT_FOUND:return"RPC_NOT_FOUND";case M.MSG_DECODE_FAILED:return"MSG_DECODE_FAILED";case M.MSG_ENCODE_FAILED:return"MSG_ENCODE_FAILED";case M.UNRECOGNIZED:default:return"UNRECOGNIZED"}}function Dt(){return{noResponse:void 0,simpleError:void 0}}var Oe={encode(e,n=fn.Writer.create()){return e.noResponse!==void 0&&n.uint32(8).bool(e.noResponse),e.simpleError!==void 0&&n.uint32(16).int32(e.simpleError),n},decode(e,n){let r=e instanceof fn.Reader?e:fn.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Dt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.noResponse=r.bool();continue;case 2:if(t!==16)break;i.simpleError=r.int32();continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{noResponse:Pt(e.noResponse)?globalThis.Boolean(e.noResponse):void 0,simpleError:Pt(e.simpleError)?Li(e.simpleError):void 0}},toJSON(e){let n={};return e.noResponse!==void 0&&(n.noResponse=e.noResponse),e.simpleError!==void 0&&(n.simpleError=gi(e.simpleError)),n},create(e){return Oe.fromPartial(e??{})},fromPartial(e){let n=Dt();return n.noResponse=e.noResponse??void 0,n.simpleError=e.simpleError??void 0,n}};function Pt(e){return e!=null}function Tt(){return{requestId:0,core:void 0,behaviors:void 0,keymap:void 0}}var dn={encode(e,n=V.Writer.create()){return e.requestId!==0&&n.uint32(8).uint32(e.requestId),e.core!==void 0&&me.encode(e.core,n.uint32(26).fork()).ldelim(),e.behaviors!==void 0&&Re.encode(e.behaviors,n.uint32(34).fork()).ldelim(),e.keymap!==void 0&&Ie.encode(e.keymap,n.uint32(42).fork()).ldelim(),n},decode(e,n){let r=e instanceof V.Reader?e:V.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Tt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.requestId=r.uint32();continue;case 3:if(t!==26)break;i.core=me.decode(r,r.uint32());continue;case 4:if(t!==34)break;i.behaviors=Re.decode(r,r.uint32());continue;case 5:if(t!==42)break;i.keymap=Ie.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{requestId:Y(e.requestId)?globalThis.Number(e.requestId):0,core:Y(e.core)?me.fromJSON(e.core):void 0,behaviors:Y(e.behaviors)?Re.fromJSON(e.behaviors):void 0,keymap:Y(e.keymap)?Ie.fromJSON(e.keymap):void 0}},toJSON(e){let n={};return e.requestId!==0&&(n.requestId=Math.round(e.requestId)),e.core!==void 0&&(n.core=me.toJSON(e.core)),e.behaviors!==void 0&&(n.behaviors=Re.toJSON(e.behaviors)),e.keymap!==void 0&&(n.keymap=Ie.toJSON(e.keymap)),n},create(e){return dn.fromPartial(e??{})},fromPartial(e){let n=Tt();return n.requestId=e.requestId??0,n.core=e.core!==void 0&&e.core!==null?me.fromPartial(e.core):void 0,n.behaviors=e.behaviors!==void 0&&e.behaviors!==null?Re.fromPartial(e.behaviors):void 0,n.keymap=e.keymap!==void 0&&e.keymap!==null?Ie.fromPartial(e.keymap):void 0,n}};function Ct(){return{requestResponse:void 0,notification:void 0}}var cn={encode(e,n=V.Writer.create()){return e.requestResponse!==void 0&&Se.encode(e.requestResponse,n.uint32(10).fork()).ldelim(),e.notification!==void 0&&Ae.encode(e.notification,n.uint32(18).fork()).ldelim(),n},decode(e,n){let r=e instanceof V.Reader?e:V.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=Ct();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==10)break;i.requestResponse=Se.decode(r,r.uint32());continue;case 2:if(t!==18)break;i.notification=Ae.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{requestResponse:Y(e.requestResponse)?Se.fromJSON(e.requestResponse):void 0,notification:Y(e.notification)?Ae.fromJSON(e.notification):void 0}},toJSON(e){let n={};return e.requestResponse!==void 0&&(n.requestResponse=Se.toJSON(e.requestResponse)),e.notification!==void 0&&(n.notification=Ae.toJSON(e.notification)),n},create(e){return cn.fromPartial(e??{})},fromPartial(e){let n=Ct();return n.requestResponse=e.requestResponse!==void 0&&e.requestResponse!==null?Se.fromPartial(e.requestResponse):void 0,n.notification=e.notification!==void 0&&e.notification!==null?Ae.fromPartial(e.notification):void 0,n}};function xt(){return{requestId:0,meta:void 0,core:void 0,behaviors:void 0,keymap:void 0}}var Se={encode(e,n=V.Writer.create()){return e.requestId!==0&&n.uint32(8).uint32(e.requestId),e.meta!==void 0&&Oe.encode(e.meta,n.uint32(18).fork()).ldelim(),e.core!==void 0&&pe.encode(e.core,n.uint32(26).fork()).ldelim(),e.behaviors!==void 0&&ye.encode(e.behaviors,n.uint32(34).fork()).ldelim(),e.keymap!==void 0&&Le.encode(e.keymap,n.uint32(42).fork()).ldelim(),n},decode(e,n){let r=e instanceof V.Reader?e:V.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=xt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 1:if(t!==8)break;i.requestId=r.uint32();continue;case 2:if(t!==18)break;i.meta=Oe.decode(r,r.uint32());continue;case 3:if(t!==26)break;i.core=pe.decode(r,r.uint32());continue;case 4:if(t!==34)break;i.behaviors=ye.decode(r,r.uint32());continue;case 5:if(t!==42)break;i.keymap=Le.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{requestId:Y(e.requestId)?globalThis.Number(e.requestId):0,meta:Y(e.meta)?Oe.fromJSON(e.meta):void 0,core:Y(e.core)?pe.fromJSON(e.core):void 0,behaviors:Y(e.behaviors)?ye.fromJSON(e.behaviors):void 0,keymap:Y(e.keymap)?Le.fromJSON(e.keymap):void 0}},toJSON(e){let n={};return e.requestId!==0&&(n.requestId=Math.round(e.requestId)),e.meta!==void 0&&(n.meta=Oe.toJSON(e.meta)),e.core!==void 0&&(n.core=pe.toJSON(e.core)),e.behaviors!==void 0&&(n.behaviors=ye.toJSON(e.behaviors)),e.keymap!==void 0&&(n.keymap=Le.toJSON(e.keymap)),n},create(e){return Se.fromPartial(e??{})},fromPartial(e){let n=xt();return n.requestId=e.requestId??0,n.meta=e.meta!==void 0&&e.meta!==null?Oe.fromPartial(e.meta):void 0,n.core=e.core!==void 0&&e.core!==null?pe.fromPartial(e.core):void 0,n.behaviors=e.behaviors!==void 0&&e.behaviors!==null?ye.fromPartial(e.behaviors):void 0,n.keymap=e.keymap!==void 0&&e.keymap!==null?Le.fromPartial(e.keymap):void 0,n}};function wt(){return{core:void 0,keymap:void 0}}var Ae={encode(e,n=V.Writer.create()){return e.core!==void 0&&Ne.encode(e.core,n.uint32(18).fork()).ldelim(),e.keymap!==void 0&&ge.encode(e.keymap,n.uint32(42).fork()).ldelim(),n},decode(e,n){let r=e instanceof V.Reader?e:V.Reader.create(e),a=n===void 0?r.len:r.pos+n,i=wt();for(;r.pos<a;){let t=r.uint32();switch(t>>>3){case 2:if(t!==18)break;i.core=Ne.decode(r,r.uint32());continue;case 5:if(t!==42)break;i.keymap=ge.decode(r,r.uint32());continue}if((t&7)===4||t===0)break;r.skipType(t&7)}return i},fromJSON(e){return{core:Y(e.core)?Ne.fromJSON(e.core):void 0,keymap:Y(e.keymap)?ge.fromJSON(e.keymap):void 0}},toJSON(e){let n={};return e.core!==void 0&&(n.core=Ne.toJSON(e.core)),e.keymap!==void 0&&(n.keymap=ge.toJSON(e.keymap)),n},create(e){return Ae.fromPartial(e??{})},fromPartial(e){let n=wt();return n.core=e.core!==void 0&&e.core!==null?Ne.fromPartial(e.core):void 0,n.keymap=e.keymap!==void 0&&e.keymap!==null?ge.fromPartial(e.keymap):void 0,n}};function Y(e){return e!=null}function bt(){return{transform:(e,n)=>{if(e instanceof Uint8Array){n.enqueue(new Uint8Array([171]));let r=0;for(let a=0;a<e.length;a++)switch(e[a]){case 171:case 172:case 173:n.enqueue(e.subarray(r,a)),n.enqueue(new Uint8Array([172])),r=a}r<e.length&&n.enqueue(e.subarray(r,e.length)),n.enqueue(new Uint8Array([173]))}else return n.error("Only Uint8Array chunks are able to be handled")}}}var se;(function(e){e[e.IDLE=0]="IDLE",e[e.AWAITING_DATA=1]="AWAITING_DATA",e[e.ESCAPED=2]="ESCAPED"})(se||(se={}));function Bt(){let e=se.IDLE,n=[],r=(a,i)=>{switch(e){case se.IDLE:if(a===171)e=se.AWAITING_DATA;else return i.error("Expected SoF to start decoding");break;case se.AWAITING_DATA:switch(a){case 171:return i.error("Unexpected SoF mid-frame");case 172:e=se.ESCAPED;break;case 173:i.enqueue(new Uint8Array(n)),n=[],e=se.IDLE;break;default:n.push(a);break}break;case se.ESCAPED:n.push(a),e=se.AWAITING_DATA;break}return!0};return{transform(a,i){if(a instanceof Uint8Array)for(let t=0;t<a.length;t++){let s=a[t];if(!r(s,i))throw"Failed to process the byte"}else if(typeof a=="number")r(a,i);else return i.error("Only Uint8Array chunks are able to be handled")}}}var aa=new Error("timeout while waiting for mutex to become available"),oa=new Error("mutex already locked"),Oi=new Error("request for lock canceled"),Si=function(e,n,r,a){function i(t){return t instanceof r?t:new r(function(s){s(t)})}return new(r||(r=Promise))(function(t,s){function h(l){try{u(a.next(l))}catch(I){s(I)}}function f(l){try{u(a.throw(l))}catch(I){s(I)}}function u(l){l.done?t(l.value):i(l.value).then(h,f)}u((a=a.apply(e,n||[])).next())})},Un=class{constructor(n,r=Oi){this._value=n,this._cancelError=r,this._queue=[],this._weightedWaiters=[]}acquire(n=1,r=0){if(n<=0)throw new Error(`invalid weight ${n}: must be positive`);return new Promise((a,i)=>{let t={resolve:a,reject:i,weight:n,priority:r},s=Ut(this._queue,h=>r<=h.priority);s===-1&&n<=this._value?this._dispatchItem(t):this._queue.splice(s+1,0,t)})}runExclusive(n){return Si(this,arguments,void 0,function*(r,a=1,i=0){let[t,s]=yield this.acquire(a,i);try{return yield r(t)}finally{s()}})}waitForUnlock(n=1,r=0){if(n<=0)throw new Error(`invalid weight ${n}: must be positive`);return this._couldLockImmediately(n,r)?Promise.resolve():new Promise(a=>{this._weightedWaiters[n-1]||(this._weightedWaiters[n-1]=[]),Ai(this._weightedWaiters[n-1],{resolve:a,priority:r})})}isLocked(){return this._value<=0}getValue(){return this._value}setValue(n){this._value=n,this._dispatchQueue()}release(n=1){if(n<=0)throw new Error(`invalid weight ${n}: must be positive`);this._value+=n,this._dispatchQueue()}cancel(){this._queue.forEach(n=>n.reject(this._cancelError)),this._queue=[]}_dispatchQueue(){for(this._drainUnlockWaiters();this._queue.length>0&&this._queue[0].weight<=this._value;)this._dispatchItem(this._queue.shift()),this._drainUnlockWaiters()}_dispatchItem(n){let r=this._value;this._value-=n.weight,n.resolve([r,this._newReleaser(n.weight)])}_newReleaser(n){let r=!1;return()=>{r||(r=!0,this.release(n))}}_drainUnlockWaiters(){if(this._queue.length===0)for(let n=this._value;n>0;n--){let r=this._weightedWaiters[n-1];r&&(r.forEach(a=>a.resolve()),this._weightedWaiters[n-1]=[])}else{let n=this._queue[0].priority;for(let r=this._value;r>0;r--){let a=this._weightedWaiters[r-1];if(!a)continue;let i=a.findIndex(t=>t.priority<=n);(i===-1?a:a.splice(0,i)).forEach((t=>t.resolve()))}}}_couldLockImmediately(n,r){return(this._queue.length===0||this._queue[0].priority<r)&&n<=this._value}};function Ai(e,n){let r=Ut(e,a=>n.priority<=a.priority);e.splice(r+1,0,n)}function Ut(e,n){for(let r=e.length-1;r>=0;r--)if(n(e[r]))return r;return-1}var ki=function(e,n,r,a){function i(t){return t instanceof r?t:new r(function(s){s(t)})}return new(r||(r=Promise))(function(t,s){function h(l){try{u(a.next(l))}catch(I){s(I)}}function f(l){try{u(a.throw(l))}catch(I){s(I)}}function u(l){l.done?t(l.value):i(l.value).then(h,f)}u((a=a.apply(e,n||[])).next())})},Nn=class{constructor(n){this._semaphore=new Un(1,n)}acquire(){return ki(this,arguments,void 0,function*(n=0){let[,r]=yield this._semaphore.acquire(1,n);return r})}runExclusive(n,r=0){return this._semaphore.runExclusive(()=>n(),1,r)}isLocked(){return this._semaphore.isLocked()}waitForUnlock(n=0){return this._semaphore.waitForUnlock(1,n)}release(){this._semaphore.isLocked()&&this._semaphore.release()}cancel(){return this._semaphore.cancel()}};function Jt(e,n){let{writable:r,readable:a}=new TransformStream({transform(l,I){let S=dn.encode(l).finish();I.enqueue(S)}});a.pipeThrough(new TransformStream(bt()),{signal:n?.signal}).pipeTo(e.writable,{signal:n?.signal}).catch(l=>(console.log("Closed error",l),l)).then(async l=>{await a.cancel(),e.abortController.abort(l)});let t=e.readable.pipeThrough(new TransformStream(Bt()),{signal:n?.signal}).pipeThrough(new TransformStream({transform(l,I){I.enqueue(cn.decode(l))}}),{signal:n?.signal}),[s,h]=t.tee(),f=s.pipeThrough(new TransformStream({transform(l,I){l.requestResponse&&I.enqueue(l.requestResponse)}}),{signal:n?.signal}),u=h.pipeThrough(new TransformStream({transform(l,I){l.notification&&I.enqueue(l.notification)}}),{signal:n?.signal});return{label:e.label,request_response_readable:f,request_writable:r,notification_readable:u,current_request:0}}var vi=new Nn,ln=class e extends Error{constructor(){super("No RPC response received"),Object.setPrototypeOf(this,e.prototype)}},hn=class e extends Error{condition;constructor(n){super("Meta error: "+n),this.condition=n,Object.setPrototypeOf(this,e.prototype)}};async function Gt(e,n){return await vi.runExclusive(async()=>{let r={...n,requestId:e.current_request++},a=e.request_writable.getWriter();await a.write(r),a.releaseLock();let i=e.request_response_readable.getReader(),{done:t,value:s}=await i.read();if(i.releaseLock(),t||!s)throw"No response";if(s.requestId!=r.requestId)throw"Mismatch request IDs";if(s.meta?.noResponse)throw new ln;if(s.meta?.simpleError)throw new hn(s.meta.simpleError);return s})}return Wt(Di);})();
+/*! Bundled license information:
+
+long/umd/index.js:
+  (**
+   * @license
+   * Copyright 2009 The Closure Library Authors
+   * Copyright 2020 Daniel Wirtz / The long.js Authors.
+   *
+   * Licensed under the Apache License, Version 2.0 (the "License");
+   * you may not use this file except in compliance with the License.
+   * You may obtain a copy of the License at
+   *
+   *     http://www.apache.org/licenses/LICENSE-2.0
+   *
+   * Unless required by applicable law or agreed to in writing, software
+   * distributed under the License is distributed on an "AS IS" BASIS,
+   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   * See the License for the specific language governing permissions and
+   * limitations under the License.
+   *
+   * SPDX-License-Identifier: Apache-2.0
+   *)
+*/
+
+</script>
+<!-- END studio-client -->
 <script>
 /* =========================================================================
    キーボードの情報（このファームの構成）
    ========================================================================= */
 const PROTOCOL_MIN = 2;
+const PROTOCOL_STUDIO = 3; // この版数から：キーマップの編集・センサーの見え方
 const HID_FILTER = { usagePage: 0xFF4E, usage: 0x01 };
 const REPORT_SIZE = 32;
 const LAYER_NAMES = ['ベース', 'FUNCTION', 'NUM', 'ARROW', 'MOUSE', 'SCROLL', 'レイヤー6', 'レイヤー7'];
 // キーの位置（物理配置、1キー=100）とベースレイヤーの表示
 const KEY_POS = [[0,0],[100,0],[200,0],[300,0],[400,0],[800,0],[900,0],[1000,0],[1100,0],[1200,0],[0,100],[100,100],[200,100],[300,100],[400,100],[500,100],[700,100],[800,100],[900,100],[1000,100],[1100,100],[1200,100],[0,200],[100,200],[200,200],[300,200],[400,200],[500,200],[700,200],[800,200],[900,200],[1000,200],[1100,200],[1200,200],[0,300],[100,300],[200,300],[300,300],[400,300],[500,300],[700,300],[800,300],[1200,300]];
-const KEY_LABEL = ["Q","W","E","R","T","Y","U","I","O","P","A\nWin","S","D","F\nL4","G","Ctrl+Y","PrtSc","H","J","K\nL5","L",";","Z\nCtrl","X","C","V","B","Ctrl+Z","Esc","N","M",",",".","/","Tab","ミュート","Win","Alt","Space\nL2","Del\nShift","BS\nShift","Enter\nL1","F4"];
+let KEY_LABEL = ["Q","W","E","R","T","Y","U","I","O","P","A\nWin","S","D","F\nL4","G","Ctrl+Y","PrtSc","H","J","K\nL5","L",";","Z\nCtrl","X","C","V","B","Ctrl+Z","Esc","N","M",",",".","/","Tab","ミュート","Win","Alt","Space\nL2","Del\nShift","BS\nShift","Enter\nL1","F4"];
 
 // コンボの出力で選べるキー（[表示, ページ, 番号]）
 const KEYS = [];
@@ -320,6 +441,9 @@ for (let i = 1; i <= 12; i++) KEYS.push(['F' + i, 7, 0x39 + i]);
  ['左Ctrl',0xE0],['左Shift',0xE1],['左Alt',0xE2],['左Win',0xE3],['右Ctrl',0xE4],['右Shift',0xE5],['右Alt',0xE6],['右Win',0xE7]].forEach(([n, c]) => KEYS.push([n, 7, c]));
 [['音量を上げる',0xE9],['音量を下げる',0xEA],['ミュート',0xE2],['再生/一時停止',0xCD],['次の曲',0xB5],['前の曲',0xB6]].forEach(([n, c]) => KEYS.push([n, 0x0C, c]));
 const MOD = { ctrl: 0x01, shift: 0x02, alt: 0x04, gui: 0x08 };
+// 図に使う物理配置（キーマップを読めたら、キーボードから読んだものに置き換わる）
+let comboLayerIds = null; // キーマップから読んだレイヤーの番号
+let KEY_LAYOUT = KEY_POS.map(([x, y]) => ({ x, y, width: 100, height: 100, r: 0, rx: 0, ry: 0 }));
 
 /* =========================================================================
    通信（WebHID、1行1命令のテキストを 32 バイトのレポートに詰める）
@@ -330,10 +454,21 @@ function log(msg, cls) { const d = document.createElement('div'); if (cls) d.cla
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 class Link {
-  constructor(device) { this.device = device; this.buf = ''; this.waiter = null; this.queue = Promise.resolve(); this.onReport = e => this.handle(e); }
+  constructor(device) {
+    this.device = device; this.buf = ''; this.waiter = null; this.queue = Promise.resolve(); this.sendQ = Promise.resolve();
+    this.studioSink = null; // Studio のバイト列の受け取り先（ReadableStream のコントローラー）
+    this.onReport = e => this.handle(e);
+  }
   async open() { if (!this.device.opened) await this.device.open(); this.device.addEventListener('inputreport', this.onReport); }
+  // レポートを1つ送る（テキストの命令と Studio の通信が混ざらないよう、送る順番を1本にする）
+  send(r) { const p = this.sendQ.then(() => this.device.sendReport(0, r)); this.sendQ = p.catch(() => {}); return p; }
   handle(e) {
     const u8 = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
+    if (u8[0] & 0x80) { // Studio の通信
+      const n = Math.min(u8[0] & 0x7F, u8.length - 1);
+      if (this.studioSink) { try { this.studioSink.enqueue(u8.slice(1, 1 + n)); } catch {} }
+      return;
+    }
     this.buf += new TextDecoder().decode(u8.slice(1, 1 + Math.min(u8[0], u8.length - 1)));
     let i;
     while ((i = this.buf.indexOf('\n')) >= 0) {
@@ -342,49 +477,81 @@ class Link {
     }
   }
   // 命令を順番に1つずつ送る（返事が混ざらないように）
-  cmd(text, timeoutMs = 2000) {
+  cmd(text, timeoutMs = 2000, quiet = false) {
     const run = async () => {
       const reply = new Promise(res => { this.waiter = res; });
       const bytes = new TextEncoder().encode(text + '\n');
       for (let i = 0; i < bytes.length; i += REPORT_SIZE - 1) {
         const chunk = bytes.slice(i, i + REPORT_SIZE - 1);
         const r = new Uint8Array(REPORT_SIZE); r[0] = chunk.length; r.set(chunk, 1);
-        await this.device.sendReport(0, r);
+        await this.send(r);
       }
       const r = await Promise.race([reply, sleep(timeoutMs).then(() => null)]);
       if (r === null) { this.waiter = null; log(`「${text}」に応答がありません`, 'ng'); }
-      else log(`${text} → ${r}`, r.startsWith('ok') ? '' : 'ng');
+      else if (!quiet || !r.startsWith('ok')) log(`${text} → ${r}`, r.startsWith('ok') ? '' : 'ng');
       return r;
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;
   }
-  async close() { this.device.removeEventListener('inputreport', this.onReport); try { await this.device.close(); } catch {} }
+  // ZMK Studio の通信路（公式のクライアントライブラリにそのまま渡せる形）
+  studioTransport() {
+    const ac = new AbortController();
+    const readable = new ReadableStream({ start: c => { this.studioSink = c; } });
+    let pending = [], timer = null;
+    const flush = async () => {
+      timer = null;
+      while (pending.length) {
+        const n = Math.min(REPORT_SIZE - 1, pending.length);
+        const r = new Uint8Array(REPORT_SIZE); r[0] = 0x80 | n; r.set(pending.splice(0, n), 1);
+        await this.send(r);
+      }
+    };
+    // 細切れで届くバイト列をまとめてから送る
+    const writable = new WritableStream({ write: chunk => { for (const b of chunk) pending.push(b); if (!timer) timer = setTimeout(flush, 0); } });
+    return { label: 'nakano-hid', abortController: ac, readable, writable };
+  }
+  async close() { this.studioSink = null; this.device.removeEventListener('inputreport', this.onReport); try { await this.device.close(); } catch {} }
 }
 
 let link = null;
-const state = { values: {}, combos: [], comboMax: 16, txpwr: null, name: '' };
+const state = { values: {}, combos: [], comboMax: 16, txpwr: null, name: '', proto: 0 };
 
 /* =========================================================================
    接続
    ========================================================================= */
+async function openDevice(device, quiet) {
+  const l = new Link(device);
+  await l.open();
+  const info = await l.cmd('info', quiet ? 800 : 2000);
+  const m = info && info.match(/^ok info (\d+) (.*)$/);
+  if (!m) { await l.close(); if (!quiet) alert('キーボードから応答がありませんでした。もう一度試してください。'); return false; }
+  if (Number(m[1]) < PROTOCOL_MIN) { await l.close(); if (!quiet) alert(`キーボードのファームが古いため使えません（版数 ${m[1]}）。新しいファームを書き込んでください。`); return false; }
+  link = l; state.name = m[2]; state.proto = Number(m[1]);
+  $('title').textContent = `${state.name} の設定`;
+  setConnected(true);
+  await loadAll();
+  km.start();
+  return true;
+}
 async function connect() {
   if (!navigator.hid) { alert('このブラウザは WebHID に対応していません。Chrome か Edge で開いてください。'); return; }
   try {
     const devices = await navigator.hid.requestDevice({ filters: [HID_FILTER] });
     if (!devices.length) return;
-    const l = new Link(devices[0]);
-    await l.open();
-    const info = await l.cmd('info');
-    const m = info && info.match(/^ok info (\d+) (.*)$/);
-    if (!m) { await l.close(); alert('キーボードから応答がありませんでした。もう一度試してください。'); return; }
-    if (Number(m[1]) < PROTOCOL_MIN) { await l.close(); alert(`キーボードのファームが古いため使えません（版数 ${m[1]}）。新しいファームを書き込んでください。`); return; }
-    link = l; state.name = m[2];
-    $('title').textContent = `${state.name} の設定`;
-    setConnected(true);
-    await loadAll();
+    await openDevice(devices[0], false);
   } catch (e) { log(`接続に失敗: ${e.name}: ${e.message}`, 'ng'); }
+}
+// 一度許可したキーボードには、ページを開いたとき・つないだときに自動でつなぐ（選ぶ画面を出さない）
+let autoBusy = false;
+async function autoConnect() {
+  if (!navigator.hid || link || autoBusy) return;
+  autoBusy = true;
+  try {
+    const devs = (await navigator.hid.getDevices()).filter(d => d.collections.some(c => c.usagePage === HID_FILTER.usagePage && c.usage === HID_FILTER.usage));
+    for (const d of devs) { try { if (await openDevice(d, true)) break; } catch (e) { log(`自動接続に失敗: ${e.message}`, 'ng'); } }
+  } finally { autoBusy = false; }
 }
 
 function setConnected(on) {
@@ -395,7 +562,7 @@ function setConnected(on) {
   if (!on) $('title').textContent = 'キーボード設定';
 }
 
-async function disconnect() { if (link) await link.close(); link = null; setConnected(false); }
+async function disconnect() { km.stop(); tbq.stop(); if (link) await link.close(); link = null; setConnected(false); }
 
 async function loadAll() {
   const list = await link.cmd('list');
@@ -420,6 +587,7 @@ async function loadAll() {
 const FMT = {
   ms: v => `${(v / 1000).toFixed(v % 1000 ? 2 : 1)} 秒`,
   accel: v => v === 0 ? 'なし' : String(v),
+  off0: v => v === 0 ? '使わない' : String(v),
 };
 function showVal(key) {
   document.querySelectorAll(`[data-show="${key}"]`).forEach(el => {
@@ -526,24 +694,25 @@ let editIdx = -1, selKeys = [];
     if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; outKey.append(group); }
     const o = document.createElement('option'); o.value = i; o.textContent = n; group.append(o);
   });
-  LAYER_NAMES.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${i}: ${n}`; $('outLayer').append(o); });
-  LAYER_NAMES.forEach((n, i) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}">${n}`; $('cLayers').append(l); });
-  const U = 52, G = 4, kbd = $('kbd');
-  kbd.style.width = (13 * U) + 'px'; kbd.style.height = (4 * U) + 'px';
-  KEY_POS.forEach(([x, y], pos) => {
-    const k = document.createElement('div'); k.className = 'k';
-    k.style.left = (x / 100 * U) + 'px'; k.style.top = (y / 100 * U) + 'px'; k.style.width = (U - G) + 'px'; k.style.height = (U - G) + 'px';
-    k.innerHTML = `<span class="pos">${pos}</span>${KEY_LABEL[pos].replace('\n', '<br>')}`;
-    k.onclick = () => {
-      const i = selKeys.indexOf(pos);
-      if (i >= 0) selKeys.splice(i, 1); else if (selKeys.length < 4) selKeys.push(pos); else toast('キーは4個までです');
-      drawSel();
-    };
-    kbd.append(k);
-  });
+  rebuildComboLayerControls();
   $('outType').onchange = showOutRows;
 })();
-function drawSel() { document.querySelectorAll('#kbd .k').forEach((k, pos) => k.classList.toggle('sel', selKeys.includes(pos))); }
+function drawSel() {
+  drawKeyboard($('kbd'), KEY_LAYOUT, 720, pos => { const [main, sub] = (KEY_LABEL[pos] ?? String(pos)).split('\n'); return { main, sub }; }, pos => {
+    const i = selKeys.indexOf(pos);
+    if (i >= 0) selKeys.splice(i, 1); else if (selKeys.length < 4) selKeys.push(pos); else toast('キーは4個までです');
+    drawSel();
+  }, selKeys);
+}
+// コンボの画面のレイヤーの選択肢（キーマップを読めたら実際のレイヤーに合わせる）
+function rebuildComboLayerControls() {
+  const ids = comboLayerIds ?? LAYER_NAMES.map((_, i) => i);
+  const ol = $('outLayer'), cur = ol.value; ol.innerHTML = '';
+  ids.forEach(i => { const o = document.createElement('option'); o.value = i; o.textContent = `${i}: ${LAYER_NAMES[i] ?? 'レイヤー' + i}`; ol.append(o); });
+  if (cur !== '') ol.value = cur;
+  const cl = $('cLayers'), checked = [...cl.querySelectorAll('input:checked')].map(c => c.value); cl.innerHTML = '';
+  ids.forEach(i => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}">`; l.append(LAYER_NAMES[i] ?? 'レイヤー' + i); if (checked.includes(String(i))) l.querySelector('input').checked = true; cl.append(l); });
+}
 function showOutRows() {
   const t = $('outType').value;
   $('outKeyRow').hidden = t !== 'key'; $('outLayerRow').hidden = !['mo', 'tog', 'to'].includes(t); $('outRawRow').hidden = t !== 'raw';
@@ -651,6 +820,410 @@ $('defaults').onclick = async () => {
 };
 
 /* =========================================================================
+   センサーの見え方（tbq を 0.4 秒ごとに読む）
+   ========================================================================= */
+const tbq = {
+  timer: null, until: 0,
+  async tick() {
+    if (!link) return this.stop();
+    const r = await link.cmd('tbq', 1500, true);
+    const m = r && r.match(/^ok tbq (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)$/);
+    if (m) {
+      const [sq, sh, mn, mx, shmax, reads, dropped, smart] = m.slice(1).map(Number);
+      this.total.reads += reads; this.total.dropped += dropped;
+      if (reads) { this.total.min = Math.min(this.total.min, mn); this.total.max = Math.max(this.total.max, mx); this.total.shmax = Math.max(this.total.shmax, shmax); }
+      $('tbqSq').textContent = reads ? `${mn}〜${mx}` : `${sq}`;
+      $('tbqSqBar').style.width = Math.min(100, (reads ? mn : sq) / 1.5) + '%';
+      $('tbqSqRange').textContent = this.total.reads ? `測り始めてからの最小 ${this.total.min} ／ 最大 ${this.total.max}` : 'ボールを転がしてください';
+      $('tbqSh').textContent = sh; $('tbqShMax').textContent = this.total.reads ? `測り始めてからの最大 ${this.total.shmax}` : '';
+      $('tbqReads').textContent = this.total.reads;
+      $('tbqDrop').textContent = this.total.dropped ? `うち ${this.total.dropped} 回は見え方が悪いとして捨てた` : '';
+      $('tbqSmart').textContent = smart ? 'オン' : 'オフ';
+    }
+    if (Date.now() > this.until) return this.stop();
+    this.timer = setTimeout(() => this.tick(), 400);
+  },
+  start() {
+    if (state.proto < PROTOCOL_STUDIO) { toast('ファームが古いため使えません'); return; }
+    this.stop(); this.total = { reads: 0, dropped: 0, min: 255, max: 0, shmax: 0 };
+    this.until = Date.now() + 60000; $('tbqMeter').hidden = false; $('tbqStart').textContent = '止める';
+    $('tbqState').textContent = '測っています（1分で自動で止まります）'; this.tick();
+  },
+  stop() {
+    clearTimeout(this.timer); this.timer = null;
+    $('tbqStart').textContent = '測る'; $('tbqState').textContent = '';
+  },
+};
+$('tbqStart').onclick = () => tbq.timer ? tbq.stop() : tbq.start();
+
+/* =========================================================================
+   キーの名前（HID の用途番号 → 表示）
+   ========================================================================= */
+const KB_NAMES = {};
+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((c, i) => KB_NAMES[0x04 + i] = c);
+'1234567890'.split('').forEach((c, i) => KB_NAMES[0x1E + i] = c);
+Object.assign(KB_NAMES, {
+  0x28: 'Enter', 0x29: 'Esc', 0x2A: 'BS', 0x2B: 'Tab', 0x2C: 'Space', 0x2D: '-', 0x2E: '=', 0x2F: '[', 0x30: ']', 0x31: '\\', 0x32: '#(非US)', 0x33: ';', 0x34: "'", 0x35: '`',
+  0x36: ',', 0x37: '.', 0x38: '/', 0x39: 'Caps', 0x46: 'PrtSc', 0x47: 'ScrLk', 0x48: 'Pause', 0x49: 'Ins', 0x4A: 'Home', 0x4B: 'PgUp', 0x4C: 'Del', 0x4D: 'End', 0x4E: 'PgDn',
+  0x4F: '→', 0x50: '←', 0x51: '↓', 0x52: '↑', 0x53: 'NumLk', 0x54: 'テンキー/', 0x55: 'テンキー*', 0x56: 'テンキー-', 0x57: 'テンキー+', 0x58: 'テンキーEnter',
+  0x62: 'テンキー0', 0x63: 'テンキー.', 0x64: '\\(ISO)', 0x65: 'メニュー', 0x67: 'テンキー=', 0x85: 'テンキー,',
+  0x87: 'ろ', 0x88: 'カタカナひらがな', 0x89: '¥', 0x8A: '変換', 0x8B: '無変換', 0x90: 'かな', 0x91: '英数',
+  0xE0: '左Ctrl', 0xE1: '左Shift', 0xE2: '左Alt', 0xE3: '左Win', 0xE4: '右Ctrl', 0xE5: '右Shift', 0xE6: '右Alt', 0xE7: '右Win',
+});
+for (let i = 1; i <= 12; i++) KB_NAMES[0x39 + i] = 'F' + i;
+for (let i = 13; i <= 24; i++) KB_NAMES[0x68 + i - 13] = 'F' + i;
+for (let i = 1; i <= 9; i++) KB_NAMES[0x58 + i] = 'テンキー' + i;
+const CONSUMER_NAMES = { 0xE2: 'ミュート', 0xE9: '音量+', 0xEA: '音量−', 0xCD: '再生/停止', 0xB5: '次の曲', 0xB6: '前の曲', 0xB7: '停止', 0x6F: '画面を明るく', 0x70: '画面を暗く',
+  0x192: '電卓', 0x194: 'エクスプローラー', 0x196: 'ブラウザ', 0x18A: 'メール', 0x223: 'ブラウザのホーム', 0x224: '戻る', 0x225: '進む', 0x226: '読み込み中止', 0x227: '再読み込み', 0x221: '検索', 0x22A: 'お気に入り' };
+const SHIFTED = { 0x1E: '!', 0x1F: '@', 0x20: '#', 0x21: '$', 0x22: '%', 0x23: '^', 0x24: '&', 0x25: '*', 0x26: '(', 0x27: ')', 0x2D: '_', 0x2E: '+', 0x2F: '{', 0x30: '}', 0x31: '|', 0x33: ':', 0x34: '"', 0x35: '~', 0x36: '<', 0x37: '>', 0x38: '?' };
+const MOD_BITS = [[0x01, '左Ctrl', 'Ctrl'], [0x02, '左Shift', 'Shift'], [0x04, '左Alt', 'Alt'], [0x08, '左Win', 'Win'], [0x10, '右Ctrl', 'Ctrl'], [0x20, '右Shift', 'Shift'], [0x40, '右Alt', 'Alt'], [0x80, '右Win', 'Win']];
+function usageName(u) {
+  const mods = (u >>> 24) & 0xFF, page = (u >>> 16) & 0xFF, id = u & 0xFFFF;
+  let base = page === 7 ? KB_NAMES[id] : page === 0x0C ? CONSUMER_NAMES[id] : undefined;
+  if (base === undefined) base = `0x${page.toString(16)}:${id.toString(16)}`;
+  if (page === 7 && (mods === 0x02 || mods === 0x20) && SHIFTED[id]) return SHIFTED[id];
+  const names = []; MOD_BITS.forEach(([b, , n]) => { if ((mods & b) && !names.includes(n)) names.push(n); });
+  return [...names, base].join('+');
+}
+// 選べるキーの一覧（[グループ, 表示, 用途番号]）
+const USAGE_CHOICES = [];
+(() => {
+  const add = (g, page, id, name) => USAGE_CHOICES.push([g, name, ((page << 16) | id) >>> 0]);
+  for (let i = 0x04; i <= 0x1D; i++) add('文字', 7, i, KB_NAMES[i]);
+  for (let i = 0x1E; i <= 0x27; i++) add('数字', 7, i, KB_NAMES[i]);
+  [0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38].forEach(i => add('記号', 7, i, `${KB_NAMES[i]}（Shiftで ${SHIFTED[i]}）`));
+  [0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x4C, 0x39].forEach(i => add('基本', 7, i, KB_NAMES[i]));
+  [0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D, 0x4B, 0x4E, 0x49, 0x46, 0x47, 0x48, 0x65].forEach(i => add('移動・その他', 7, i, KB_NAMES[i]));
+  for (let i = 0x3A; i <= 0x45; i++) add('ファンクション', 7, i, KB_NAMES[i]);
+  for (let i = 0x68; i <= 0x73; i++) add('ファンクション', 7, i, KB_NAMES[i]);
+  [0x90, 0x91, 0x8A, 0x8B, 0x88, 0x87, 0x89].forEach(i => add('日本語キー', 7, i, KB_NAMES[i]));
+  for (let i = 0xE0; i <= 0xE7; i++) add('修飾キー', 7, i, KB_NAMES[i]);
+  [0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x67, 0x85].forEach(i => add('テンキー', 7, i, KB_NAMES[i]));
+  Object.entries(CONSUMER_NAMES).forEach(([id, n]) => add('メディア・アプリ', 0x0C, Number(id), n));
+})();
+
+/* =========================================================================
+   キーマップ（ZMK Studio の公式クライアントで、設定用 HID の上で通信する）
+   ========================================================================= */
+const BEH_JA = { 'Key Press': 'キー', 'Momentary Layer': 'レイヤー（押している間）', 'Layer-Tap': 'タップでキー／長押しでレイヤー', 'Mod-Tap': 'タップでキー／長押しで修飾キー',
+  'Transparent': '透過（下のレイヤーと同じ）', 'None': 'なし（何もしない）', 'Toggle Layer': 'レイヤーのオン/オフ', 'To Layer': 'レイヤーへ移動', 'Sticky Key': 'ワンショット修飾キー',
+  'Sticky Layer': 'ワンショットレイヤー', 'Bluetooth': 'Bluetooth の操作', 'Output Selection': '出力先（USB / Bluetooth）', 'Caps Word': 'Caps Word（単語だけ大文字）',
+  'Key Repeat': '直前のキーを繰り返す', 'Reset': '再起動', 'Bootloader': '書き込みモード', 'Studio Unlock': 'Studio のロック解除', 'Key Toggle': 'キーの押しっぱなし切り替え',
+  'Grave/Escape': 'Esc（Shift/Winで `）', 'Mouse Key Press': 'マウスボタン', 'Mouse Button Press': 'マウスボタン', 'External Power': '外部電源の切り替え', 'Soft Off': '電源オフ' };
+const WORD_JA = { 'Key': 'キー', 'Layer': 'レイヤー', 'Hold': '長押し', 'Tap': 'タップ', 'Modifier': '修飾キー', 'Command': '操作', 'Profile': 'プロファイル', 'Button': 'ボタン',
+  'Next Profile': '次のプロファイル', 'Previous Profile': '前のプロファイル', 'Clear All Profiles': '全プロファイルを消去', 'Clear Selected Profile': '選択中のプロファイルを消去',
+  'Select Profile': 'プロファイルを選ぶ', 'Disconnect Profile': 'プロファイルを切断', 'Toggle Outputs': '切り替え', 'USB Output': 'USB', 'BLE Output': 'Bluetooth',
+  'Enable': 'オン', 'Disable': 'オフ', 'Toggle': '切り替え' };
+const ja = w => WORD_JA[w] ?? w;
+// キーの図に出す短い名前
+const SHORT_JA = { 'Next Profile': 'BT 次', 'Previous Profile': 'BT 前', 'Clear All Profiles': 'BT 全消去', 'Clear Selected Profile': 'BT 消去', 'Select Profile': 'BT', 'Disconnect Profile': 'BT 切断',
+  'Toggle Outputs': 'USB⇔BT', 'USB Output': 'USB', 'BLE Output': 'BT' };
+const BEH_SHORT = { 'Caps Word': 'CapsWord', 'Key Repeat': 'リピート', 'Reset': '再起動', 'Bootloader': '書込モード', 'Studio Unlock': 'Studio解除', 'Bluetooth': 'BT', 'Output Selection': '出力先', 'Soft Off': '電源オフ' };
+
+const km = {
+  conn: null, ac: null, behaviors: {}, behaviorOrder: [], keymap: null, layouts: null, layer: 0, sel: -1, unsaved: false, locked: false, loading: false,
+  setMsg(msg, retry) { $('kmMain').hidden = true; $('kmNotReady').hidden = false; $('kmNotReadyMsg').innerHTML = msg; $('kmRetry').hidden = !retry; },
+  connect() {
+    this.ac?.abort();
+    this.ac = new AbortController();
+    this.conn = ZmkStudio.create_rpc_connection(link.studioTransport(), { signal: this.ac.signal });
+    const reader = this.conn.notification_readable.getReader();
+    (async () => { try { for (;;) { const { done, value } = await reader.read(); if (done) break; this.onNotify(value); } } catch {} })();
+  },
+  // 1つの要求を送って返事を待つ。返事がなければ通信路を作り直す
+  async call(req, timeoutMs = 5000) {
+    if (!this.conn) this.connect();
+    const conn = this.conn;
+    let timer;
+    try {
+      return await Promise.race([ZmkStudio.call_rpc(conn, req), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), timeoutMs); })]);
+    } catch (e) {
+      if (e instanceof ZmkStudio.MetaError && e.condition === 1) throw Object.assign(new Error('locked'), { locked: true });
+      if (this.conn === conn) { this.ac.abort(); this.conn = null; } // 次の要求で作り直す
+      throw e;
+    } finally { clearTimeout(timer); }
+  },
+  onNotify(n) {
+    if (n.keymap?.unsavedChangesStatusChanged !== undefined) { this.unsaved = n.keymap.unsavedChangesStatusChanged; $('kmUnsaved').hidden = !this.unsaved; }
+    if (n.core?.lockStateChanged !== undefined) { const wasLocked = this.locked; this.locked = n.core.lockStateChanged === 0; if (wasLocked && !this.locked) this.load(); }
+  },
+  async start() {
+    if (state.proto < PROTOCOL_STUDIO) { this.setMsg('キーボードのファームが古いため、キーマップの編集は使えません。新しいファームを書き込んでください。'); return; }
+    await this.load();
+  },
+  stop() { this.ac?.abort(); this.conn = null; this.keymap = null; },
+  async load() {
+    if (this.loading || !link) return;
+    this.loading = true;
+    this.setMsg('キーマップを読み込んでいます…');
+    try {
+      const lock = await this.call({ core: { getLockState: true } });
+      this.locked = lock.core?.getLockState === 0;
+      if (this.locked) { this.setMsg('キーボードのキーマップ編集がロックされています。キーマップにある「Studio のロック解除」（&amp;studio_unlock）のキーを押してください。押すと自動で読み込みます。', true); return; }
+      const list = await this.call({ behaviors: { listAllBehaviors: true } });
+      this.behaviors = {};
+      for (const id of list.behaviors.listAllBehaviors.behaviors) {
+        const d = await this.call({ behaviors: { getBehaviorDetails: { behaviorId: id } } });
+        this.behaviors[id] = d.behaviors.getBehaviorDetails;
+      }
+      const prio = ['Key Press', 'Transparent', 'None', 'Momentary Layer', 'Layer-Tap', 'Mod-Tap', 'Toggle Layer', 'To Layer'];
+      this.behaviorOrder = Object.values(this.behaviors).sort((a, b) => {
+        const pa = prio.indexOf(a.displayName), pb = prio.indexOf(b.displayName);
+        return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || a.displayName.localeCompare(b.displayName);
+      });
+      this.layouts = (await this.call({ keymap: { getPhysicalLayouts: true } })).keymap.getPhysicalLayouts;
+      this.keymap = (await this.call({ keymap: { getKeymap: true } }, 10000)).keymap.getKeymap;
+      this.unsaved = !!(await this.call({ keymap: { checkUnsavedChanges: true } })).keymap.checkUnsavedChanges;
+      this.layer = Math.min(this.layer, this.keymap.layers.length - 1); this.sel = -1;
+      $('kmNotReady').hidden = true; $('kmMain').hidden = false;
+      this.render();
+      syncLayerNames();
+    } catch (e) {
+      if (e.locked) this.setMsg('キーマップの編集がロックされています。「Studio のロック解除」のキーを押してください。', true);
+      else { this.setMsg(`キーマップを読み込めませんでした（${e.message || e}）。`, true); log(`キーマップの読み込みに失敗: ${e.message || e}`, 'ng'); }
+    } finally { this.loading = false; }
+  },
+  keys() { return this.layouts.layouts[this.layouts.activeLayoutIndex]?.keys ?? []; },
+  layerName(id) { const l = this.keymap?.layers.find(l => l.id === id); return l ? (l.name || `レイヤー${id}`) : `レイヤー${id}`; },
+  label(b) {
+    const d = this.behaviors[b.behaviorId];
+    if (!d) return { main: '?', sub: '' };
+    const n = d.displayName;
+    if (n === 'Transparent') return { main: '▽', sub: '', cls: 'trans' };
+    if (n === 'None') return { main: '—', sub: '', cls: 'trans' };
+    if (n === 'Key Press') return { main: usageName(b.param1), sub: '' };
+    const set = this.paramSet(d, b.param1);
+    const fmt = (desc, v) => !desc ? '' : desc.hidUsage ? usageName(v) : desc.layerId ? this.layerName(v) : desc.constant !== undefined ? (SHORT_JA[desc.name] ?? ja(desc.name)) : desc.range ? String(v) : '';
+    const p1 = fmt(set?.p1, b.param1), p2 = fmt(set?.p2, b.param2);
+    if (n === 'Layer-Tap') return { main: p2, sub: `長押し ${p1}` };
+    if (n === 'Mod-Tap') return { main: p2, sub: `長押し ${p1}` };
+    if (n === 'Momentary Layer') return { main: p1, sub: '押す間' };
+    if (n === 'Toggle Layer') return { main: p1, sub: 'オン/オフ' };
+    if (n === 'To Layer') return { main: p1, sub: '移動' };
+    const short = BEH_SHORT[n] ?? BEH_JA[n] ?? n;
+    return { main: [p1, p2].filter(Boolean).join(' ') || short, sub: (p1 || p2) && !SHORT_JA[set?.p1?.name] ? short : '' };
+  },
+  // 動作の値の組（metadata）のうち、param1 に合うもの
+  paramSet(d, p1) {
+    const sets = d.metadata || [];
+    const match = desc => desc.constant !== undefined ? desc.constant === p1 : desc.range ? p1 >= desc.range.min && p1 <= desc.range.max : true;
+    for (const s of sets) { const hit = (s.param1 || []).find(match); if (hit || !(s.param1 || []).length) return { p1: hit, p2: (s.param2 || [])[0], set: s }; }
+    return sets.length ? { p1: sets[0].param1?.[0], p2: sets[0].param2?.[0], set: sets[0] } : null;
+  },
+  render() {
+    // レイヤーの切り替え
+    const lb = $('kmLayers'); lb.innerHTML = '';
+    this.keymap.layers.forEach((l, i) => {
+      const b = document.createElement('button'); b.textContent = l.name || `レイヤー${l.id}`; b.classList.toggle('on', i === this.layer);
+      b.onclick = () => { this.layer = i; this.sel = -1; this.render(); }; lb.append(b);
+    });
+    $('kmLayerName').value = this.keymap.layers[this.layer]?.name ?? '';
+    $('kmLayerName').maxLength = this.keymap.maxLayerNameLength || 20;
+    $('kmAddLayer').disabled = this.keymap.availableLayers <= 0;
+    $('kmMoveL').disabled = this.layer <= 0; $('kmMoveR').disabled = this.layer >= this.keymap.layers.length - 1;
+    $('kmDelLayer').disabled = this.keymap.layers.length <= 1;
+    // 物理配置の選択（複数あるときだけ）
+    const ls = $('kmLayout'); ls.hidden = this.layouts.layouts.length <= 1; ls.innerHTML = '';
+    this.layouts.layouts.forEach((l, i) => { const o = document.createElement('option'); o.value = i; o.textContent = l.name || `配置${i}`; ls.append(o); });
+    ls.value = this.layouts.activeLayoutIndex;
+    $('kmUnsaved').hidden = !this.unsaved;
+    // キーボードの図
+    const layer = this.keymap.layers[this.layer];
+    drawKeyboard($('kmap'), this.keys(), 880, pos => {
+      const b = layer.bindings[pos]; if (!b) return { main: '', sub: '' };
+      return this.label(b);
+    }, pos => { this.sel = pos; this.render(); }, this.sel >= 0 ? [this.sel] : []);
+    this.renderEditor();
+  },
+  renderEditor() {
+    const ed = $('kmEdit');
+    if (this.sel < 0) { ed.hidden = true; return; }
+    ed.hidden = false;
+    const layer = this.keymap.layers[this.layer], b = layer.bindings[this.sel];
+    $('kmEditTitle').textContent = `キー ${this.sel} の動作`;
+    const bs = $('kmBeh'); bs.innerHTML = '';
+    this.behaviorOrder.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = BEH_JA[d.displayName] ? `${BEH_JA[d.displayName]}` : d.displayName; bs.append(o); });
+    bs.value = b.behaviorId;
+    bs.onchange = () => this.setBinding({ behaviorId: Number(bs.value), ...this.defaultParams(this.behaviors[Number(bs.value)]) });
+    const d = this.behaviors[b.behaviorId];
+    const set = d ? this.paramSet(d, b.param1) : null;
+    const p1descs = d ? (d.metadata || []).flatMap(s => s.param1 || []) : [];
+    this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), p1descs, b.param1, v => {
+      const ns = this.paramSet(d, v); // param1 によって param2 の種類が変わることがある
+      const keep = ns?.p2 && set?.p2 && JSON.stringify(Object.keys(ns.p2)) === JSON.stringify(Object.keys(set.p2));
+      this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: keep ? b.param2 : this.firstValue(ns?.p2) });
+    });
+    this.renderParam($('kmP2Row'), $('kmP2Name'), $('kmP2'), set?.p2 ? (set.set.param2 || []) : [], b.param2, v => this.setBinding({ behaviorId: b.behaviorId, param1: b.param1, param2: v }));
+  },
+  firstValue(desc) { if (!desc) return 0; if (desc.constant !== undefined) return desc.constant; if (desc.range) return desc.range.min; if (desc.layerId) return this.keymap.layers[0].id; if (desc.hidUsage) return 0x00070004; return 0; },
+  defaultParams(d) { const s = d?.metadata?.[0]; return { param1: this.firstValue(s?.param1?.[0]), param2: this.firstValue(s?.param2?.[0]) }; },
+  renderParam(row, nameEl, box, descs, value, onSet) {
+    box.innerHTML = '';
+    const real = descs.filter(x => !x.nil);
+    if (!real.length) { row.hidden = true; return; }
+    row.hidden = false;
+    nameEl.textContent = ja(real[0].name) || '値';
+    const consts = real.filter(x => x.constant !== undefined);
+    const hid = real.find(x => x.hidUsage), lay = real.find(x => x.layerId), rng = real.find(x => x.range);
+    if (hid) return this.usagePicker(box, value, onSet);
+    if (lay) {
+      const s = document.createElement('select');
+      this.keymap.layers.forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name || `レイヤー${l.id}`; s.append(o); });
+      s.value = value; s.onchange = () => onSet(Number(s.value)); box.append(s); return;
+    }
+    if (consts.length) {
+      const s = document.createElement('select');
+      consts.forEach(c => { const o = document.createElement('option'); o.value = c.constant; o.textContent = ja(c.name); s.append(o); });
+      if (rng) { s.append(Object.assign(document.createElement('option'), { value: 'range', textContent: `${ja(rng.name)}（番号）` })); }
+      const inRange = rng && !consts.some(c => c.constant === value);
+      s.value = inRange ? 'range' : value;
+      box.append(s);
+      if (rng) {
+        const n = Object.assign(document.createElement('input'), { type: 'number', min: rng.range.min, max: rng.range.max, value: inRange ? value : rng.range.min, style: 'width:90px' });
+        n.hidden = !inRange; n.onchange = () => onSet(Number(n.value)); box.append(n);
+        s.onchange = () => { if (s.value === 'range') { n.hidden = false; onSet(Number(n.value)); } else onSet(Number(s.value)); };
+      } else s.onchange = () => onSet(Number(s.value));
+      return;
+    }
+    if (rng) {
+      const n = Object.assign(document.createElement('input'), { type: 'number', min: rng.range.min, max: rng.range.max, value, style: 'width:90px' });
+      n.onchange = () => onSet(Math.max(rng.range.min, Math.min(rng.range.max, Number(n.value)))); box.append(n);
+      box.append(Object.assign(document.createElement('span'), { textContent: `（${rng.range.min}〜${rng.range.max}）`, style: 'color:var(--mut);font-size:12.5px' }));
+    }
+  },
+  usagePicker(box, value, onSet) {
+    const mods = (value >>> 24) & 0xFF, base = (value & 0x00FFFFFF) >>> 0;
+    const filter = Object.assign(document.createElement('input'), { type: 'text', placeholder: '絞り込み', className: 'km-filter' });
+    const sel = document.createElement('select');
+    const fill = q => {
+      sel.innerHTML = ''; let g = null;
+      const items = USAGE_CHOICES.filter(([gr, n]) => !q || n.toLowerCase().includes(q.toLowerCase()) || gr.includes(q));
+      if (!USAGE_CHOICES.some(c => c[2] === base)) items.unshift(['今の値', usageName(base), base]);
+      items.forEach(([gr, n, u]) => {
+        if (!g || g.label !== gr) { g = document.createElement('optgroup'); g.label = gr; sel.append(g); }
+        g.append(Object.assign(document.createElement('option'), { value: u, textContent: n }));
+      });
+      sel.value = base;
+    };
+    fill('');
+    filter.oninput = () => fill(filter.value.trim());
+    const chips = document.createElement('div'); chips.className = 'chips';
+    MOD_BITS.forEach(([bit, name]) => {
+      const l = document.createElement('label'); const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!(mods & bit) });
+      c.dataset.bit = bit; l.append(c, name); chips.append(l);
+    });
+    const commit = () => {
+      const m = [...chips.querySelectorAll('input')].reduce((a, c) => c.checked ? a | Number(c.dataset.bit) : a, 0);
+      if (sel.value === '') return;
+      onSet(((m << 24) | Number(sel.value)) >>> 0);
+    };
+    sel.onchange = commit; chips.onchange = commit;
+    const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:flex-start';
+    const line = document.createElement('div'); line.className = 'ctl'; line.append(sel, filter);
+    wrap.append(line, chips,
+      Object.assign(document.createElement('div'), { textContent: '修飾キーにチェックすると「そのキーと一緒に押す」になります（例：左Shift + 1 で !）。', style: 'font-size:12px;color:var(--mut)' }));
+    box.append(wrap);
+  },
+  async setBinding(nb) {
+    const layer = this.keymap.layers[this.layer], pos = this.sel;
+    const binding = { behaviorId: nb.behaviorId, param1: nb.param1 >>> 0, param2: nb.param2 >>> 0 };
+    try {
+      const r = await this.call({ keymap: { setLayerBinding: { layerId: layer.id, keyPosition: pos, binding } } });
+      const code = r.keymap?.setLayerBinding;
+      if (code !== 0) { toast(['', '場所が正しくありません', 'その動作は使えません', '値が正しくありません'][code] ?? '変更できませんでした'); this.renderEditor(); return; }
+      layer.bindings[pos] = binding; this.unsaved = true;
+      this.render(); syncLayerNames();
+    } catch (e) { toast(e.locked ? 'ロックされています' : '変更できませんでした'); }
+  },
+  async save() {
+    try {
+      const r = await this.call({ keymap: { saveChanges: true } }, 10000);
+      if (r.keymap?.saveChanges?.ok) { this.unsaved = false; $('kmUnsaved').hidden = true; toast('キーマップを保存しました'); }
+      else toast(['', '保存できませんでした', '保存に対応していません', '保存する場所が足りません'][r.keymap?.saveChanges?.err] ?? '保存できませんでした');
+    } catch { toast('保存できませんでした'); }
+  },
+  async discard() {
+    if (!confirm('保存していない変更を取り消して、保存済みのキーマップに戻しますか？')) return;
+    try { await this.call({ keymap: { discardChanges: true } }); this.unsaved = false; await this.load(); toast('取り消しました'); } catch { toast('取り消せませんでした'); }
+  },
+  async layerOp(req, okMsg) {
+    try {
+      const r = (await this.call({ keymap: req })).keymap;
+      const res = r?.[Object.keys(req)[0]]; // 返事は要求と同じ名前の欄に入る（ほかの欄は undefined）
+      if (res && res.err) { toast('できませんでした'); return null; }
+      this.unsaved = true; toast(okMsg); return res;
+    } catch { toast('できませんでした'); return null; }
+  },
+};
+$('kmRetry').onclick = () => km.load();
+$('kmSave').onclick = () => km.save();
+$('kmDiscard').onclick = () => km.discard();
+$('kmLayout').onchange = async () => {
+  const r = await km.layerOp({ setActivePhysicalLayout: Number($('kmLayout').value) }, '配置を切り替えました');
+  if (r?.ok) { km.keymap = r.ok; km.layouts.activeLayoutIndex = Number($('kmLayout').value); km.sel = -1; km.render(); }
+};
+$('kmRename').onclick = async () => {
+  const l = km.keymap.layers[km.layer]; const name = $('kmLayerName').value.trim();
+  try {
+    const r = await km.call({ keymap: { setLayerProps: { layerId: l.id, name } } });
+    if (r.keymap?.setLayerProps === 0) { l.name = name; km.unsaved = true; km.render(); syncLayerNames(); toast('名前を変えました'); } else toast('変えられませんでした');
+  } catch { toast('変えられませんでした'); }
+};
+const moveLayer = async dir => {
+  const r = await km.layerOp({ moveLayer: { startIndex: km.layer, destIndex: km.layer + dir } }, '順番を変えました');
+  if (r?.ok) { km.keymap = r.ok; km.layer += dir; km.render(); }
+};
+$('kmMoveL').onclick = () => moveLayer(-1);
+$('kmMoveR').onclick = () => moveLayer(1);
+$('kmAddLayer').onclick = async () => {
+  const r = await km.layerOp({ addLayer: {} }, 'レイヤーを追加しました');
+  if (r?.ok) { km.keymap.layers.splice(r.ok.index, 0, r.ok.layer); km.keymap.availableLayers--; km.layer = r.ok.index; km.sel = -1; km.render(); syncLayerNames(); }
+};
+$('kmDelLayer').onclick = async () => {
+  const l = km.keymap.layers[km.layer];
+  if (!confirm(`「${l.name || 'レイヤー' + l.id}」を消しますか？（保存するまでは「変更を取り消す」で戻せます）`)) return;
+  const r = await km.layerOp({ removeLayer: { layerIndex: km.layer } }, 'レイヤーを消しました');
+  if (r?.ok) { km.keymap.layers.splice(km.layer, 1); km.keymap.availableLayers++; km.layer = Math.max(0, km.layer - 1); km.sel = -1; km.render(); syncLayerNames(); }
+};
+
+// キーボードの図を描く（キーマップとコンボの両方で使う）。keys は物理配置（1キー = 100）
+function drawKeyboard(el, keys, maxWidth, labelFor, onClick, selected) {
+  el.innerHTML = '';
+  if (!keys.length) return;
+  const maxX = Math.max(...keys.map(k => k.x + k.width)), maxY = Math.max(...keys.map(k => k.y + k.height));
+  const U = Math.min(60, Math.floor((Math.min(maxWidth, el.parentElement.clientWidth || maxWidth) - 4) / (maxX / 100)));
+  const G = 4;
+  el.style.width = (maxX / 100 * U) + 'px'; el.style.height = (maxY / 100 * U) + 'px';
+  keys.forEach((k, pos) => {
+    const d = document.createElement('div'); d.className = 'k';
+    Object.assign(d.style, { left: (k.x / 100 * U) + 'px', top: (k.y / 100 * U) + 'px', width: (k.width / 100 * U - G) + 'px', height: (k.height / 100 * U - G) + 'px' });
+    if (k.r) { d.style.transformOrigin = `${(k.rx - k.x) / 100 * U}px ${(k.ry - k.y) / 100 * U}px`; d.style.transform = `rotate(${k.r / 100}deg)`; }
+    const lb = labelFor(pos);
+    if (lb.cls) d.classList.add(lb.cls);
+    d.innerHTML = `<span class="pos">${pos}</span><span class="main"></span><span class="sub"></span>`;
+    d.querySelector('.main').textContent = lb.main; d.querySelector('.sub').textContent = lb.sub || '';
+    if ((lb.main || '').length > 7) d.querySelector('.main').style.fontSize = '10px';
+    d.title = [lb.main, lb.sub].filter(Boolean).join(' / ');
+    if (selected.includes(pos)) d.classList.add('sel');
+    d.onclick = () => onClick(pos);
+    el.append(d);
+  });
+}
+
+// キーマップを読めたら、コンボの画面の図・レイヤー名もキーボードの実際の内容に合わせる
+function syncLayerNames() {
+  if (!km.keymap) return;
+  km.keymap.layers.forEach(l => { LAYER_NAMES[l.id] = l.name || `レイヤー${l.id}`; });
+  const base = km.keymap.layers[0];
+  KEY_LAYOUT = km.keys();
+  KEY_LABEL = KEY_LAYOUT.map((_, pos) => { const b = base.bindings[pos]; if (!b) return String(pos); const l = km.label(b); return l.sub ? `${l.main}\n${l.sub}` : l.main; });
+  comboLayerIds = km.keymap.layers.map(l => l.id).sort((a, b) => a - b);
+  rebuildComboLayerControls();
+  drawSel();
+  renderCombos();
+}
+
+/* =========================================================================
    画面の切り替えなど
    ========================================================================= */
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
@@ -658,8 +1231,12 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
 });
 $('connect').onclick = connect; $('connect2').onclick = connect; $('disconnect').onclick = disconnect;
-if (navigator.hid) navigator.hid.addEventListener('disconnect', e => { if (link && e.device === link.device) { link = null; setConnected(false); toast('キーボードとの接続が切れました'); } });
+if (navigator.hid) {
+  navigator.hid.addEventListener('disconnect', e => { if (link && e.device === link.device) { km.stop(); tbq.stop(); link = null; setConnected(false); toast('キーボードとの接続が切れました'); } });
+  navigator.hid.addEventListener('connect', () => setTimeout(autoConnect, 500));
+}
 setConnected(false);
+autoConnect();
 </script>
 </body>
 </html>

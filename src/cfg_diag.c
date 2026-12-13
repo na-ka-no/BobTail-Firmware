@@ -79,6 +79,15 @@ int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
         snprintf(reply, size, "ok irq %s", cmd + 4);
         return 0;
     }
+    if (!strcmp(cmd, "tbq")) {
+        /* センサーの見え方（前回の tbq 以降）。設定アプリのメーター用 */
+        struct pmw3610_quality q;
+        pmw3610_diag_take_quality(trackball, &q);
+        snprintf(reply, size, "ok tbq %u %u %u %u %u %u %u %d", q.squal, q.shutter, q.squal_min,
+                 q.squal_max, q.shutter_max, (unsigned)q.reads, (unsigned)q.dropped,
+                 q.smart_active ? 1 : 0);
+        return 0;
+    }
     if (!strcmp(cmd, "tbinit")) {
         pmw3610_diag_restart(trackball);
         snprintf(reply, size, "ok tbinit (wait 1s, then diag)");

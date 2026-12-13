@@ -41,6 +41,17 @@ config NAKANO_CONFIG_HID_BLE
     bool "Settings HID service over Bluetooth"
     default y
 
+# ZMK Studio（キーマップの編集）の通信を設定用 HID に通す（studio_tunnel.c）
+config NAKANO_STUDIO_TUNNEL
+    bool "Carry ZMK Studio RPC over the settings HID"
+    default y
+    depends on ZMK_STUDIO_RPC && (NAKANO_CONFIG_HID_USB || NAKANO_CONFIG_HID_BLE)
+
+config NAKANO_STUDIO_TUNNEL_PRIORITY
+    int "Studio tunnel work queue priority"
+    default 5
+    depends on NAKANO_STUDIO_TUNNEL
+
 # 操作しないときのディープスリープ（power.c）
 config NAKANO_SLEEP
     bool "Deep sleep after a configurable idle time"

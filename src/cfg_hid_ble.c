@@ -24,6 +24,7 @@
 
 #include "cfg_channel.h"
 #include "cfg_hid_desc.h"
+#include "studio_tunnel.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -102,6 +103,14 @@ static ssize_t write_output_report(struct bt_conn *conn, const struct bt_gatt_at
     }
     k_mutex_unlock(&reply_conn_lock);
 
+    const uint8_t *rep = buf;
+    if (len >= 1 && (rep[0] & NAKANO_TUNNEL_FLAG)) {
+        if (IS_ENABLED(CONFIG_NAKANO_STUDIO_TUNNEL)) {
+            nakano_studio_tunnel_rx(NAKANO_TUNNEL_BLE, &rep[1],
+                                    MIN((size_t)(rep[0] & ~NAKANO_TUNNEL_FLAG), (size_t)len - 1));
+        }
+        return len;
+    }
     nakano_cfg_channel_rx_report(&ble_channel, buf, len);
     return len;
 }
@@ -141,31 +150,45 @@ BT_GATT_SERVICE_DEFINE(
 /* 入力レポートの値の属性（サービス内で最初に出てくる HID Report の値） */
 static const struct bt_gatt_attr *input_attr;
 
-static void ble_send(const char *text, size_t len) {
+/* 32 バイトのレポートを1つ、最後に書き込んできた接続に通知で送る
+ * （テキストの返事と Studio の通信の両方が使う。別々のスレッドから呼ばれるので、送る中身は呼び出し側の領域） */
+int nakano_cfg_hid_ble_write(const uint8_t *report) {
     k_mutex_lock(&reply_conn_lock, K_FOREVER);
     struct bt_conn *conn = reply_conn ? bt_conn_ref(reply_conn) : NULL;
     k_mutex_unlock(&reply_conn_lock);
 
     if (!conn) {
-        return;
+        return -ENOTCONN;
     }
 
-    while (len > 0) {
-        size_t n = MIN(len, NAKANO_CFG_REPORT_SIZE - 1);
-        memset(input_value, 0, sizeof(input_value));
-        input_value[0] = n;
-        memcpy(&input_value[1], text, n);
+    int err;
+    /* 送信の空きがないとき（-ENOMEM）は少し待って送り直す */
+    for (int tries = 0; tries < 50; tries++) {
+        err = bt_gatt_notify(conn, input_attr, report, NAKANO_CFG_REPORT_SIZE);
+        if (err != -ENOMEM) {
+            break;
+        }
+        k_sleep(K_MSEC(10));
+    }
+    if (err) {
+        LOG_WRN("config HID notify failed: %d", err);
+    }
+    bt_conn_unref(conn);
+    return err;
+}
 
-        int err = bt_gatt_notify(conn, input_attr, input_value, sizeof(input_value));
-        if (err) {
-            LOG_WRN("config HID notify failed: %d", err);
+static void ble_send(const char *text, size_t len) {
+    while (len > 0) {
+        uint8_t report[NAKANO_CFG_REPORT_SIZE] = {0};
+        size_t n = MIN(len, NAKANO_CFG_REPORT_SIZE - 1);
+        report[0] = n;
+        memcpy(&report[1], text, n);
+        if (nakano_cfg_hid_ble_write(report)) {
             break;
         }
         text += n;
         len -= n;
     }
-
-    bt_conn_unref(conn);
 }
 
 static void on_disconnected(struct bt_conn *conn, uint8_t reason) {

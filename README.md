@@ -12,6 +12,7 @@
 | `drivers/battery/` | 電池残量の計算式を変えた電池ドライバ（右手で使用） |
 | `dts/bindings/` | 設定モジュールで使う devicetree の定義 |
 | `tests/` | 設定モジュールの試験（ZMK のシミュレーターで実行。`tests/README.md`） |
+| `app/` | 設定アプリ（`keyboard-settings.html`、1ファイルで動く） |
 
 トラックボールのドライバは別リポジトリ（`na-ka-no/zmk-pmw3610-driver` の `zephyr-4.1` ブランチ）。
 
@@ -20,7 +21,9 @@
 `app/keyboard-settings.html` を Chrome / Edge で開き、USB でも Bluetooth でも接続できます（WebHID）。
 変更はその場でキーボード（右手）に保存されます。
 
-- トラックボール：解像度（CPI）、速さ、加速、オートマウスレイヤー、スクロールの細かさ・向き
+- キーマップ：キーの割り当て、レイヤーの追加・削除・名前・順番（ZMK Studio と同じ仕組み。Bluetooth 接続でも使える）
+- トラックボール：解像度（CPI）、速さ、加速、オートマウスレイヤー、スクロールの細かさ・向き、
+  センサーの見え方の表示、賢い補正のオン/オフ、見え方が悪いときの動きを捨てる、小さな動きを無視
 - エンコーダー：回したときの動作（スクロール・音量・矢印など 8 種）、向き、回数
 - コンボ：追加・変更・削除（既定はキーマップの `nakano,combos` ノード）
 - 入力：PC が JIS 配列のとき、キーマップどおりの記号が出るように変換
@@ -28,7 +31,11 @@
 - 節電：操作しないときのディープスリープ（既定は眠らない）
 - バックアップ／復元、トラックボールの診断
 
-キーマップ本体の編集は ZMK Studio（https://zmk.studio/、USB 接続）で行います。
+キーマップの読み書きは ZMK 本体の Studio の機能をそのまま使い、通信だけを設定用 HID に通しています（`src/studio_tunnel.c`）。
+公式の ZMK Studio（https://zmk.studio/）もこれまでどおり使えます。
+
+設定アプリに埋め込んでいる ZMK Studio の公式クライアント（`@zmkfirmware/zmk-studio-ts-client`）は、
+`app/studio-client/build.sh` で作り直せます。
 
 ## 注意
 

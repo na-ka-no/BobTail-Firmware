@@ -11,6 +11,8 @@
  *   diag                        ok diag events=<数> ... （トラックボールの診断情報）
  *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
  *   tbinit                      トラックボールの起動処理をやり直す（診断用）
+ *   tbq                         ok tbq <SQUAL> <シャッター> <SQUAL最小> <最大> <シャッター最大> <読み取り回数> <捨てた回数> <賢い補正中>
+ *                               （前回の tbq 以降の値。版数 3 から）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
  *   それ以外                    err <理由>
@@ -18,6 +20,7 @@
  * 数値は dBm。127 は「未設定／未適用」。
  *
  * HID の経路では、32バイトのレポートに [0]=有効なバイト数(0〜31), [1..]=テキスト の形で詰める。
+ * [0] の最上位ビットが 1 のレポートは、テキストではなく ZMK Studio の通信のバイト列（studio_tunnel.c。版数 3 から）。
  * 1行が1レポートに収まらないときは、続けて複数のレポートで送る（受け手は改行まで連結する）。
  *
  * SPDX-License-Identifier: MIT

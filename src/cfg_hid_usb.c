@@ -22,6 +22,7 @@
 
 #include "cfg_channel.h"
 #include "cfg_hid_desc.h"
+#include "studio_tunnel.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -39,30 +40,36 @@ static K_SEM_DEFINE(in_sem, 1, 1);
 static void usb_send(const char *text, size_t len);
 NAKANO_CFG_CHANNEL_DEFINE(usb_channel, usb_send);
 
+/* 32 バイトのレポートを1つ送る（テキストの返事と Studio の通信の両方が使う） */
+int nakano_cfg_hid_usb_write(const uint8_t *report) {
+    switch (zmk_usb_get_status()) {
+    case USB_DC_CONFIGURED:
+    case USB_DC_SOF:
+    case USB_DC_RESUME:
+        break;
+    default:
+        return -ENOTCONN; /* USB がつながっていない */
+    }
+
+    if (k_sem_take(&in_sem, K_MSEC(100)) != 0) {
+        LOG_WRN("config HID IN busy, report dropped");
+        return -EBUSY;
+    }
+    int err = hid_int_ep_write(hid_dev, report, NAKANO_CFG_REPORT_SIZE, NULL);
+    if (err) {
+        k_sem_give(&in_sem);
+        LOG_WRN("config HID write failed: %d", err);
+    }
+    return err;
+}
+
 static void usb_send(const char *text, size_t len) {
     while (len > 0) {
         uint8_t report[NAKANO_CFG_REPORT_SIZE] = {0};
         size_t n = MIN(len, NAKANO_CFG_REPORT_SIZE - 1);
         report[0] = n;
         memcpy(&report[1], text, n);
-
-        switch (zmk_usb_get_status()) {
-        case USB_DC_CONFIGURED:
-        case USB_DC_SOF:
-        case USB_DC_RESUME:
-            break;
-        default:
-            return; /* USB がつながっていない */
-        }
-
-        if (k_sem_take(&in_sem, K_MSEC(100)) != 0) {
-            LOG_WRN("config HID IN busy, reply dropped");
-            return;
-        }
-        int err = hid_int_ep_write(hid_dev, report, sizeof(report), NULL);
-        if (err) {
-            k_sem_give(&in_sem);
-            LOG_WRN("config HID write failed: %d", err);
+        if (nakano_cfg_hid_usb_write(report)) {
             return;
         }
         text += n;
@@ -78,6 +85,14 @@ static int set_report_cb(const struct device *dev, struct usb_setup_packet *setu
     uint8_t type = setup->wValue >> 8;
     if (type != CFG_HID_REPORT_TYPE_OUTPUT) {
         return -ENOTSUP;
+    }
+    if (*len >= 1 && ((*data)[0] & NAKANO_TUNNEL_FLAG)) {
+        if (IS_ENABLED(CONFIG_NAKANO_STUDIO_TUNNEL)) {
+            nakano_studio_tunnel_rx(NAKANO_TUNNEL_USB, &(*data)[1],
+                                    MIN((size_t)((*data)[0] & ~NAKANO_TUNNEL_FLAG),
+                                        (size_t)*len - 1));
+        }
+        return 0;
     }
     nakano_cfg_channel_rx_report(&usb_channel, *data, *len);
     return 0;
