@@ -44,3 +44,11 @@
 - hold-tap（&mt / &lt や自分で作るもの）は compatible を `nakano,behavior-hold-tap` にする（キーマップの先頭を参照）。
   `zmk,behavior-hold-tap` が混ざるとビルドエラーで知らせる。
 - ZMK を更新するときは、`config/west.yml` と `.github/workflows/build.yml` の両方を同じコミットにそろえ、`tests/run.sh` を流してから書き込むこと。
+
+## レーザーの設定の実験（トラックボール）
+
+センサーの2つの説明のないビット（R_BIN_SEL_REG / COMPL_RBIN_SEL）を切り替える実験用の機能は、
+通常のファームには入っていません（設定アプリでは値を読むだけ）。入れるときは、`build.yaml` の右手の
+`cmake-args` に `-DCONFIG_PMW3610_LASER_EXPERIMENT=y` を足してビルドします。
+データシートは、ソフトでレーザー出力を上げると目の安全基準（Class 1）を超えうると警告しています。
+販売・配布するファームには入れないこと。

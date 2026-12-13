@@ -92,6 +92,34 @@ int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
                  q.smart_active ? 1 : 0, pix_ok ? avg : -1, pix_ok ? mx : -1, pix_ok ? mn : -1);
         return 0;
     }
+    if (!strcmp(cmd, "laser") || !strncmp(cmd, "laser set ", 10)) {
+        /* レーザー関係のレジスタ。切り替え（laser set <R_BIN_SEL_REG> <COMPL_RBIN_SEL>）は実験用ファームだけ */
+        if (cmd[5] == ' ') {
+#if IS_ENABLED(CONFIG_PMW3610_LASER_EXPERIMENT)
+            int a = -1, b = -1;
+            if (sscanf(cmd + 10, "%d %d", &a, &b) != 2 || a < 0 || a > 1 || b < 0 || b > 1) {
+                snprintf(reply, size, "err laser set needs 0/1 0/1");
+                return 0;
+            }
+            int err = pmw3610_laser_set_rbin(trackball, a, b);
+            if (err) {
+                snprintf(reply, size, "err laser %s", err == -EIO ? "fault reverted" : "failed");
+                return 0;
+            }
+#else
+            snprintf(reply, size, "err laser experiment not built");
+            return 0;
+#endif
+        }
+        struct pmw3610_laser l;
+        if (pmw3610_laser_get(trackball, &l)) {
+            snprintf(reply, size, "err laser read failed");
+            return 0;
+        }
+        snprintf(reply, size, "ok laser 0x%02x 0x%02x %d %d %d", l.vcsel_ctl, l.lsr_control,
+                 l.lp_valid, l.fault, l.experiment);
+        return 0;
+    }
     if (!strcmp(cmd, "tbinit")) {
         pmw3610_diag_restart(trackball);
         snprintf(reply, size, "ok tbinit (wait 1s, then diag)");

@@ -227,6 +227,25 @@
         <b>画像の明るさ</b> はセンサーが撮った画像の画素の値の平均（と最小〜最大）です。センサーは暗いとシャッターを長くして明るさを保とうとするので（ほかの PixArt のセンサーと同じ仕組みと考えられます）、シャッターと合わせて見てください。<br>
         数値の目安はデータシートが公開されていないため示せません。<b>今うまく動いている組み合わせの値を基準に</b>、比べて使ってください。</p>
       </details>
+      <div class="note" style="margin-top:8px">センサーのデータシートの推奨：<b>レンズの基準面からボールの表面まで 2.4 mm（2.2〜2.6 mm）</b>。この範囲から外れると見え方（SQUAL）が下がります。ケースの寸法を変えるときの目安にしてください。</div>
+      <details style="margin-top:10px" id="laserBox"><summary style="cursor:pointer;color:var(--ng);font-size:13.5px;font-weight:600">レーザーの設定（実験）</summary>
+        <div style="font-size:13px;margin:8px 0">
+          <p style="margin:0 0 6px">このセンサーの光源は目に見えない赤外線のレーザーです。出力は工場で目の安全基準（Class 1）に合わせてあり、データシートは<b>ソフトで出力を上げると基準を超えるおそれがある</b>と警告しています。
+          出力を直接決める設定はデータシートに書かれていません。ここで切り替えるのは、説明のない2つのビット（R_BIN_SEL_REG と COMPL_RBIN_SEL）だけです。名前から出力の調整（工場の段階分け）に関係していそうだと推測していますが、<b>何が起きるかは分かりません</b>。</p>
+          <ul style="margin:0 0 6px;padding-left:20px">
+            <li>切り替えている間は、ボールを外してセンサーをのぞき込まないでください。</li>
+            <li>変更は保存しません。「元に戻す」かキーボードの電源を切ると工場の状態に戻ります。センサーが異常を出したら自動で戻します。</li>
+            <li>販売・配布するキーボードには使わないでください。</li>
+            <li>効いたかどうかは、上の「測る」でシャッターと画像の明るさの変化を見て判断します（同じボール・同じ位置で比べる）。</li>
+          </ul>
+          <div>いまの値: <span id="laserNow">–</span> <button id="laserRead" style="margin-left:6px">読む</button></div>
+          <div class="ctl" style="margin-top:8px" id="laserCtl">
+            <select id="laserSel"><option value="0 0">R_BIN_SEL_REG=0 / COMPL_RBIN_SEL=0（工場の状態）</option><option value="1 0">R_BIN_SEL_REG=1 / COMPL_RBIN_SEL=0</option><option value="0 1">R_BIN_SEL_REG=0 / COMPL_RBIN_SEL=1</option><option value="1 1">R_BIN_SEL_REG=1 / COMPL_RBIN_SEL=1</option></select>
+            <button class="danger" id="laserApply">切り替える</button><button id="laserReset">元に戻す（センサーを再起動）</button>
+          </div>
+          <div id="laserMsg" style="margin-top:6px;color:var(--mut)"></div>
+        </div>
+      </details>
       <div class="row" style="margin-top:6px"><label class="name">賢い補正</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.smart"> 使う</label></div>
         <div class="help">暗い・遠い面のとき、センサーの読み取り方を自動で切り替えます（ドライバに元からある機能。既定はオン）。</div></div>
@@ -1338,6 +1357,41 @@ const ht = {
 $('htResetAll').onclick = async () => {
   if (!confirm('長押しの設定を、すべてキーマップに書かれた既定値に戻しますか？')) return;
   const r = await link.cmd('ht reset'); if (r && r.startsWith('ok')) { await ht.load(); toast('既定に戻しました'); }
+};
+
+/* =========================================================================
+   レーザーの設定（実験）
+   ========================================================================= */
+let laserAgreed = false;
+async function laserRead() {
+  const r = await link.cmd('laser');
+  const m = r && r.match(/^ok laser 0x([0-9a-f]{2}) 0x([0-9a-f]{2}) (\d) (\d) (\d)$/);
+  if (!m) { $('laserNow').textContent = r ? r : '読めません'; return null; }
+  const v = parseInt(m[1], 16), l = parseInt(m[2], 16);
+  const st = { rbin: (l >> 7) & 1, compl: (v >> 7) & 1, valid: m[3] === '1', fault: m[4] === '1', exp: m[5] === '1' };
+  $('laserNow').textContent = `VCSEL_CTL=0x${m[1]}・LSR_CONTROL=0x${m[2]}（R_BIN_SEL_REG=${st.rbin}・COMPL_RBIN_SEL=${st.compl}）・出力 ${st.valid ? '有効' : '無効'}${st.fault ? '・異常あり' : ''}`;
+  $('laserSel').value = `${st.rbin} ${st.compl}`;
+  $('laserSel').disabled = $('laserApply').disabled = !st.exp;
+  $('laserMsg').textContent = st.exp ? '実験用ファームです。切り替えられます。' : 'このファームでは読むだけです（切り替えるには実験用ファームを書き込みます）。';
+  return st;
+}
+$('laserBox').addEventListener('toggle', () => { if ($('laserBox').open && link && state.proto >= 4) laserRead(); });
+$('laserRead').onclick = () => laserRead();
+$('laserApply').onclick = async () => {
+  if (!laserAgreed) {
+    const ok = prompt('レーザーの出力が変わり、目の安全基準を超えるおそれがあります。自分の責任で試す場合は「わかった」と入力してください。');
+    if (ok !== 'わかった') return;
+    laserAgreed = true;
+  }
+  const r = await link.cmd(`laser set ${$('laserSel').value}`);
+  if (r && r.startsWith('ok')) toast('切り替えました（保存はしていません）');
+  else if (r && r.includes('fault')) toast('センサーが異常を出したので元に戻しました');
+  else toast('切り替えられませんでした');
+  await laserRead();
+};
+$('laserReset').onclick = async () => {
+  const r = await link.cmd('tbinit');
+  if (r && r.startsWith('ok')) { await sleep(1200); await laserRead(); toast('センサーを再起動して元に戻しました'); }
 };
 
 /* =========================================================================

@@ -18,6 +18,8 @@
  *   ht get <i>                  ok ht <i> <時間> <連打> <直前> <方式> <既定の時間> <既定の連打> <既定の直前> <既定の方式> <名前> <表示名>
  *   ht set <i> <時間> <連打> <直前> <方式>   変えて保存（ms。-1 = 使わない。方式 0〜3）→ ht get と同じ返事
  *   ht reset                    すべてキーマップの既定値に戻す
+ *   laser                       ok laser <VCSEL_CTL> <LSR_CONTROL> <出力有効> <異常> <実験用ファーム>（版数 4 から）
+ *   laser set <a> <b>           実験用ファームだけ：R_BIN_SEL_REG / COMPL_RBIN_SEL を 0/1 に（保存しない。tbinit で戻る）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
  *   それ以外                    err <理由>
