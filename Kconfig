@@ -1,0 +1,10 @@
+DT_COMPAT_NAKANO_BATTERY_VOLTAGE_DIVIDER := nakano,battery-voltage-divider
+
+config NAKANO_BATTERY_VOLTAGE_DIVIDER
+    bool
+    default $(dt_compat_enabled,$(DT_COMPAT_NAKANO_BATTERY_VOLTAGE_DIVIDER))
+    select ADC
+    depends on SENSOR
+    help
+        Battery voltage divider driver with the custom state-of-charge curve
+        used by cool642tb-mini / BobTail / BobTailESC.
