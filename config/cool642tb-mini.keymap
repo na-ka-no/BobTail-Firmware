@@ -16,8 +16,14 @@
 };
 
 / {
+    /*
+     * 既定のコンボ。書き方は ZMK の combos と同じだが、compatible が nakano,combos。
+     * 設定アプリで追加・変更すると、その内容がキーボードに保存されてこちらより優先される
+     * （アプリの「既定に戻す」でここに書いた内容に戻る）。
+     * zmk,combos と書くと ZMK 本体のコンボも動いて二重になるので注意。
+     */
     combos {
-        compatible = "zmk,combos";
+        compatible = "nakano,combos";
 
         shift_tab {
             bindings = <&kp LANG2>;
@@ -31,11 +37,23 @@
     };
 
     behaviors {
-        encoder_msc_down_up: encoder_msc_down_up {
-            compatible = "zmk,behavior-sensor-rotate";
-            label = "ENCODER_MSC_DOWN_UP";
+        /*
+         * エンコーダー：回したときの動作を設定アプリで切り替える（src/enc_behavior.c）
+         * 「時計回り, 反時計回り」の組。何番目の組を使うかは設定 enc.mode（0〜7）
+         * 時計回り = 上・右・次・大きく、にそろえている（逆にしたいときは設定 enc.inv）
+         */
+        nakano_enc: nakano_enc {
+            compatible = "nakano,behavior-sensor-rotate-runtime";
             #sensor-binding-cells = <0>;
-            bindings = <&msc SCRL_UP>,<&msc SCRL_DOWN>;
+            bindings =
+                <&msc SCRL_UP>, <&msc SCRL_DOWN>,            // 0: 縦スクロール（以前の設定と同じ）
+                <&msc SCRL_RIGHT>, <&msc SCRL_LEFT>,         // 1: 横スクロール
+                <&kp C_VOL_UP>, <&kp C_VOL_DN>,              // 2: 音量
+                <&kp UP_ARROW>, <&kp DOWN_ARROW>,            // 3: 上下の矢印
+                <&kp RIGHT_ARROW>, <&kp LEFT_ARROW>,         // 4: 左右の矢印
+                <&kp PAGE_UP>, <&kp PAGE_DOWN>,              // 5: ページ送り
+                <&kp LC(PAGE_DOWN)>, <&kp LC(PAGE_UP)>,      // 6: タブの切り替え
+                <&kp LC(KP_PLUS)>, <&kp LC(KP_MINUS)>;       // 7: 拡大・縮小
             tap-ms = <20>;
         };
     };
@@ -52,7 +70,7 @@
 &kp TAB             &kp C_MUTE  &kp LEFT_GUI  &kp LEFT_ALT  &lt 2 SPACE  &mt LSHIFT DELETE      &mt RSHFT BACKSPACE  &lt 1 ENTER                             &kp F4
             >;
 
-            sensor-bindings = <&encoder_msc_down_up>;
+            sensor-bindings = <&nakano_enc>;
         };
 
         FUNCTION {

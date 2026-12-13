@@ -38,10 +38,16 @@
 };
 
 / {
+    /* トラックボールの速さ・加速・スクロールの向き（設定アプリで変更。src/tb_settings.c） */
+    nakano_tb_ip: nakano_tb_ip {
+        compatible = "nakano,input-processor-runtime";
+        #input-processor-cells = <0>;
+    };
+
     trackball_listener {
         compatible = "zmk,input-listener";
         device = <&trackball>;
-
+        input-processors = <&nakano_tb_ip>;
     };
 };
 

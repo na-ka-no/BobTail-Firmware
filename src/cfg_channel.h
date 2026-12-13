@@ -11,6 +11,8 @@
  *   diag                        ok diag events=<数> ... （トラックボールの診断情報）
  *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
  *   tbinit                      トラックボールの起動処理をやり直す（診断用）
+ *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
+ *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
  *   それ以外                    err <理由>
  *
  * 数値は dBm。127 は「未設定／未適用」。
@@ -29,7 +31,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/ring_buffer.h>
 
-#define NAKANO_CFG_LINE_MAX 64
+#define NAKANO_CFG_LINE_MAX 112
 #define NAKANO_CFG_REPLY_MAX 200
 #define NAKANO_CFG_REPORT_SIZE 32
 

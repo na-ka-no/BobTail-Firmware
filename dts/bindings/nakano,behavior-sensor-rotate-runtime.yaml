@@ -1,0 +1,19 @@
+# エンコーダーを回したときの動作を、設定アプリで切り替えられるようにする動作（behavior）
+# bindings に「時計回り, 反時計回り」の組を最大8組並べる。どの組を使うかは設定 enc.mode で選ぶ
+# src/enc_behavior.c を参照
+
+description: Sensor rotate behavior whose action is selected at runtime
+
+compatible: "nakano,behavior-sensor-rotate-runtime"
+
+properties:
+  "#sensor-binding-cells":
+    type: int
+    required: true
+    const: 0
+  bindings:
+    type: phandle-array
+    required: true
+  tap-ms:
+    type: int
+    default: 5

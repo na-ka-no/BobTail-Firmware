@@ -1,0 +1,18 @@
+#!/bin/sh
+# 設定モジュール（src/）の動作を、ZMK のシミュレーター（PC 上で動く試験用の ZMK）で確かめる。
+#
+# 使い方（ZMK の開発環境が入っている PC で）:
+#   ZMK_APP=/path/to/zmk/app ./tests/run.sh            … すべて
+#   ZMK_APP=/path/to/zmk/app ./tests/run.sh jis        … tests/jis だけ
+#
+# 中身:
+#   tests/combo … ZMK 本体のコンボの試験（zmk/app/tests/combo、MIT）を、compatible を
+#                 nakano,combos に変えただけのもの。ZMK 本体のコンボと同じ結果になることを確かめる
+#   tests/jis   … JIS 変換（host.jis=1）の試験。host.jis=0 なら何も変えないことも確かめる
+#   tests/enc   … エンコーダー（nakano,behavior-sensor-rotate-runtime）の試験
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+: "${ZMK_APP:?ZMK_APP に zmk/app のパスを入れてください}"
+target="$here/${1:-}"
+cd "$ZMK_APP"
+ZMK_EXTRA_MODULES="$here/.." ./run-test.sh "$target"

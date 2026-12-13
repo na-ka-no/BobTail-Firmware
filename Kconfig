@@ -9,16 +9,26 @@ config NAKANO_BATTERY_VOLTAGE_DIVIDER
         Battery voltage divider driver with the custom state-of-charge curve
         used by cool642tb-mini / BobTail / BobTailESC.
 
-config NAKANO_CONFIG
-    bool "nakano settings module"
-    default y if ZMK_BLE && ZMK_SPLIT_ROLE_CENTRAL
-    depends on ZMK_BLE && BT_HCI_VS && BT_LL_SW_SPLIT
-    select BT_CTLR_TX_PWR_DYNAMIC_CONTROL
+# キー入力まわり（設定値・JIS変換・コンボ・エンコーダー・トラックボール）。Bluetooth には依存しない
+config NAKANO_SETTINGS
+    bool "nakano runtime settings (combos, JIS conversion, encoder, trackball)"
+    default y if !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
     select RING_BUFFER
-    help
-        Runtime settings used by the settings app (WebHID).
-        Prototype 1: TX power for the connection to the PC.
-        Enabled by default on the central (right) half only.
+
+if NAKANO_SETTINGS
+
+config NAKANO_HOST_JIS_DEFAULT
+    int "Default for host.jis (0 = US host, 1 = JIS host)"
+    default 0
+
+endif
+
+# 設定アプリとの窓口（USB / Bluetooth の HID）と、Bluetooth の送信出力
+config NAKANO_CONFIG
+    bool "nakano settings channel (WebHID) and Bluetooth TX power"
+    default y if ZMK_BLE && ZMK_SPLIT_ROLE_CENTRAL
+    depends on NAKANO_SETTINGS && ZMK_BLE && BT_HCI_VS && BT_LL_SW_SPLIT
+    select BT_CTLR_TX_PWR_DYNAMIC_CONTROL
 
 if NAKANO_CONFIG
 
@@ -30,5 +40,13 @@ config NAKANO_CONFIG_HID_USB
 config NAKANO_CONFIG_HID_BLE
     bool "Settings HID service over Bluetooth"
     default y
+
+# 操作しないときのディープスリープ（power.c）
+config NAKANO_SLEEP
+    bool "Deep sleep after a configurable idle time"
+    default y
+    depends on HAS_POWEROFF
+    select POWEROFF
+    select ZMK_PM_DEVICE_SUSPEND_RESUME
 
 endif

@@ -14,6 +14,8 @@
 
 #include "nakano_cfg.h"
 #include "cfg_channel.h"
+#include "cfg_settings.h"
+#include "combo_rt.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -21,6 +23,166 @@ static void format_txpwr(char *reply, size_t size) {
     struct nakano_txpwr_state s;
     nakano_cfg_get_txpwr(&s);
     snprintf(reply, size, "ok txpwr %d %d %d", s.requested, s.applied_conn, s.applied_adv);
+}
+
+/* ---- 数値の設定：get <キー> / set <キー> <値> / range <キー> / list / defaults ---- */
+static void handle_setting_cmd(char *cmd, char *reply, size_t size) {
+    if (!strcmp(cmd, "list")) {
+        int n = snprintf(reply, size, "ok list");
+        for (int i = 0; nakano_setting_key(i) && n < (int)size; i++) {
+            n += snprintf(reply + n, size - n, " %s", nakano_setting_key(i));
+        }
+        return;
+    }
+    if (!strcmp(cmd, "defaults")) {
+        nakano_settings_reset_all();
+        snprintf(reply, size, "ok defaults");
+        return;
+    }
+
+    char *saveptr;
+    char *verb = strtok_r(cmd, " ", &saveptr);
+    char *key = strtok_r(NULL, " ", &saveptr);
+    char *val = strtok_r(NULL, " ", &saveptr);
+    int idx = key ? nakano_setting_find(key) : -ENOENT;
+    if (idx < 0) {
+        snprintf(reply, size, "err unknown key");
+        return;
+    }
+
+    if (!strcmp(verb, "get")) {
+        snprintf(reply, size, "ok %s %d", key, (int)nakano_setting_get_by_index(idx));
+        return;
+    }
+    if (!strcmp(verb, "range")) {
+        int32_t mn, mx, df;
+        nakano_setting_range(idx, &mn, &mx, &df);
+        snprintf(reply, size, "ok range %s %d %d %d", key, (int)mn, (int)mx, (int)df);
+        return;
+    }
+    /* set */
+    char *end;
+    long v = val ? strtol(val, &end, 10) : 0;
+    if (!val || *end != '\0') {
+        snprintf(reply, size, "err bad value");
+        return;
+    }
+    int32_t applied;
+    if (nakano_setting_set_by_index(idx, (int32_t)v, &applied)) {
+        snprintf(reply, size, "err out of range");
+        return;
+    }
+    snprintf(reply, size, "ok %s %d", key, (int)applied);
+}
+
+/* ---- コンボ ----
+ *   combo max                → ok combo max <最大数> <最大キー数>
+ *   combo get <番号>          → ok combo <番号> 0                 （未使用）
+ *                              ok combo <番号> 1 <キー,キー> <判定ms> <レイヤーmask16進> <slow0/1> <idle> <動作名> <p1 16進> <p2 16進>
+ *   combo set <番号> <キー,キー> <判定ms> <レイヤーmask> <slow> <idle> <動作名> <p1> <p2>
+ *   combo del <番号>
+ *   combo reset              （既定のコンボに戻す）
+ */
+static void format_combo(int i, char *reply, size_t size) {
+    const struct nakano_combo *c = nakano_combo_get(i);
+    if (!c->used) {
+        snprintf(reply, size, "ok combo %d 0", i);
+        return;
+    }
+    char keys[24];
+    int n = 0;
+    for (int k = 0; k < c->key_count; k++) {
+        n += snprintf(keys + n, sizeof(keys) - n, k ? ",%u" : "%u", c->keys[k]);
+    }
+    snprintf(reply, size, "ok combo %d 1 %s %u 0x%x %u %d %s 0x%x 0x%x", i, keys, c->timeout_ms,
+             (unsigned)c->layer_mask, c->slow_release, c->prior_idle_ms, c->behavior,
+             (unsigned)c->param1, (unsigned)c->param2);
+}
+
+static void handle_combo_cmd(char *args, char *reply, size_t size) {
+    char *saveptr;
+    char *verb = strtok_r(args, " ", &saveptr);
+    if (!verb) {
+        snprintf(reply, size, "err combo usage");
+        return;
+    }
+    if (!strcmp(verb, "max")) {
+        snprintf(reply, size, "ok combo max %d %d", NAKANO_COMBO_MAX, NAKANO_COMBO_MAX_KEYS);
+        return;
+    }
+    if (!strcmp(verb, "reset")) {
+        nakano_combo_reset();
+        snprintf(reply, size, "ok combo reset");
+        return;
+    }
+
+    char *idx_s = strtok_r(NULL, " ", &saveptr);
+    char *end;
+    long idx = idx_s ? strtol(idx_s, &end, 10) : -1;
+    if (!idx_s || *end != '\0' || idx < 0 || idx >= NAKANO_COMBO_MAX) {
+        snprintf(reply, size, "err combo index");
+        return;
+    }
+
+    if (!strcmp(verb, "get")) {
+        format_combo(idx, reply, size);
+        return;
+    }
+    if (!strcmp(verb, "del")) {
+        nakano_combo_delete(idx);
+        snprintf(reply, size, "ok combo %ld 0", idx);
+        return;
+    }
+    if (strcmp(verb, "set")) {
+        snprintf(reply, size, "err combo usage");
+        return;
+    }
+
+    char *f[8];
+    for (int i = 0; i < 8; i++) {
+        f[i] = strtok_r(NULL, " ", &saveptr);
+        if (!f[i]) {
+            snprintf(reply, size, "err combo set needs 8 fields");
+            return;
+        }
+    }
+
+    struct nakano_combo c = {0};
+    /* キー位置（カンマ区切り） */
+    char *kp_save;
+    for (char *k = strtok_r(f[0], ",", &kp_save); k; k = strtok_r(NULL, ",", &kp_save)) {
+        if (c.key_count >= NAKANO_COMBO_MAX_KEYS) {
+            snprintf(reply, size, "err combo too many keys");
+            return;
+        }
+        long p = strtol(k, &end, 10);
+        if (*end != '\0' || p < 0 || p > 255) {
+            snprintf(reply, size, "err combo key");
+            return;
+        }
+        c.keys[c.key_count++] = (uint8_t)p;
+    }
+    c.timeout_ms = (uint16_t)strtoul(f[1], NULL, 0);
+    c.layer_mask = (uint32_t)strtoul(f[2], NULL, 0);
+    c.slow_release = strtoul(f[3], NULL, 0) ? 1 : 0;
+    c.prior_idle_ms = (int16_t)strtol(f[4], NULL, 0);
+    if (strlen(f[5]) >= sizeof(c.behavior)) {
+        snprintf(reply, size, "err combo behavior name too long");
+        return;
+    }
+    strcpy(c.behavior, f[5]);
+    c.param1 = (uint32_t)strtoul(f[6], NULL, 0);
+    c.param2 = (uint32_t)strtoul(f[7], NULL, 0);
+
+    int err = nakano_combo_set(idx, &c);
+    if (err == -ENODEV) {
+        snprintf(reply, size, "err combo unknown behavior");
+        return;
+    } else if (err) {
+        snprintf(reply, size, "err combo invalid");
+        return;
+    }
+    format_combo(idx, reply, size);
 }
 
 void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
@@ -83,6 +245,17 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         /* ワークキューの中なので、その場で適用してから実際の値を返す */
         nakano_cfg_apply_now();
         format_txpwr(reply, reply_size);
+        return;
+    }
+
+    if (!strncmp(cmd, "get ", 4) || !strncmp(cmd, "set ", 4) || !strcmp(cmd, "list") ||
+        !strcmp(cmd, "defaults") || !strncmp(cmd, "range ", 6)) {
+        handle_setting_cmd(cmd, reply, reply_size);
+        return;
+    }
+
+    if (!strncmp(cmd, "combo ", 6)) {
+        handle_combo_cmd(cmd + 6, reply, reply_size);
         return;
     }
 

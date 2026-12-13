@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キーボード設定（BobTail / BobTailESC / cool642tb-mini）</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f2; --panel: #ffffff; --fg: #1d1d1b; --mut: #6b6a66; --line: #e3e1dc;
+    --acc: #c2410c; --acc-weak: #fff1e8; --ok: #15803d; --ng: #b91c1c; --key: #fbfaf8; --key-sel: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151513; --panel: #1e1e1c; --fg: #ecebe7; --mut: #a3a19b; --line: #34332f;
+            --acc: #fb923c; --acc-weak: #3a2414; --ok: #4ade80; --ng: #f87171; --key: #262624; --key-sel: #fb923c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.65 system-ui, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; color: var(--fg); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 920px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .bar h1 { font-size: 17px; margin: 0; letter-spacing: .02em; }
+  .bar .who { color: var(--mut); font-size: 13px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mut); display: inline-block; margin-right: 6px; }
+  .dot.on { background: var(--ok); }
+  .spacer { flex: 1; }
+  nav { max-width: 920px; margin: 0 auto; padding: 0 12px; display: flex; gap: 2px; overflow-x: auto; }
+  nav button { border: 0; background: none; padding: 10px 12px; font: inherit; color: var(--mut); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav button.active { color: var(--fg); border-bottom-color: var(--acc); font-weight: 600; }
+  main { max-width: 920px; margin: 0 auto; padding: 20px; }
+  .tab { display: none; } .tab.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .desc { color: var(--mut); font-size: 13px; margin: 0 0 14px; }
+  .row { display: grid; grid-template-columns: 210px 1fr; gap: 6px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  [hidden] { display: none !important; }
+  .row label.name { font-weight: 500; }
+  .row .help { grid-column: 2; color: var(--mut); font-size: 12.5px; margin-top: -2px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } .row .help { grid-column: 1; } }
+  .ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type=range] { flex: 1; min-width: 160px; accent-color: var(--acc); }
+  .val { min-width: 74px; font-variant-numeric: tabular-nums; text-align: right; color: var(--fg); }
+  button, select, input[type=number], input[type=text] { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  button.danger { color: var(--ng); }
+  button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+  .switch { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--acc); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-left: 1px solid var(--line); }
+  .seg button:first-child { border-left: 0; }
+  .seg button.on { background: var(--acc); color: #fff; }
+  .note { background: var(--acc-weak); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  .empty { text-align: center; padding: 50px 20px; color: var(--mut); }
+  .empty button { margin-top: 14px; }
+  table.combos { width: 100%; border-collapse: collapse; }
+  table.combos td { padding: 9px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+  table.combos td.n { color: var(--mut); width: 32px; }
+  table.combos td.act { text-align: right; white-space: nowrap; }
+  .kbd { position: relative; margin: 8px auto 4px; }
+  .k { position: absolute; border: 1px solid var(--line); background: var(--key); border-radius: 7px; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.15; cursor: pointer; user-select: none; padding: 2px; overflow: hidden; }
+  .k .pos { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--mut); }
+  .k.sel { background: var(--key-sel); color: #fff; border-color: var(--key-sel); }
+  .k.sel .pos { color: #fff; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); padding: 0; width: min(760px, 96vw); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .head { padding: 16px 20px 0; } dialog .body { padding: 6px 20px 8px; } dialog .foot { padding: 12px 20px 18px; display: flex; gap: 8px; justify-content: flex-end; }
+  dialog h3 { margin: 0; font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+  .chips input { accent-color: var(--acc); }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .92; }
+  #log { font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 300px; overflow: auto; background: var(--bg); border-radius: 8px; padding: 8px; }
+  .ok { color: var(--ok); } .ng { color: var(--ng); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .jis-table { border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .jis-table td, .jis-table th { border: 1px solid var(--line); padding: 3px 9px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 id="title">キーボード設定</h1>
+    <span class="who"><span class="dot" id="dot"></span><span id="status">未接続</span></span>
+    <span class="spacer"></span>
+    <button class="primary" id="connect">キーボードに接続</button>
+    <button id="disconnect" hidden>切断</button>
+  </div>
+  <nav id="tabs">
+    <button data-tab="tb" class="active">トラックボール</button>
+    <button data-tab="enc">エンコーダー</button>
+    <button data-tab="combo">コンボ</button>
+    <button data-tab="host">入力（US / JIS）</button>
+    <button data-tab="bt">Bluetooth</button>
+    <button data-tab="pwr">節電</button>
+    <button data-tab="misc">バックアップ・診断</button>
+  </nav>
+</header>
+
+<main>
+  <div id="notConnected" class="empty">
+    <div>キーボードを USB か Bluetooth で PC につないだ状態で、「キーボードに接続」を押してください。</div>
+    <div style="font-size:13px;margin-top:6px">Chrome または Edge で開いてください。変更はその場でキーボードに保存されます。</div>
+    <button class="primary" id="connect2">キーボードに接続</button>
+  </div>
+
+  <div id="app" hidden>
+  <!-- トラックボール -->
+  <section class="tab active" id="tab-tb">
+    <div class="card">
+      <h2>ポインタの動き</h2>
+      <p class="desc">変更はすぐ反映され、キーボードに保存されます。</p>
+      <div class="row"><label class="name">センサーの解像度（CPI）</label>
+        <div class="ctl"><select data-key="tb.cpi"></select></div>
+        <div class="help">センサーが細かく動きを読む度合い。大きいほど少しの回転で大きく動きます。</div></div>
+      <div class="row"><label class="name">速さ</label>
+        <div class="ctl"><input type="range" data-key="tb.speed" min="10" max="400" step="5"><span class="val" data-show="tb.speed" data-unit="%"></span></div>
+        <div class="help">解像度とは別に、PCに送る量を何倍にするか。100% がそのまま。</div></div>
+      <div class="row"><label class="name">加速</label>
+        <div class="ctl"><input type="range" data-key="tb.accel" min="0" max="10" step="1"><span class="val" data-show="tb.accel" data-fmt="accel"></span></div>
+        <div class="help">速く転がしたときだけ大きく動かします。ゆっくり動かしたときの細かさは変わりません。</div></div>
+    </div>
+    <div class="card">
+      <h2>オートマウスレイヤー</h2>
+      <p class="desc">ボールを転がすと自動でマウス用レイヤー（クリックなど）に切り替わる機能です。</p>
+      <div class="row"><label class="name">オートマウスレイヤー</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.am_on"> 使う</label></div></div>
+      <div class="row"><label class="name">元に戻るまでの時間</label>
+        <div class="ctl"><input type="range" data-key="tb.am_ms" min="100" max="5000" step="50"><span class="val" data-show="tb.am_ms" data-fmt="ms"></span></div>
+        <div class="help">ボールを止めてから、マウス用レイヤーが外れるまでの時間。</div></div>
+    </div>
+    <div class="card">
+      <h2>スクロール（ボールでスクロールするレイヤー）</h2>
+      <div class="row"><label class="name">スクロールの細かさ</label>
+        <div class="ctl"><input type="range" data-key="tb.scroll_div" min="2" max="64" step="1"><span class="val" data-show="tb.scroll_div"></span></div>
+        <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
+      <div class="row"><label class="name">上下の向き</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.scroll_inv"> 逆にする</label></div></div>
+    </div>
+  </section>
+
+  <!-- エンコーダー -->
+  <section class="tab" id="tab-enc">
+    <div class="card">
+      <h2>エンコーダー（ベースレイヤー）</h2>
+      <p class="desc">ほかのレイヤーでの動作は、キーマップの設定のままです。</p>
+      <div class="row"><label class="name">回したときの動作</label>
+        <div class="ctl"><select data-key="enc.mode">
+          <option value="0">縦スクロール</option><option value="1">横スクロール</option>
+          <option value="2">音量</option><option value="3">上下の矢印キー</option>
+          <option value="4">左右の矢印キー</option><option value="5">ページ送り（PageUp / PageDown）</option>
+          <option value="6">タブの切り替え（Ctrl + PageUp / PageDown）</option><option value="7">拡大・縮小（Ctrl + テンキーの + / −）</option>
+        </select></div></div>
+      <div class="row"><label class="name">回す向き</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="enc.inv"> 逆にする</label></div>
+        <div class="help">逆にしないときは、時計回り＝上・右・次・大きく。</div></div>
+      <div class="row"><label class="name">1クリックあたりの回数</label>
+        <div class="ctl"><input type="range" data-key="enc.taps" min="1" max="5" step="1"><span class="val" data-show="enc.taps" data-unit="回"></span></div>
+        <div class="help">大きくすると、1クリックで多くスクロール（多く動作）します。</div></div>
+    </div>
+  </section>
+
+  <!-- コンボ -->
+  <section class="tab" id="tab-combo">
+    <div class="card">
+      <h2>コンボ（同時押し）</h2>
+      <p class="desc">決めたキーを同時に押すと、別のキーやレイヤー切り替えになります。最大 <span id="comboMax">16</span> 個、1つにつきキー 4 個まで。</p>
+      <table class="combos"><tbody id="comboList"></tbody></table>
+      <div class="ctl" style="margin-top:12px">
+        <button class="primary" id="comboAdd">コンボを追加</button>
+        <span class="spacer"></span>
+        <button class="danger" id="comboReset">キーマップの既定に戻す</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 入力 -->
+  <section class="tab" id="tab-host">
+    <div class="card">
+      <h2>PC 側のキーボード配列</h2>
+      <p class="desc">キーマップは US 配列の前提で書かれています。Windows を日本語配列（JIS）で使うと記号がずれるので、そのときは「JIS」にしてください。キーボード側で送るキーを置き換え、キーマップどおりの記号が出るようにします。</p>
+      <div class="row"><label class="name">PC の配列</label>
+        <div class="ctl"><div class="seg" id="hostSeg"><button data-v="0">US（英語配列）</button><button data-v="1">JIS（日本語配列）</button></div></div></div>
+      <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">置き換える記号の一覧</summary>
+        <table class="jis-table">
+          <tr><th>出る記号</th><td>@</td><td>^</td><td>&amp;</td><td>*</td><td>(</td><td>)</td><td>_</td><td>=</td><td>+</td><td>[</td><td>{</td><td>]</td><td>}</td><td>\</td><td>|</td><td>:</td><td>'</td><td>"</td><td>`</td><td>~</td></tr>
+        </table>
+        <p style="font-size:12.5px;color:var(--mut)">文字・数字・Shift+数字のうち同じもの（! # $ %）・矢印などは変えません。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- Bluetooth -->
+  <section class="tab" id="tab-bt">
+    <div class="card">
+      <h2>PC への送信出力</h2>
+      <p class="desc">右手から PC への電波の強さ。下げると電池が長持ちしますが、届く距離が短くなります。左手との通信は変わりません。</p>
+      <div class="row"><label class="name">出力</label>
+        <div class="ctl"><div class="seg" id="txSeg"></div></div>
+        <div class="help">dBm は電波の強さの単位（+8 が最大）。チップが対応する段階に自動で丸められます。</div></div>
+      <div class="row"><label class="name">いま使われている出力</label>
+        <div class="ctl"><span id="txNow">–</span></div></div>
+      <div class="note">無線でこの画面につないだまま大きく下げると、この画面との通信が切れることがあります。その場合は USB でつないで「既定」に戻してください。</div>
+    </div>
+  </section>
+
+  <!-- 節電 -->
+  <section class="tab" id="tab-pwr">
+    <div class="card">
+      <h2>操作しないときに眠る（ディープスリープ）</h2>
+      <p class="desc">決めた時間操作しないと、右手が完全に眠ります。キーを押すと起きて、Bluetooth をつなぎ直します（数秒かかります）。USB から給電されている間は眠りません。</p>
+      <div class="row"><label class="name">眠るまでの時間</label>
+        <div class="ctl"><select data-key="pwr.sleep_min">
+          <option value="0">眠らない（既定）</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option>
+          <option value="30">30分</option><option value="60">1時間</option><option value="120">2時間</option><option value="240">4時間</option>
+        </select></div></div>
+      <div class="note">はじめて使うときは「5分」で一度眠らせ、<b>キーを押して起きるか</b>を確認してください。起きない場合は、右手のリセットボタンを押せば起動します。そのあとこの設定を「眠らない」に戻してください。<br>左手は今のところ眠りません（右手が眠っている間は、左手は右手を探し続けます）。</div>
+    </div>
+  </section>
+
+  <!-- バックアップ・診断 -->
+  <section class="tab" id="tab-misc">
+    <div class="card">
+      <h2>バックアップ</h2>
+      <p class="desc">設定とコンボをファイルに保存したり、ファイルから戻したりできます（キーマップ本体は ZMK Studio で管理します）。</p>
+      <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
+    </div>
+    <div class="card">
+      <h2>トラックボールの診断</h2>
+      <p class="desc">ボールを数秒転がしてから押してください。「動きの検出」が増えていれば、センサーは正常です。製品IDが 0x3e 以外のときや、検出が 0 のままのときは、センサーの接続を確認してください。</p>
+      <div class="ctl"><button id="diag">診断する</button></div>
+      <div id="diagOut" style="margin-top:10px;font-size:13.5px"></div>
+    </div>
+    <div class="card">
+      <h2>すべて既定に戻す</h2>
+      <p class="desc">トラックボール・エンコーダー・配列・節電の設定を、ファームの既定値に戻します（コンボと Bluetooth の出力はそれぞれのタブで戻せます）。</p>
+      <button class="danger" id="defaults">設定を既定に戻す</button>
+    </div>
+    <div class="card">
+      <h2>通信の記録</h2>
+      <p class="desc">うまく動かないときは、この内容を伝えてください。</p>
+      <div id="log"></div>
+    </div>
+  </section>
+  </div>
+</main>
+
+<!-- コンボの編集 -->
+<dialog id="comboDlg">
+  <div class="head"><h3 id="comboDlgTitle">コンボの編集</h3></div>
+  <div class="body">
+    <p class="desc" style="margin:6px 0 4px;color:var(--mut);font-size:13px">同時に押すキーを、下の図から1〜4個選んでください（キーの文字はベースレイヤーのもの、左上の小さな数字はキーの番号）。</p>
+    <div id="kbd" class="kbd"></div>
+    <div class="row"><label class="name">押したときの動作</label>
+      <div class="ctl">
+        <select id="outType">
+          <option value="key">キーを押す</option>
+          <option value="mo">レイヤー（押している間だけ）</option>
+          <option value="tog">レイヤーの切り替え（オン/オフ）</option>
+          <option value="to">そのレイヤーへ移動</option>
+          <option value="raw">その他（動作名を直接指定）</option>
+        </select>
+      </div></div>
+    <div class="row" id="outKeyRow"><label class="name">キー</label>
+      <div class="ctl" style="flex-direction:column;align-items:flex-start">
+        <select id="outKey"></select>
+        <div class="chips"><label><input type="checkbox" id="mCtrl">Ctrl</label><label><input type="checkbox" id="mShift">Shift</label><label><input type="checkbox" id="mAlt">Alt</label><label><input type="checkbox" id="mGui">Win</label></div>
+      </div></div>
+    <div class="row" id="outLayerRow" hidden><label class="name">レイヤー</label>
+      <div class="ctl"><select id="outLayer"></select></div></div>
+    <div class="row" id="outRawRow" hidden><label class="name">動作名・値</label>
+      <div class="ctl"><input type="text" id="rawBeh" placeholder="例: caps_word" style="width:160px"><input type="text" id="rawP1" placeholder="値1" style="width:110px"><input type="text" id="rawP2" placeholder="値2" style="width:110px"></div>
+      <div class="help">ZMK の動作（behavior）の名前。例：key_press（&amp;kp）、momentary_layer（&amp;mo）、caps_word（&amp;caps_word）、bluetooth（&amp;bt）。</div></div>
+    <div class="row"><label class="name">同時押しとみなす時間</label>
+      <div class="ctl"><input type="number" id="cTimeout" min="10" max="2000" step="5" style="width:100px"> ミリ秒</div>
+      <div class="help">最初のキーを押してからこの時間内に全部押せばコンボになります。既定 50。</div></div>
+    <div class="row"><label class="name">有効なレイヤー</label>
+      <div class="ctl chips" id="cLayers"></div>
+      <div class="help">何も選ばなければ、すべてのレイヤーで有効。</div></div>
+    <details style="margin:6px 0 4px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">詳細</summary>
+      <div class="row"><label class="name">離すタイミング</label>
+        <div class="ctl"><select id="cSlow"><option value="0">どれか1つを離したら</option><option value="1">全部離したら</option></select></div></div>
+      <div class="row"><label class="name">直前の入力からの間隔</label>
+        <div class="ctl"><input type="number" id="cIdle" min="-1" max="2000" step="10" style="width:100px"> ミリ秒</div>
+        <div class="help">文字を打った直後この時間内は、コンボにしない（速く打つときの誤爆を防ぐ）。-1 で使わない。</div></div>
+    </details>
+  </div>
+  <div class="foot">
+    <button class="danger" id="cDelete">このコンボを削除</button>
+    <span class="spacer"></span>
+    <button id="cCancel">キャンセル</button>
+    <button class="primary" id="cSave">保存</button>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================================
+   キーボードの情報（このファームの構成）
+   ========================================================================= */
+const PROTOCOL_MIN = 2;
+const HID_FILTER = { usagePage: 0xFF4E, usage: 0x01 };
+const REPORT_SIZE = 32;
+const LAYER_NAMES = ['ベース', 'FUNCTION', 'NUM', 'ARROW', 'MOUSE', 'SCROLL', 'レイヤー6', 'レイヤー7'];
+// キーの位置（物理配置、1キー=100）とベースレイヤーの表示
+const KEY_POS = [[0,0],[100,0],[200,0],[300,0],[400,0],[800,0],[900,0],[1000,0],[1100,0],[1200,0],[0,100],[100,100],[200,100],[300,100],[400,100],[500,100],[700,100],[800,100],[900,100],[1000,100],[1100,100],[1200,100],[0,200],[100,200],[200,200],[300,200],[400,200],[500,200],[700,200],[800,200],[900,200],[1000,200],[1100,200],[1200,200],[0,300],[100,300],[200,300],[300,300],[400,300],[500,300],[700,300],[800,300],[1200,300]];
+const KEY_LABEL = ["Q","W","E","R","T","Y","U","I","O","P","A\nWin","S","D","F\nL4","G","Ctrl+Y","PrtSc","H","J","K\nL5","L",";","Z\nCtrl","X","C","V","B","Ctrl+Z","Esc","N","M",",",".","/","Tab","ミュート","Win","Alt","Space\nL2","Del\nShift","BS\nShift","Enter\nL1","F4"];
+
+// コンボの出力で選べるキー（[表示, ページ, 番号]）
+const KEYS = [];
+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((c, i) => KEYS.push([c, 7, 0x04 + i]));
+'1234567890'.split('').forEach((c, i) => KEYS.push([c, 7, 0x1E + i]));
+[['Enter',0x28],['Esc',0x29],['BackSpace',0x2A],['Tab',0x2B],['Space',0x2C],['- （マイナス）',0x2D],['= （イコール）',0x2E],['[',0x2F],[']',0x30],['\\ （バックスラッシュ）',0x31],[';',0x33],["' （クォート）",0x34],['` （バッククォート）',0x35],[',',0x36],['.',0x37],['/',0x38],['CapsLock',0x39]].forEach(([n, c]) => KEYS.push([n, 7, c]));
+for (let i = 1; i <= 12; i++) KEYS.push(['F' + i, 7, 0x39 + i]);
+[['PrintScreen',0x46],['Insert',0x49],['Home',0x4A],['PageUp',0x4B],['Delete',0x4C],['End',0x4D],['PageDown',0x4E],['→',0x4F],['←',0x50],['↓',0x51],['↑',0x52],
+ ['かな（LANG1）',0x90],['英数（LANG2）',0x91],['変換（INT4）',0x8A],['無変換（INT5）',0x8B],['カタカナひらがな（INT2）',0x88],['ろ（INT1）',0x87],['¥（INT3）',0x89],
+ ['左Ctrl',0xE0],['左Shift',0xE1],['左Alt',0xE2],['左Win',0xE3],['右Ctrl',0xE4],['右Shift',0xE5],['右Alt',0xE6],['右Win',0xE7]].forEach(([n, c]) => KEYS.push([n, 7, c]));
+[['音量を上げる',0xE9],['音量を下げる',0xEA],['ミュート',0xE2],['再生/一時停止',0xCD],['次の曲',0xB5],['前の曲',0xB6]].forEach(([n, c]) => KEYS.push([n, 0x0C, c]));
+const MOD = { ctrl: 0x01, shift: 0x02, alt: 0x04, gui: 0x08 };
+
+/* =========================================================================
+   通信（WebHID、1行1命令のテキストを 32 バイトのレポートに詰める）
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function log(msg, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`; $('log').prepend(d); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1600); }
+
+class Link {
+  constructor(device) { this.device = device; this.buf = ''; this.waiter = null; this.queue = Promise.resolve(); this.onReport = e => this.handle(e); }
+  async open() { if (!this.device.opened) await this.device.open(); this.device.addEventListener('inputreport', this.onReport); }
+  handle(e) {
+    const u8 = new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength);
+    this.buf += new TextDecoder().decode(u8.slice(1, 1 + Math.min(u8[0], u8.length - 1)));
+    let i;
+    while ((i = this.buf.indexOf('\n')) >= 0) {
+      const line = this.buf.slice(0, i); this.buf = this.buf.slice(i + 1);
+      if (this.waiter) { const w = this.waiter; this.waiter = null; w(line); }
+    }
+  }
+  // 命令を順番に1つずつ送る（返事が混ざらないように）
+  cmd(text, timeoutMs = 2000) {
+    const run = async () => {
+      const reply = new Promise(res => { this.waiter = res; });
+      const bytes = new TextEncoder().encode(text + '\n');
+      for (let i = 0; i < bytes.length; i += REPORT_SIZE - 1) {
+        const chunk = bytes.slice(i, i + REPORT_SIZE - 1);
+        const r = new Uint8Array(REPORT_SIZE); r[0] = chunk.length; r.set(chunk, 1);
+        await this.device.sendReport(0, r);
+      }
+      const r = await Promise.race([reply, sleep(timeoutMs).then(() => null)]);
+      if (r === null) { this.waiter = null; log(`「${text}」に応答がありません`, 'ng'); }
+      else log(`${text} → ${r}`, r.startsWith('ok') ? '' : 'ng');
+      return r;
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => {});
+    return p;
+  }
+  async close() { this.device.removeEventListener('inputreport', this.onReport); try { await this.device.close(); } catch {} }
+}
+
+let link = null;
+const state = { values: {}, combos: [], comboMax: 16, txpwr: null, name: '' };
+
+/* =========================================================================
+   接続
+   ========================================================================= */
+async function connect() {
+  if (!navigator.hid) { alert('このブラウザは WebHID に対応していません。Chrome か Edge で開いてください。'); return; }
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [HID_FILTER] });
+    if (!devices.length) return;
+    const l = new Link(devices[0]);
+    await l.open();
+    const info = await l.cmd('info');
+    const m = info && info.match(/^ok info (\d+) (.*)$/);
+    if (!m) { await l.close(); alert('キーボードから応答がありませんでした。もう一度試してください。'); return; }
+    if (Number(m[1]) < PROTOCOL_MIN) { await l.close(); alert(`キーボードのファームが古いため使えません（版数 ${m[1]}）。新しいファームを書き込んでください。`); return; }
+    link = l; state.name = m[2];
+    $('title').textContent = `${state.name} の設定`;
+    setConnected(true);
+    await loadAll();
+  } catch (e) { log(`接続に失敗: ${e.name}: ${e.message}`, 'ng'); }
+}
+
+function setConnected(on) {
+  $('dot').classList.toggle('on', on);
+  $('status').textContent = on ? `接続中（${state.name}）` : '未接続';
+  $('connect').hidden = on; $('disconnect').hidden = !on;
+  $('notConnected').hidden = on; $('app').hidden = !on;
+  if (!on) $('title').textContent = 'キーボード設定';
+}
+
+async function disconnect() { if (link) await link.close(); link = null; setConnected(false); }
+
+async function loadAll() {
+  const list = await link.cmd('list');
+  const keys = list && list.startsWith('ok list ') ? list.slice(8).split(' ') : [];
+  for (const k of keys) {
+    const r = await link.cmd(`get ${k}`);
+    const m = r && r.match(/^ok (\S+) (-?\d+)$/);
+    if (m) state.values[m[1]] = Number(m[2]);
+  }
+  bindAll();
+  await loadTx();
+  const mx = await link.cmd('combo max');
+  const mm = mx && mx.match(/^ok combo max (\d+) (\d+)$/);
+  if (mm) { state.comboMax = Number(mm[1]); $('comboMax').textContent = mm[1]; }
+  await loadCombos();
+  toast('読み込みました');
+}
+
+/* =========================================================================
+   数値の設定（data-key の付いた入力をまとめて扱う）
+   ========================================================================= */
+const FMT = {
+  ms: v => `${(v / 1000).toFixed(v % 1000 ? 2 : 1)} 秒`,
+  accel: v => v === 0 ? 'なし' : String(v),
+};
+function showVal(key) {
+  document.querySelectorAll(`[data-show="${key}"]`).forEach(el => {
+    const v = state.values[key]; const f = FMT[el.dataset.fmt];
+    el.textContent = v === undefined ? '–' : (f ? f(v) : v + (el.dataset.unit || ''));
+  });
+}
+function bindAll() {
+  document.querySelectorAll('[data-key]').forEach(el => {
+    const key = el.dataset.key; const v = state.values[key];
+    if (v === undefined) { el.disabled = true; return; }
+    el.disabled = false;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    showVal(key);
+    if (el.dataset.bound) return; el.dataset.bound = 1;
+    if (el.type === 'range') el.addEventListener('input', () => { state.values[key] = Number(el.value); showVal(key); });
+    el.addEventListener('change', () => setValue(key, el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value)));
+  });
+  document.querySelectorAll('#hostSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === state.values['host.jis']));
+}
+async function setValue(key, v) {
+  const r = await link.cmd(`set ${key} ${v}`);
+  const m = r && r.match(/^ok (\S+) (-?\d+)$/);
+  if (m) { state.values[key] = Number(m[2]); toast('保存しました'); }
+  else toast('変更できませんでした');
+  bindAll();
+}
+(() => { // CPI の選択肢
+  const sel = document.querySelector('[data-key="tb.cpi"]');
+  for (let c = 200; c <= 3200; c += 200) { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.append(o); }
+})();
+document.querySelectorAll('#hostSeg button').forEach(b => b.onclick = () => setValue('host.jis', Number(b.dataset.v)));
+
+/* =========================================================================
+   Bluetooth の送信出力
+   ========================================================================= */
+const TX_LEVELS = [8, 4, 0, -4, -8, -12, -16, -20];
+(() => {
+  const seg = $('txSeg');
+  TX_LEVELS.forEach(v => { const b = document.createElement('button'); b.dataset.v = v; b.textContent = (v > 0 ? '+' : '') + v; b.onclick = () => setTx(v); seg.append(b); });
+  const d = document.createElement('button'); d.dataset.v = 'default'; d.textContent = '既定'; d.onclick = () => setTx('default'); seg.append(d);
+})();
+function showTx(r) {
+  const m = r && r.match(/^ok txpwr (-?\d+) (-?\d+) (-?\d+)$/); if (!m) return;
+  const [req, conn] = [Number(m[1]), Number(m[2])];
+  state.txpwr = req;
+  document.querySelectorAll('#txSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === (req === 127 ? 'default' : String(req))));
+  $('txNow').textContent = conn === 127 ? 'PC と Bluetooth でつながっていません' : `${conn > 0 ? '+' : ''}${conn} dBm`;
+}
+async function loadTx() { showTx(await link.cmd('txpwr')); }
+async function setTx(v) { const r = await link.cmd(`txpwr ${v}`); if (r && r.startsWith('ok')) { showTx(r); toast('保存しました'); } }
+
+/* =========================================================================
+   コンボ
+   ========================================================================= */
+function parseCombo(line) {
+  const p = line.split(' '); // ok combo i used [keys timeout mask slow idle beh p1 p2]
+  const c = { idx: Number(p[2]), used: p[3] === '1' };
+  if (c.used) Object.assign(c, { keys: p[4].split(',').map(Number), timeout: Number(p[5]), mask: parseInt(p[6], 16), slow: Number(p[7]), idle: Number(p[8]), beh: p[9], p1: Number(p[10]), p2: Number(p[11]) });
+  return c;
+}
+async function loadCombos() {
+  state.combos = [];
+  for (let i = 0; i < state.comboMax; i++) {
+    const r = await link.cmd(`combo get ${i}`);
+    state.combos.push(r && r.startsWith('ok combo') ? parseCombo(r) : { idx: i, used: false });
+  }
+  renderCombos();
+}
+function keyName(page, id) { const k = KEYS.find(k => k[1] === page && k[2] === id); return k ? k[0] : `キー(0x${page.toString(16)}:${id.toString(16)})`; }
+function describeOutput(c) {
+  if (c.beh === 'key_press') {
+    const mods = (c.p1 >>> 24) & 0xFF, page = (c.p1 >>> 16) & 0xFF, id = c.p1 & 0xFFFF;
+    const names = []; if (mods & 0x11) names.push('Ctrl'); if (mods & 0x22) names.push('Shift'); if (mods & 0x44) names.push('Alt'); if (mods & 0x88) names.push('Win');
+    return [...names, keyName(page, id)].join(' + ');
+  }
+  if (c.beh === 'momentary_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤー（押している間）`;
+  if (c.beh === 'toggle_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤーの切り替え`;
+  if (c.beh === 'to_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤーへ移動`;
+  return `${c.beh} ${c.p1} ${c.p2}`;
+}
+function keyLabelShort(pos) { return (KEY_LABEL[pos] || String(pos)).split('\n')[0]; }
+function renderCombos() {
+  const tb = $('comboList'); tb.innerHTML = '';
+  const used = state.combos.filter(c => c.used);
+  if (!used.length) { tb.innerHTML = '<tr><td style="color:var(--mut)">コンボはありません</td></tr>'; }
+  used.forEach(c => {
+    const tr = document.createElement('tr');
+    const layers = c.mask ? LAYER_NAMES.filter((_, i) => c.mask & (1 << i)).join('・') : 'すべて';
+    tr.innerHTML = `<td class="n">${c.idx + 1}</td><td><b>${c.keys.map(keyLabelShort).join(' + ')}</b> → ${describeOutput(c)}<div style="font-size:12px;color:var(--mut)">${c.timeout} ms ／ レイヤー: ${layers}</div></td><td class="act"><button>編集</button></td>`;
+    tr.querySelector('button').onclick = () => openCombo(c.idx);
+    tb.append(tr);
+  });
+  $('comboAdd').disabled = used.length >= state.comboMax;
+}
+
+// 編集ダイアログ
+let editIdx = -1, selKeys = [];
+(() => {
+  const outKey = $('outKey');
+  let group = null;
+  KEYS.forEach(([n, page, id], i) => {
+    const g = page === 0x0C ? 'メディア' : (id >= 0xE0 ? '修飾キー' : (id >= 0x87 && id <= 0x91 ? '日本語キー' : (id >= 0x3A && id <= 0x45 ? 'ファンクション' : (id >= 0x46 ? 'ナビゲーション' : '文字・記号'))));
+    if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; outKey.append(group); }
+    const o = document.createElement('option'); o.value = i; o.textContent = n; group.append(o);
+  });
+  LAYER_NAMES.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = `${i}: ${n}`; $('outLayer').append(o); });
+  LAYER_NAMES.forEach((n, i) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}">${n}`; $('cLayers').append(l); });
+  const U = 52, G = 4, kbd = $('kbd');
+  kbd.style.width = (13 * U) + 'px'; kbd.style.height = (4 * U) + 'px';
+  KEY_POS.forEach(([x, y], pos) => {
+    const k = document.createElement('div'); k.className = 'k';
+    k.style.left = (x / 100 * U) + 'px'; k.style.top = (y / 100 * U) + 'px'; k.style.width = (U - G) + 'px'; k.style.height = (U - G) + 'px';
+    k.innerHTML = `<span class="pos">${pos}</span>${KEY_LABEL[pos].replace('\n', '<br>')}`;
+    k.onclick = () => {
+      const i = selKeys.indexOf(pos);
+      if (i >= 0) selKeys.splice(i, 1); else if (selKeys.length < 4) selKeys.push(pos); else toast('キーは4個までです');
+      drawSel();
+    };
+    kbd.append(k);
+  });
+  $('outType').onchange = showOutRows;
+})();
+function drawSel() { document.querySelectorAll('#kbd .k').forEach((k, pos) => k.classList.toggle('sel', selKeys.includes(pos))); }
+function showOutRows() {
+  const t = $('outType').value;
+  $('outKeyRow').hidden = t !== 'key'; $('outLayerRow').hidden = !['mo', 'tog', 'to'].includes(t); $('outRawRow').hidden = t !== 'raw';
+}
+function openCombo(idx) {
+  editIdx = idx;
+  const c = state.combos[idx];
+  const isNew = !c || !c.used;
+  $('comboDlgTitle').textContent = isNew ? 'コンボを追加' : `コンボ ${idx + 1} の編集`;
+  $('cDelete').hidden = isNew;
+  selKeys = isNew ? [] : [...c.keys]; drawSel();
+  $('cTimeout').value = isNew ? 50 : c.timeout;
+  $('cSlow').value = isNew ? 0 : c.slow;
+  $('cIdle').value = isNew ? -1 : c.idle;
+  document.querySelectorAll('#cLayers input').forEach(cb => cb.checked = !isNew && !!(c.mask & (1 << Number(cb.value))));
+  ['mCtrl', 'mShift', 'mAlt', 'mGui'].forEach(id => $(id).checked = false);
+  $('rawBeh').value = ''; $('rawP1').value = ''; $('rawP2').value = '';
+  let type = 'key';
+  if (!isNew) {
+    if (c.beh === 'key_press') {
+      const mods = (c.p1 >>> 24) & 0xFF, page = (c.p1 >>> 16) & 0xFF, id = c.p1 & 0xFFFF;
+      const ki = KEYS.findIndex(k => k[1] === page && k[2] === id);
+      if (ki >= 0) { $('outKey').value = ki; $('mCtrl').checked = !!(mods & 0x11); $('mShift').checked = !!(mods & 0x22); $('mAlt').checked = !!(mods & 0x44); $('mGui').checked = !!(mods & 0x88); }
+      else { type = 'raw'; }
+    } else if (c.beh === 'momentary_layer') type = 'mo';
+    else if (c.beh === 'toggle_layer') type = 'tog';
+    else if (c.beh === 'to_layer') type = 'to';
+    else type = 'raw';
+    if (['mo', 'tog', 'to'].includes(type)) $('outLayer').value = c.p1;
+    if (type === 'raw') { $('rawBeh').value = c.beh; $('rawP1').value = '0x' + c.p1.toString(16); $('rawP2').value = '0x' + c.p2.toString(16); }
+  } else { $('outKey').value = KEYS.findIndex(k => k[0] === 'Esc'); }
+  $('outType').value = type; showOutRows();
+  $('comboDlg').showModal();
+}
+async function saveCombo() {
+  if (selKeys.length < 1) { toast('キーを選んでください'); return; }
+  const t = $('outType').value;
+  let beh, p1 = 0, p2 = 0;
+  if (t === 'key') {
+    const [, page, id] = KEYS[Number($('outKey').value)];
+    const mods = ($('mCtrl').checked ? MOD.ctrl : 0) | ($('mShift').checked ? MOD.shift : 0) | ($('mAlt').checked ? MOD.alt : 0) | ($('mGui').checked ? MOD.gui : 0);
+    beh = 'key_press'; p1 = ((mods << 24) | (page << 16) | id) >>> 0;
+  } else if (t === 'raw') {
+    beh = $('rawBeh').value.trim(); p1 = Number($('rawP1').value || 0) >>> 0; p2 = Number($('rawP2').value || 0) >>> 0;
+    if (!/^[A-Za-z0-9_]{1,19}$/.test(beh)) { toast('動作名を確認してください'); return; }
+  } else {
+    beh = { mo: 'momentary_layer', tog: 'toggle_layer', to: 'to_layer' }[t]; p1 = Number($('outLayer').value);
+  }
+  const mask = [...document.querySelectorAll('#cLayers input')].reduce((m, cb) => cb.checked ? m | (1 << Number(cb.value)) : m, 0);
+  const timeout = Math.max(10, Math.min(2000, Number($('cTimeout').value) || 50));
+  const idle = Math.max(-1, Math.min(2000, Number($('cIdle').value)));
+  const r = await link.cmd(`combo set ${editIdx} ${selKeys.join(',')} ${timeout} 0x${mask.toString(16)} ${$('cSlow').value} ${idle} ${beh} 0x${p1.toString(16)} 0x${p2.toString(16)}`);
+  if (r && r.startsWith('ok combo')) { state.combos[editIdx] = parseCombo(r); renderCombos(); $('comboDlg').close(); toast('保存しました'); }
+  else if (r && r.includes('unknown behavior')) toast('その動作名はキーボードにありません');
+  else toast('保存できませんでした');
+}
+$('comboAdd').onclick = () => { const free = state.combos.find(c => !c.used); if (free) openCombo(free.idx); };
+$('cSave').onclick = saveCombo;
+$('cCancel').onclick = () => $('comboDlg').close();
+$('cDelete').onclick = async () => {
+  if (!confirm('このコンボを削除しますか？')) return;
+  const r = await link.cmd(`combo del ${editIdx}`);
+  if (r && r.startsWith('ok')) { state.combos[editIdx] = { idx: editIdx, used: false }; renderCombos(); $('comboDlg').close(); toast('削除しました'); }
+};
+$('comboReset').onclick = async () => {
+  if (!confirm('コンボを、キーマップに書かれている既定の内容に戻しますか？（アプリで追加・変更したコンボは消えます）')) return;
+  const r = await link.cmd('combo reset'); if (r && r.startsWith('ok')) { await sleep(150); await loadCombos(); toast('既定に戻しました'); }
+};
+
+/* =========================================================================
+   バックアップ・診断・既定に戻す
+   ========================================================================= */
+$('backup').onclick = () => {
+  const data = { app: 'nakano-keyboard-settings', version: 1, keyboard: state.name, saved: new Date().toISOString(), settings: state.values, txpwr: state.txpwr,
+                 combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })) };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `${state.name}-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('restore').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch { alert('ファイルを読めませんでした'); return; }
+  if (d.app !== 'nakano-keyboard-settings') { alert('このアプリのバックアップファイルではありません'); return; }
+  if (!confirm(`${d.keyboard ?? ''}（${d.saved?.slice(0, 10) ?? ''}）の設定に置き換えますか？今のコンボは消えます。`)) return;
+  for (const [k, v] of Object.entries(d.settings || {})) if (k in state.values) await link.cmd(`set ${k} ${v}`);
+  if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
+  for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
+  for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
+  await loadAll(); toast('戻しました');
+};
+$('diag').onclick = async () => {
+  const r = await link.cmd('diag'); const out = $('diagOut');
+  if (!r) { out.textContent = '応答がありません'; return; }
+  const kv = Object.fromEntries([...r.matchAll(/(\w+)=(\S+)/g)].map(m => [m[1], m[2]]));
+  if (!('pid' in kv)) { out.textContent = r; return; }
+  const good = kv.pid === '0x3e' && kv.err === '0' && kv.ready === '1';
+  out.innerHTML = `<div class="${good ? 'ok' : 'ng'}">${good ? 'センサーと正常に通信できています。' : 'センサーとの通信に問題があります。センサーの接続を確認してください。'}</div>
+    <div>製品ID: ${kv.pid}（0x3e が正常） ／ 起動: ${kv.ready === '1' ? '完了' : '未完了（段階 ' + kv.step + '、エラー ' + kv.err + '）'}</div>
+    <div>動きの検出: ${kv.reads} 回 ／ PC へ送った動き: ${kv.events} 回（横 ${kv.x}、縦 ${kv.y}）</div>`;
+};
+$('defaults').onclick = async () => {
+  if (!confirm('トラックボール・エンコーダー・配列・節電の設定を既定に戻しますか？')) return;
+  const r = await link.cmd('defaults'); if (r && r.startsWith('ok')) { await loadAll(); toast('既定に戻しました'); }
+};
+
+/* =========================================================================
+   画面の切り替えなど
+   ========================================================================= */
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+});
+$('connect').onclick = connect; $('connect2').onclick = connect; $('disconnect').onclick = disconnect;
+if (navigator.hid) navigator.hid.addEventListener('disconnect', e => { if (link && e.device === link.device) { link = null; setConnected(false); toast('キーボードとの接続が切れました'); } });
+setConnected(false);
+</script>
+</body>
+</html>

@@ -24,7 +24,7 @@
 
 #include "nakano_cfg.h"
 
-LOG_MODULE_REGISTER(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
+LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
 static int8_t requested_dbm = NAKANO_TX_POWER_UNSET;
 static int8_t applied_conn_dbm = NAKANO_TX_POWER_UNSET;
