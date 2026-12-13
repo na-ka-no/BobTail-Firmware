@@ -1,0 +1,97 @@
+/*
+ * nakano 設定モジュール：診断（トラックボールの不具合切り分け用）
+ *
+ * トラックボールのドライバが出した移動イベントを数える。
+ *   events が増える   → センサーとドライバは動いている。問題はその先（ZMK側の処理）
+ *   events が 0 のまま → センサーとの通信か、ドライバの起動で止まっている
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <zephyr/kernel.h>
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+#include <zephyr/input/input.h>
+
+#include "cfg_channel.h"
+
+#if DT_NODE_EXISTS(DT_NODELABEL(trackball)) && DT_NODE_HAS_COMPAT(DT_NODELABEL(trackball), nakano_pmw3610)
+#include <pmw3610_diag.h>
+#define HAVE_PMW3610_DIAG 1
+#endif
+
+#if DT_NODE_EXISTS(DT_NODELABEL(trackball))
+
+static const struct device *const trackball = DEVICE_DT_GET(DT_NODELABEL(trackball));
+
+static atomic_t event_count;
+static atomic_t rel_x_sum;
+static atomic_t rel_y_sum;
+static atomic_t wheel_count;
+
+static void trackball_event_cb(struct input_event *evt, void *user_data) {
+    atomic_inc(&event_count);
+    if (evt->type == INPUT_EV_REL) {
+        switch (evt->code) {
+        case INPUT_REL_X:
+            atomic_add(&rel_x_sum, evt->value);
+            break;
+        case INPUT_REL_Y:
+            atomic_add(&rel_y_sum, evt->value);
+            break;
+        case INPUT_REL_WHEEL:
+        case INPUT_REL_HWHEEL:
+            atomic_inc(&wheel_count);
+            break;
+        }
+    }
+}
+
+INPUT_CALLBACK_DEFINE(trackball, trackball_event_cb, NULL);
+
+void nakano_cfg_diag(char *reply, size_t size) {
+#ifdef HAVE_PMW3610_DIAG
+    struct pmw3610_diag d;
+    pmw3610_diag_get(trackball, &d);
+    snprintf(reply, size,
+             "ok diag events=%ld x=%ld y=%ld wheel=%ld | step=%d err=%d ready=%d pid=0x%02x "
+             "irq=%u reads=%u readerr=%d pin=%d mode=%s",
+             (long)atomic_get(&event_count), (long)atomic_get(&rel_x_sum),
+             (long)atomic_get(&rel_y_sum), (long)atomic_get(&wheel_count), d.init_step,
+             d.init_err, d.ready, d.product_id, (unsigned)d.irq_count, (unsigned)d.report_count,
+             d.last_report_err, d.motion_pin_active, d.edge_irq ? "edge" : "level");
+#else
+    snprintf(reply, size, "ok diag ready=%d events=%ld x=%ld y=%ld wheel=%ld",
+             device_is_ready(trackball) ? 1 : 0, (long)atomic_get(&event_count),
+             (long)atomic_get(&rel_x_sum), (long)atomic_get(&rel_y_sum),
+             (long)atomic_get(&wheel_count));
+#endif
+}
+
+int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
+#ifdef HAVE_PMW3610_DIAG
+    if (!strcmp(cmd, "irq edge") || !strcmp(cmd, "irq level")) {
+        pmw3610_diag_set_edge_irq(trackball, cmd[4] == 'e');
+        snprintf(reply, size, "ok irq %s", cmd + 4);
+        return 0;
+    }
+    if (!strcmp(cmd, "tbinit")) {
+        pmw3610_diag_restart(trackball);
+        snprintf(reply, size, "ok tbinit (wait 1s, then diag)");
+        return 0;
+    }
+#endif
+    return -ENOENT;
+}
+
+#else
+
+void nakano_cfg_diag(char *reply, size_t size) { snprintf(reply, size, "ok diag no-trackball"); }
+
+int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) { return -ENOENT; }
+
+#endif

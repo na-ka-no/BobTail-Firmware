@@ -8,3 +8,27 @@ config NAKANO_BATTERY_VOLTAGE_DIVIDER
     help
         Battery voltage divider driver with the custom state-of-charge curve
         used by cool642tb-mini / BobTail / BobTailESC.
+
+config NAKANO_CONFIG
+    bool "nakano settings module"
+    default y if ZMK_BLE && ZMK_SPLIT_ROLE_CENTRAL
+    depends on ZMK_BLE && BT_HCI_VS && BT_LL_SW_SPLIT
+    select BT_CTLR_TX_PWR_DYNAMIC_CONTROL
+    select RING_BUFFER
+    help
+        Runtime settings used by the settings app (WebHID).
+        Prototype 1: TX power for the connection to the PC.
+        Enabled by default on the central (right) half only.
+
+if NAKANO_CONFIG
+
+config NAKANO_CONFIG_HID_USB
+    bool "Settings HID interface over USB (needs USB_HID_DEVICE_COUNT >= 2)"
+    default y if ZMK_USB && USB_HID_DEVICE_COUNT >= 2
+    depends on ZMK_USB && USB_DEVICE_HID
+
+config NAKANO_CONFIG_HID_BLE
+    bool "Settings HID service over Bluetooth"
+    default y
+
+endif

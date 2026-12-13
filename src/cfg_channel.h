@@ -1,0 +1,66 @@
+/*
+ * nakano 設定モジュール：設定アプリとのやり取り（経路に依存しない部分）
+ *
+ * 1行1命令のテキスト（改行で終わる）でやり取りする。USB でも Bluetooth でも同じ。
+ *
+ *   送る                        返ってくる
+ *   info                        ok info <版数> <キーボード名>
+ *   txpwr                       ok txpwr <要求値> <PC接続の実際の値> <広告の実際の値>
+ *   txpwr <-40〜8>              ok txpwr ...（変更して適用したあとの値）
+ *   txpwr default               ok txpwr ...（ファームの既定値に戻す）
+ *   diag                        ok diag events=<数> ... （トラックボールの診断情報）
+ *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
+ *   tbinit                      トラックボールの起動処理をやり直す（診断用）
+ *   それ以外                    err <理由>
+ *
+ * 数値は dBm。127 は「未設定／未適用」。
+ *
+ * HID の経路では、32バイトのレポートに [0]=有効なバイト数(0〜31), [1..]=テキスト の形で詰める。
+ * 1行が1レポートに収まらないときは、続けて複数のレポートで送る（受け手は改行まで連結する）。
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/ring_buffer.h>
+
+#define NAKANO_CFG_LINE_MAX 64
+#define NAKANO_CFG_REPLY_MAX 200
+#define NAKANO_CFG_REPORT_SIZE 32
+
+struct nakano_cfg_channel {
+    struct ring_buf *rx;
+    struct k_work work;
+    /* 返信を送る関数。ワークキューから呼ばれる（待ってもよい） */
+    void (*send)(const char *text, size_t len);
+    char line[NAKANO_CFG_LINE_MAX];
+    size_t line_len;
+    bool overflow;
+};
+
+#define NAKANO_CFG_CHANNEL_DEFINE(_name, _send)                                                    \
+    RING_BUF_DECLARE(_name##_rx, 256);                                                             \
+    static struct nakano_cfg_channel _name = {.rx = &_name##_rx, .send = _send}
+
+/* 起動時に1回呼ぶ */
+void nakano_cfg_channel_init(struct nakano_cfg_channel *ch);
+
+/* 受け取ったバイト列を渡す。割り込みや Bluetooth のコールバックから呼んでよい */
+void nakano_cfg_channel_rx(struct nakano_cfg_channel *ch, const uint8_t *data, size_t len);
+
+/* HID レポート（[0]=長さ, [1..]=データ）を受け取ったときに使う */
+void nakano_cfg_channel_rx_report(struct nakano_cfg_channel *ch, const uint8_t *report,
+                                  size_t len);
+
+/* 診断情報（cfg_diag.c） */
+void nakano_cfg_diag(char *reply, size_t size);
+/* トラックボール診断用の命令（irq edge / irq level / tbinit）。該当しなければ -ENOENT */
+int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size);
+
+/* 1行の命令を処理して返信文（改行なし）を作る。ワークキューから呼ぶこと */
+void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size);
