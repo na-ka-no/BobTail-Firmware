@@ -10,9 +10,11 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/sys/util.h>
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/input/input.h>
@@ -72,6 +74,13 @@ void nakano_cfg_diag(char *reply, size_t size) {
 #endif
 }
 
+#ifdef HAVE_PMW3610_DIAG
+/* 撮った画像（tbframe）。1回の返事に 80 画素ずつ */
+#define FRAME_CHUNK 80
+static uint8_t frame[PMW3610_FRAME_PIXEL_COUNT];
+static bool frame_valid;
+#endif
+
 int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
 #ifdef HAVE_PMW3610_DIAG
     if (!strcmp(cmd, "irq edge") || !strcmp(cmd, "irq level")) {
@@ -89,7 +98,27 @@ int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size) {
         bool pix_ok = pmw3610_diag_read_pixels(trackball, &avg, &mx, &mn) == 0;
         snprintf(reply, size, "ok tbq %u %u %u %u %u %u %u %d %d %d %d", q.squal, q.shutter,
                  q.squal_min, q.squal_max, q.shutter_max, (unsigned)q.reads, (unsigned)q.dropped,
-                 q.smart_active ? 1 : 0, pix_ok ? avg : -1, pix_ok ? mx : -1, pix_ok ? mn : -1);
+                 q.smart_state, pix_ok ? avg : -1, pix_ok ? mx : -1, pix_ok ? mn : -1);
+        return 0;
+    }
+    if (!strcmp(cmd, "tbframe")) {
+        /* センサーの画像を撮って、ここに置いておく（tbframe get で少しずつ読む） */
+        int err = pmw3610_diag_capture_frame(trackball, frame);
+        frame_valid = (err == 0);
+        snprintf(reply, size, err ? "err tbframe %d" : "ok tbframe %d", err ? err : PMW3610_FRAME_PIXEL_COUNT);
+        return 0;
+    }
+    if (!strncmp(cmd, "tbframe get ", 12)) {
+        int off = atoi(cmd + 12);
+        if (!frame_valid || off < 0 || off >= PMW3610_FRAME_PIXEL_COUNT) {
+            snprintf(reply, size, "err tbframe get");
+            return 0;
+        }
+        int n = MIN(FRAME_CHUNK, PMW3610_FRAME_PIXEL_COUNT - off);
+        int w = snprintf(reply, size, "ok tbframe %d ", off);
+        for (int i = 0; i < n && w + 2 < (int)size; i++) {
+            w += snprintf(reply + w, size - w, "%02x", frame[off + i]);
+        }
         return 0;
     }
     if (!strcmp(cmd, "laser") || !strncmp(cmd, "laser set ", 10)) {

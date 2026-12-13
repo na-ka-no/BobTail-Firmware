@@ -218,7 +218,7 @@
         <div><div class="lbl">明るさの足りなさ（シャッター）</div><div class="num" id="tbqSh">–</div><div class="lbl" id="tbqShMax"></div></div>
         <div><div class="lbl">読み取り</div><div class="num" id="tbqReads">–</div><div class="lbl" id="tbqDrop"></div></div>
         <div><div class="lbl">画像の明るさ（画素の平均）</div><div class="num" id="tbqPix">–</div><div class="bar2"><i id="tbqPixBar"></i></div><div class="lbl" id="tbqPixRange"></div></div>
-        <div><div class="lbl">賢い補正</div><div class="num" id="tbqSmart">–</div><div class="lbl">暗い・遠いと判断したらオン</div></div>
+        <div><div class="lbl">賢い補正の状態</div><div class="num" id="tbqSmart">–</div><div class="lbl">自動のときは明るい面で有効・暗い面で無効</div></div>
       </div>
       <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">数字の見方</summary>
         <p style="font-size:13px;margin:6px 0">
@@ -247,14 +247,33 @@
         </div>
       </details>
       <div class="row" style="margin-top:6px"><label class="name">賢い補正</label>
-        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.smart"> 使う</label></div>
-        <div class="help">暗い・遠い面のとき、センサーの読み取り方を自動で切り替えます（ドライバに元からある機能。既定はオン）。</div></div>
+        <div class="ctl"><select data-key="tb.smart">
+          <option value="1">自動（データシートどおり・既定）</option><option value="2">常に有効</option><option value="3">常に無効</option><option value="0">何もしない</option>
+        </select></div>
+        <div class="help">データシートにある「対応できる面を広げる」補正です。自動では、明るい面（シャッター 45 未満）で有効、暗い面で無効に切り替えます。ボールによっては固定した方が安定するかもしれないので、「測る」で SQUAL を見ながら比べてください（効果の大きさは未確認）。</div></div>
+      <div class="row"><label class="name">休止させない</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.awake"> 常に起きている</label></div>
+        <div class="help">センサーは止まってしばらくすると、読み取りの間隔を長くした休止に入ります。休止させないと、動かし始めの取りこぼしが減る可能性があります。そのぶん電池の減りが増えます。</div></div>
       <div class="row"><label class="name">見え方が悪いときの動きを捨てる</label>
         <div class="ctl"><input type="range" data-key="tb.squal_min" min="0" max="150" step="1"><span class="val" data-show="tb.squal_min" data-fmt="off0"></span></div>
         <div class="help">SQUAL がこの値より小さい読み取りの動きを無視します。ボールを持ち上げたとき・離れすぎたときの勝手な動きを止めます。「測る」で、ボールを外したときと転がしたときの値を見て、その間に設定してください。</div></div>
       <div class="row"><label class="name">小さな動きを無視</label>
         <div class="ctl"><input type="range" data-key="tb.jitter" min="0" max="30" step="1"><span class="val" data-show="tb.jitter" data-fmt="off0"></span></div>
         <div class="help">止まっている状態から動かし始めるとき、0.15 秒以内の動きの合計がこの値を超えるまで動かしません。触っていないのにポインタがじわじわ動くときに使います。大きすぎると細かい操作がしにくくなります。</div></div>
+    </div>
+    <div class="card">
+      <h2>センサーの画像</h2>
+      <p class="desc">センサーが見ているボールの表面の画像（22×22 画素）を撮ります。ピントが合っている（距離が合っている）ほど模様がくっきり写ります。ボールの材質や高さを変えたときの比較に使えます。撮るたびにセンサーを初期化し直すので、0.5 秒ほどトラックボールが止まります。</p>
+      <div class="ctl"><button id="frameShot">撮る</button><button id="frameLoop">続けて撮る</button>
+        <label class="switch" style="font-size:13px"><input type="checkbox" id="frameAuto" checked> 明るさを自動で合わせて表示</label></div>
+      <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
+        <canvas id="frameCv" width="264" height="264" style="width:264px;height:264px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:#000"></canvas>
+        <div class="meter" style="flex:1;min-width:220px;margin:0">
+          <div><div class="lbl">くっきり度</div><div class="num" id="frSharp">–</div><div class="lbl">隣り合う画素の差の平均（大きいほど模様がはっきり）</div></div>
+          <div><div class="lbl">明るさ</div><div class="num" id="frMean">–</div><div class="lbl" id="frRange"></div></div>
+        </div>
+      </div>
+      <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">くっきり度はこのアプリで計算した目安で、データシートの値ではありません。同じボール・同じ明るさの条件で比べてください。画像の上下左右の向きは確認していません。</p>
     </div>
     <div class="card">
       <h2>オートマウスレイヤー</h2>
@@ -606,7 +625,7 @@ function setConnected(on) {
   if (!on) $('title').textContent = 'キーボード設定';
 }
 
-async function disconnect() { km.stop(); tbq.stop(); if (link) await link.close(); link = null; setConnected(false); }
+async function disconnect() { km.stop(); tbq.stop(); frame.loop = false; if (link) await link.close(); link = null; setConnected(false); }
 
 async function loadAll() {
   const list = await link.cmd('list');
@@ -890,7 +909,7 @@ const tbq = {
       $('tbqSh').textContent = sh; $('tbqShMax').textContent = this.total.reads ? `測り始めてからの最大 ${this.total.shmax}` : '';
       $('tbqReads').textContent = this.total.reads;
       $('tbqDrop').textContent = this.total.dropped ? `うち ${this.total.dropped} 回は見え方が悪いとして捨てた` : '';
-      $('tbqSmart').textContent = smart ? 'オン' : 'オフ';
+      $('tbqSmart').textContent = ['切り替えなし', '有効', '無効'][smart] ?? String(smart);
     }
     if (Date.now() > this.until) return this.stop();
     this.timer = setTimeout(() => this.tick(), 400);
@@ -1393,6 +1412,54 @@ $('laserReset').onclick = async () => {
   const r = await link.cmd('tbinit');
   if (r && r.startsWith('ok')) { await sleep(1200); await laserRead(); toast('センサーを再起動して元に戻しました'); }
 };
+
+/* =========================================================================
+   センサーの画像（22×22）
+   ========================================================================= */
+const frame = { loop: false, busy: false,
+  async shot() {
+    if (!link || this.busy) return;
+    if (state.proto < 4) { toast('ファームが古いため使えません'); return; }
+    this.busy = true;
+    try {
+      const r = await link.cmd('tbframe', 3000);
+      if (!r || !r.startsWith('ok tbframe')) { toast('撮れませんでした'); this.loop = false; return; }
+      const px = [];
+      for (let off = 0; off < 484; off += 80) {
+        const g = await link.cmd(`tbframe get ${off}`, 2000, true);
+        const m = g && g.match(/^ok tbframe (\d+) ([0-9a-f]+)$/);
+        if (!m) { toast('画像を読めませんでした'); this.loop = false; return; }
+        for (let i = 0; i < m[2].length; i += 2) px.push(parseInt(m[2].slice(i, i + 2), 16));
+      }
+      this.draw(px.slice(0, 484));
+    } finally { this.busy = false; }
+  },
+  draw(px) {
+    const cv = $('frameCv'), ctx = cv.getContext('2d'), N = 22, S = cv.width / N;
+    const mn = Math.min(...px), mx = Math.max(...px), auto = $('frameAuto').checked;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = px[y * N + x];
+      const g = auto ? Math.round((v - mn) / Math.max(1, mx - mn) * 255) : Math.round(v / 127 * 255);
+      ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(x * S, y * S, S, S);
+    }
+    let d = 0, n = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (x + 1 < N) { d += Math.abs(px[y * N + x] - px[y * N + x + 1]); n++; }
+      if (y + 1 < N) { d += Math.abs(px[y * N + x] - px[(y + 1) * N + x]); n++; }
+    }
+    const mean = px.reduce((a, b) => a + b, 0) / px.length;
+    $('frSharp').textContent = (d / n).toFixed(1);
+    $('frMean').textContent = mean.toFixed(0);
+    $('frRange').textContent = `最小 ${mn} ／ 最大 ${mx}（0〜127）`;
+  },
+  async run() {
+    this.loop = !this.loop; $('frameLoop').textContent = this.loop ? '止める' : '続けて撮る';
+    while (this.loop && link) { await this.shot(); await sleep(900); }
+    this.loop = false; $('frameLoop').textContent = '続けて撮る';
+  },
+};
+$('frameShot').onclick = () => frame.shot();
+$('frameLoop').onclick = () => frame.run();
 
 /* =========================================================================
    画面の切り替えなど

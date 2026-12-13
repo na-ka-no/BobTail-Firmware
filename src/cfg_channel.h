@@ -11,13 +11,15 @@
  *   diag                        ok diag events=<数> ... （トラックボールの診断情報）
  *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
  *   tbinit                      トラックボールの起動処理をやり直す（診断用）
- *   tbq                         ok tbq <SQUAL> <シャッター> <SQUAL最小> <最大> <シャッター最大> <読み取り回数> <捨てた回数> <賢い補正中>
+ *   tbq                         ok tbq <SQUAL> <シャッター> <SQUAL最小> <最大> <シャッター最大> <読み取り回数> <捨てた回数> <賢い補正 0=未 1=有効 2=無効>
  *                               <画素の平均> <最大> <最小>（-1 = 読めない）
  *                               （前回の tbq 以降の値。版数 3 から。画素は版数 4 から）
  *   ht count                    ok ht count <数>（長押し判定のある動作 nakano,behavior-hold-tap の数。版数 4 から）
  *   ht get <i>                  ok ht <i> <時間> <連打> <直前> <方式> <既定の時間> <既定の連打> <既定の直前> <既定の方式> <名前> <表示名>
  *   ht set <i> <時間> <連打> <直前> <方式>   変えて保存（ms。-1 = 使わない。方式 0〜3）→ ht get と同じ返事
  *   ht reset                    すべてキーマップの既定値に戻す
+ *   tbframe                     センサーの画像（22×22）を撮る → ok tbframe 484（取得後センサーを初期化し直す）
+ *   tbframe get <先頭>          ok tbframe <先頭> <16進で最大80画素>（各 0〜7f）
  *   laser                       ok laser <VCSEL_CTL> <LSR_CONTROL> <出力有効> <異常> <実験用ファーム>（版数 4 から）
  *   laser set <a> <b>           実験用ファームだけ：R_BIN_SEL_REG / COMPL_RBIN_SEL を 0/1 に（保存しない。tbinit で戻る）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
