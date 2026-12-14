@@ -124,7 +124,7 @@
     <button data-tab="bat">電池</button>
     <button data-tab="pwr">節電</button>
     <button data-tab="fw">ファーム</button>
-    <button data-tab="misc">バックアップ・診断</button>
+    <button data-tab="misc">バックアップ</button>
   </nav>
 </header>
 
@@ -132,6 +132,7 @@
   <div id="notConnected" class="empty">
     <div>キーボードを USB か Bluetooth で PC につないだ状態で、「キーボードに接続」を押してください。</div>
     <div style="font-size:13px;margin-top:6px">Chrome または Edge で開いてください。変更はその場でキーボードに保存されます。</div>
+    <div style="font-size:13px;margin-top:6px;color:var(--mut)">Bluetooth でつないでいるときは、選ぶ画面に「Unknown Device (1D50:615E)」と出ます。それがこのキーボードです（名前は Windows と Chrome の都合で出せません）。一度選べば、次からはこの画面は出ずに自動でつながります。</div>
     <button class="primary" id="connect2">キーボードに接続</button>
     <div><button id="fwOpen" hidden style="margin-top:10px">ファームのダウンロード（つながらないときも使えます）</button></div>
   </div>
@@ -166,7 +167,7 @@
           <button id="kmEncClear">既定に戻す</button>
           <span class="spacer"></span>
           <label class="switch"><input type="checkbox" data-key="enc.inv"> 回す向きを逆に</label>
-          <span>1クリックで</span><input type="range" data-key="enc.taps" min="1" max="5" step="1" style="width:90px;min-width:90px;flex:none"><span class="val" data-show="enc.taps" data-unit="回"></span>
+          <span title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか">1目盛りでくり返す回数</span><input type="range" data-key="enc.taps" min="1" max="5" step="1" style="width:90px;min-width:90px;flex:none" title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか"><span class="val" data-show="enc.taps" data-unit="回"></span>
         </div>
         <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
         <div class="km-edit" id="kmEdit" hidden>
@@ -416,7 +417,7 @@
     </div>
   </section>
 
-  <!-- バックアップ・診断 -->
+  <!-- バックアップ -->
   <section class="tab" id="tab-misc">
     <div class="card">
       <h2>バックアップ</h2>
@@ -424,22 +425,11 @@
       <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
     </div>
     <div class="card">
-      <h2>トラックボールの診断</h2>
-      <p class="desc">ボールを数秒転がしてから押してください。「動きの検出」が増えていれば、センサーは正常です。製品IDが 0x3e 以外のときや、検出が 0 のままのときは、センサーの接続を確認してください。</p>
-      <div class="ctl"><button id="diag">診断する</button></div>
-      <div id="diagOut" style="margin-top:10px;font-size:13.5px"></div>
-    </div>
-    <div class="card">
       <h2>すべて既定に戻す</h2>
       <p class="desc">トラックボール・エンコーダー・配列・節電の設定を、ファームの既定値に戻します（コンボと Bluetooth の出力はそれぞれのタブで戻せます）。</p>
       <button class="danger" id="defaults">設定を既定に戻す</button>
     </div>
-    <div class="card">
-      <h2>通信の記録</h2>
-      <p class="desc">うまく動かないときは、この内容を伝えてください。</p>
-      <div id="log"></div>
-    </div>
-  </section>
+    </section>
   </div>
   <!-- ファーム -->
   <section class="tab" id="tab-fw">
@@ -579,7 +569,9 @@ let KEY_LAYOUT = KEY_POS.map(([x, y]) => ({ x, y, width: 100, height: 100, r: 0,
    ========================================================================= */
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function log(msg, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`; $('log').prepend(d); }
+// 通信の記録は画面には出さず、ブラウザの開発者ツール（F12 → Console）に出す
+const logLines = [];
+function log(msg, cls) { const line = `[${new Date().toLocaleTimeString()}] ${msg}`; logLines.push(line); if (logLines.length > 300) logLines.shift(); (cls === 'ng' ? console.warn : console.log)(line); }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1600); }
 
 class Link {
@@ -952,16 +944,6 @@ $('restoreFile').onchange = async e => {
   for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
   await loadAll(); toast('戻しました');
 };
-$('diag').onclick = async () => {
-  const r = await link.cmd('diag'); const out = $('diagOut');
-  if (!r) { out.textContent = '応答がありません'; return; }
-  const kv = Object.fromEntries([...r.matchAll(/(\w+)=(\S+)/g)].map(m => [m[1], m[2]]));
-  if (!('pid' in kv)) { out.textContent = r; return; }
-  const good = kv.pid === '0x3e' && kv.err === '0' && kv.ready === '1';
-  out.innerHTML = `<div class="${good ? 'ok' : 'ng'}">${good ? 'センサーと正常に通信できています。' : 'センサーとの通信に問題があります。センサーの接続を確認してください。'}</div>
-    <div>製品ID: ${kv.pid}（0x3e が正常） ／ 起動: ${kv.ready === '1' ? '完了' : '未完了（段階 ' + kv.step + '、エラー ' + kv.err + '）'}</div>
-    <div>動きの検出: ${kv.reads} 回 ／ PC へ送った動き: ${kv.events} 回（横 ${kv.x}、縦 ${kv.y}）</div>`;
-};
 $('defaults').onclick = async () => {
   if (!confirm('トラックボール・エンコーダー・配列・節電の設定を既定に戻しますか？')) return;
   const r = await link.cmd('defaults'); if (r && r.startsWith('ok')) { await loadAll(); toast('既定に戻しました'); }
@@ -1088,7 +1070,7 @@ const BEH_DESC = {
   'Mouse Key Press': 'マウスのボタン（左クリックなど）を送ります。',
   'Soft Off': 'キーボードの電源を切ります（もう一度入れるにはキーを押します）。',
   'mouse_move': '押している間、マウスポインタを選んだ向きに動かします。',
-  'mouse_scroll': '押している間、選んだ向きにスクロールします。エンコーダーに置くと、1クリックごとにスクロールします。',
+  'mouse_scroll': '押している間、選んだ向きにスクロールします。エンコーダーに置くと、1目盛り回すごとにスクロールします。',
 };
 // このキーボードでは使わない・キーには置けないもの（一覧に出さない）
 const BEH_HIDDEN = n => n.startsWith('nakano 内部用') || ['External Power', 'enc_key_press'].includes(n);
