@@ -1,28 +1,5 @@
 #include "cool642tb-mini.dtsi"
 
-/*
- * 電池残量：本家の vbatt（リチウム電池用の計算式）を止め、
- * 計算式を変えた自作ドライバ（nakano,battery-voltage-divider）を使う。
- * 配線の定義（ADCのピン、分圧抵抗、測定用電源ピン）は本家の seeeduino_xiao_ble と同じ。
- */
-&vbatt {
-    status = "disabled";
-};
-
-/ {
-    chosen {
-        zmk,battery = &vbatt_nakano;
-    };
-
-    vbatt_nakano: vbatt_nakano {
-        compatible = "nakano,battery-voltage-divider";
-        io-channels = <&adc 7>;
-        power-gpios = <&gpio0 14 (GPIO_OPEN_DRAIN | GPIO_ACTIVE_LOW)>;
-        output-ohms = <510000>;
-        full-ohms = <(1000000 + 510000)>;
-    };
-};
-
 &default_transform {
     col-offset = <6>;
 };

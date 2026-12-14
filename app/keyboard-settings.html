@@ -372,17 +372,28 @@
   <!-- 電池 -->
   <section class="tab" id="tab-bat">
     <div class="card">
-      <h2>電池の状態（右手）</h2>
+      <h2>電池の状態</h2>
       <div class="meter">
-        <div><div class="lbl">残量</div><div class="num" id="batPct">–</div><div class="bar2"><i id="batBar"></i></div></div>
-        <div><div class="lbl">計算に使った電圧（平均）</div><div class="num" id="batAvg">–</div><div class="lbl" id="batSamples"></div></div>
-        <div><div class="lbl">最後に測った電圧</div><div class="num" id="batMv">–</div><div class="lbl">ZMK が 1 分ごとに測ります</div></div>
+        <div><div class="lbl">右手の残量</div><div class="num" id="batPct">–</div><div class="bar2"><i id="batBar"></i></div></div>
+        <div><div class="lbl">左手の残量</div><div class="num" id="batPctL">–</div><div class="bar2"><i id="batBarL"></i></div><div class="lbl" id="batLNote"></div></div>
+        <div><div class="lbl">PC に知らせている残量</div><div class="num" id="batRep">–</div><div class="lbl">Bluetooth の電池表示の値</div></div>
+        <div><div class="lbl">右手の電圧（平均）</div><div class="num" id="batAvg">–</div><div class="lbl" id="batSamples"></div></div>
+        <div><div class="lbl">右手の最後に測った電圧</div><div class="num" id="batMv">–</div><div class="lbl">ZMK が 1 分ごとに測ります</div></div>
       </div>
       <div class="ctl"><button id="batRefresh">表示を更新</button><span style="font-size:12.5px;color:var(--mut)">このタブを開いている間は 5 秒ごとに更新します（測るのは 1 分ごと）。</span></div>
     </div>
     <div class="card">
+      <h2>PC に知らせる残量</h2>
+      <p class="desc">PC の Bluetooth の画面に出る電池残量に、どの値を使うかを選びます（PC に知らせられるのは1つの値だけです）。次の測定（1 分以内）から変わります。左手とつながっていないときは右手の値を使います。</p>
+      <div class="row"><label class="name">知らせる値</label>
+        <div class="ctl"><select data-key="bat.report">
+          <option value="0">右手だけ（既定）</option><option value="1">左右の少ないほう</option><option value="2">左右の平均</option>
+        </select></div>
+        <div class="help">「合計」は 100% を超えてしまうので、平均にしています。先に切れる方に気づきたいなら「少ないほう」がおすすめです。</div></div>
+    </div>
+    <div class="card">
       <h2>残量の計算のしかた</h2>
-      <p class="desc">電圧から残量（%）を出す式を選びます。PC に表示される残量は、次の測定（1 分以内）から変わります。</p>
+      <p class="desc">電圧から残量（%）を出す式を選びます。<b>左手にも同じ設定が送られます</b>（左右がつながったとき）。PC に表示される残量は、次の測定（1 分以内）から変わります。</p>
       <div class="row"><label class="name">計算のしかた</label>
         <div class="ctl"><select data-key="bat.mode">
           <option value="0">これまでの式（1.95〜2.35 V を 0〜100%）</option>
@@ -403,7 +414,7 @@
     </div>
     <div class="card">
       <h2>電源を入れたときの LED</h2>
-      <p class="desc">電源を入れたとき（ディープスリープから起きたときも）、右手の XIAO の LED で電池残量を知らせます。</p>
+      <p class="desc">電源を入れたとき（ディープスリープから起きたときも）、XIAO の LED でその側の電池残量を知らせます。左手にも同じ設定が送られます（左右がつながったとき。左手が使うのは次に電源を入れたときから）。</p>
       <div class="row"><label class="name">表示のしかた</label>
         <div class="ctl"><select data-key="led.boot">
           <option value="1">色で 2 秒（既定）</option><option value="2">点滅の回数</option><option value="0">表示しない</option>
@@ -1095,6 +1106,8 @@ const km = {
         this.behaviors[id] = d.behaviors.getBehaviorDetails;
       }
       const prio = ['Key Press', 'Transparent', 'None', 'Momentary Layer', 'Layer-Tap', 'Mod-Tap', 'Toggle Layer', 'To Layer'];
+      // 設定モジュールの内部用の behavior（左右の設定の同期）は選べないようにする
+      for (const [id, d] of Object.entries(this.behaviors)) if ((d.displayName || '').startsWith('nakano 内部用')) delete this.behaviors[id];
       this.behaviorOrder = Object.values(this.behaviors).sort((a, b) => {
         const pa = prio.indexOf(a.displayName), pb = prio.indexOf(b.displayName);
         return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || a.displayName.localeCompare(b.displayName);
@@ -1525,9 +1538,14 @@ const bat = { timer: null, last: null,
   async refresh() {
     if (!link || state.proto < 5) { if (link) $('batPct').textContent = 'ファームが古い'; return; }
     const r = await link.cmd('bat', 2000, true);
-    const m = r && r.match(/^ok bat (\d+) (\d+) (\d+) (\d+)$/);
+    const m = r && r.match(/^ok bat (\d+) (\d+) (\d+) (\d+)(?: (-?\d+) (\d+))?$/);
     if (!m) { $('batPct').textContent = r && r.includes('no data') ? 'まだ測っていません' : '–'; return; }
-    const [mv, avg, pct, n] = m.slice(1).map(Number);
+    const [mv, avg, pct, n] = m.slice(1, 5).map(Number);
+    const lp = m[5] === undefined ? null : Number(m[5]), rep = m[6] === undefined ? pct : Number(m[6]);
+    if (lp === null) { $('batPctL').textContent = '–'; $('batLNote').textContent = 'ファームが古いため表示できません'; }
+    else if (lp < 0) { $('batPctL').textContent = '不明'; $('batBarL').style.width = '0'; $('batLNote').textContent = '左手とつながっていないか、まだ受け取っていません'; }
+    else { $('batPctL').textContent = `${lp}%`; $('batBarL').style.width = lp + '%'; $('batLNote').textContent = '左手が知らせてきた値（電圧は分かりません）'; }
+    $('batRep').textContent = `${rep}%`;
     this.last = { mv, avg, pct };
     $('batPct').textContent = `${pct}%`; $('batBar').style.width = pct + '%';
     $('batAvg').textContent = `${(avg / 1000).toFixed(3)} V`; $('batMv').textContent = `${(mv / 1000).toFixed(3)} V`;

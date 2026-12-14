@@ -45,6 +45,9 @@ __weak int nakano_battery_cfg_mode(void) { return 0; }
 __weak int nakano_battery_cfg_min_mv(void) { return 1950; }
 __weak int nakano_battery_cfg_max_mv(void) { return 2350; }
 __weak int nakano_battery_cfg_avg(void) { return 5; }
+/* ZMK（PC への Bluetooth の電池残量）に渡す値。既定はこの半分の残量そのまま。
+ * 右手では設定モジュールが「左右の少ないほう」「平均」などに置き換える */
+__weak uint8_t nakano_battery_report_pct(uint8_t own_pct) { return own_pct; }
 
 static int16_t mv_history[HISTORY_MAX];
 static uint8_t history_next;  /* 次に書く場所 */
@@ -119,7 +122,7 @@ static int nakano_battery_channel_get(const struct nakano_battery_value *value,
         break;
 
     case SENSOR_CHAN_GAUGE_STATE_OF_CHARGE:
-        val_out->val1 = value->state_of_charge;
+        val_out->val1 = nakano_battery_report_pct(value->state_of_charge);
         val_out->val2 = 0;
         break;
 

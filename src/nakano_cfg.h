@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 /* 設定アプリとの取り決めの版数。中身を変えたら上げる */
-#define NAKANO_CFG_PROTOCOL_VERSION 5
+#define NAKANO_CFG_PROTOCOL_VERSION 6
 
 /* 「送信出力を指定しない（ファームの既定値のまま）」／「まだ適用されていない」を表す値 */
 #define NAKANO_TX_POWER_UNSET 0x7F

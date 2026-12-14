@@ -39,6 +39,7 @@ enum nakano_setting_id {
     NS_BAT_MAX_MV,    /* 直線のときの「満タン」の電圧（mV） */
     NS_BAT_AVG,       /* 平均する測定の回数（1〜10） */
     NS_LED_BOOT,      /* 起動時の LED 0=表示しない 1=色 2=点滅の回数 */
+    NS_BAT_REPORT,    /* PC に知らせる残量 0=右手だけ 1=左右の少ないほう 2=左右の平均 */
     NS_COUNT
 };
 

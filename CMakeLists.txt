@@ -46,14 +46,17 @@ function(nakano_place_sources)
   nakano_insert_before(${NAKANO_SRC_DIR}/src/combo_rt.c "コンボ" "src/keymap\\.c")
 endfunction()
 
+# 左右とも：電池残量の LED、左右で共通の設定（右手から左手へ送る）
+if(CONFIG_ZMK_SPLIT OR CONFIG_NAKANO_SETTINGS)
+  target_sources(app PRIVATE src/split_cfg.c src/boot_led.c)
+endif()
+
 if(CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE
     src/cfg_settings.c
     src/jis.c
     src/tb_settings.c
     src/enc_behavior.c
-    src/battery_cfg.c
-    src/boot_led.c
   )
   set(NAKANO_SRC_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE INTERNAL "")
   cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_sources)

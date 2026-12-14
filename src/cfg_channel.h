@@ -20,7 +20,7 @@
  *   ht reset                    すべてキーマップの既定値に戻す
  *   tbframe                     センサーの画像（22×22）を撮る → ok tbframe 484（取得後センサーを初期化し直す）
  *   tbframe get <先頭>          ok tbframe <先頭> <16進で最大80画素>（各 0〜7f）
- *   bat                         ok bat <最後の電圧mV> <平均の電圧mV> <残量%> <測定の数>（版数 5 から）
+ *   bat                         ok bat <最後の電圧mV> <平均の電圧mV> <残量%> <測定の数> <左手の残量%（-1 = 不明）> <PC に知らせている残量%>（版数 6 から後ろ2つ）
  *   led show [1|2]              起動時の電池残量の LED を今すぐ表示（1 = 色、2 = 点滅の回数）
  *   name                        ok name <Bluetooth の名前>
  *   name set <名前>             Bluetooth の名前を変えて保存（1〜16 バイト）→ ok name <名前>

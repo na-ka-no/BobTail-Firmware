@@ -1,6 +1,7 @@
 /*
  * nakano 設定モジュール：起動したとき、XIAO の LED で電池残量を知らせる
  *
+ * 左右どちらでも動く（それぞれ自分の電池を表示）。左手の設定は右手から送られてきたもの（split_cfg.c）。
  * 起動して 1 秒後に電池を測り（設定の読み込みが終わってから）、設定 led.boot に応じて：
  *   1 = 色で 2 秒：50% 以上は緑、20% 以上は黄（赤＋緑）、それ未満は赤
  *   2 = 点滅の回数：20% ごとに 1 回（1〜5 回）。20% 未満は赤、それ以外は緑
@@ -18,12 +19,14 @@
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/logging/log.h>
 
-#include "cfg_settings.h"
 #include "boot_led.h"
+#include "split_cfg.h"
+#include "../drivers/battery/nakano_battery.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
-#if DT_NODE_EXISTS(DT_ALIAS(led0)) && DT_NODE_EXISTS(DT_ALIAS(led1)) && DT_HAS_CHOSEN(zmk_battery)
+#if DT_NODE_EXISTS(DT_ALIAS(led0)) && DT_NODE_EXISTS(DT_ALIAS(led1)) &&                          \
+    DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider) && DT_HAS_CHOSEN(zmk_battery)
 
 static const struct gpio_dt_spec led_red = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 static const struct gpio_dt_spec led_green = GPIO_DT_SPEC_GET(DT_ALIAS(led1), gpios);
@@ -48,14 +51,14 @@ static void leds_release(void) {
     gpio_pin_configure_dt(&led_green, GPIO_DISCONNECTED);
 }
 
+/* この半分の電池の残量（PC に知らせる値ではなく、この半分そのもの） */
 static int read_battery_pct(void) {
     const struct device *bat = DEVICE_DT_GET(DT_CHOSEN(zmk_battery));
-    struct sensor_value v;
-    if (!device_is_ready(bat) || sensor_sample_fetch(bat) ||
-        sensor_channel_get(bat, SENSOR_CHAN_GAUGE_STATE_OF_CHARGE, &v)) {
+    struct nakano_battery_reading r;
+    if (!device_is_ready(bat) || sensor_sample_fetch(bat) || nakano_battery_get(&r)) {
         return -1;
     }
-    return v.val1;
+    return r.pct;
 }
 
 static void led_step(struct k_work *work) {
@@ -105,7 +108,7 @@ int nakano_boot_led_show(int style) {
 
 static struct k_work_delayable start_work;
 
-static void led_start(struct k_work *work) { nakano_boot_led_show(nakano_setting_get(NS_LED_BOOT)); }
+static void led_start(struct k_work *work) { nakano_boot_led_show(nakano_pcfg_get(NPC_LED)); }
 
 static int boot_led_init(void) {
     if (!gpio_is_ready_dt(&led_red) || !gpio_is_ready_dt(&led_green)) {

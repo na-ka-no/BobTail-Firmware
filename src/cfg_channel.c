@@ -18,6 +18,7 @@
 #include "combo_rt.h"
 #include "hold_tap_rt.h"
 #include "boot_led.h"
+#include "split_cfg.h"
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
 #include "../drivers/battery/nakano_battery.h"
 #endif
@@ -215,8 +216,13 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
     }
 
     if (!strcmp(cmd, "info")) {
+        /* 名前は Bluetooth の名前（設定アプリで変えられる方）。USB だけの構成ではファームの名前 */
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+        snprintf(reply, reply_size, "ok info %d %s", NAKANO_CFG_PROTOCOL_VERSION, bt_get_name());
+#else
         snprintf(reply, reply_size, "ok info %d %s", NAKANO_CFG_PROTOCOL_VERSION,
                  CONFIG_ZMK_KEYBOARD_NAME);
+#endif
         return;
     }
 
@@ -274,7 +280,9 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         if (nakano_battery_get(&r)) {
             snprintf(reply, reply_size, "err bat no data");
         } else {
-            snprintf(reply, reply_size, "ok bat %d %d %d %d", r.mv, r.avg_mv, r.pct, r.samples);
+            /* 右手の電圧・平均・残量・測定の数、左手の残量（-1 = 不明）、PC に知らせている残量 */
+            snprintf(reply, reply_size, "ok bat %d %d %d %d %d %d", r.mv, r.avg_mv, r.pct, r.samples,
+                     nakano_pcfg_peripheral_pct(), nakano_battery_report_pct(r.pct));
         }
 #else
         snprintf(reply, reply_size, "err bat not supported");

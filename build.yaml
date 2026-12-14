@@ -1,29 +1,16 @@
 # GitHub Actions のビルド一覧。
-# 右手（メイン側）は機種ごとに、Bluetooth接続時に表示される名前だけを変えて3種類作る。
-# 名前は cmake-args の CONFIG_ZMK_KEYBOARD_NAME で上書きしている
-# （cool642tb-mini は cool642tb-mini_R.conf の値をそのまま使う）。
+# 右手（メイン側）は3機種共通。USB の名前と Bluetooth の名前の初期値は「keyboard」で、
+# Bluetooth の名前は設定アプリ（app/keyboard-settings.html）で機種ごとに変える。
 ---
 include:
-  # cool642tb-mini
+  # 右手（メイン側）
   - board: xiao_ble//zmk
     shield: cool642tb-mini_R
     snippet: studio-rpc-usb-uart
-    artifact-name: cool642tb-mini_R
-  # BobTail
-  - board: xiao_ble//zmk
-    shield: cool642tb-mini_R
-    snippet: studio-rpc-usb-uart
-    cmake-args: -DCONFIG_ZMK_KEYBOARD_NAME=\"BobTail\"
-    artifact-name: BobTail_R
-  # BobTailESC
-  - board: xiao_ble//zmk
-    shield: cool642tb-mini_R
-    snippet: studio-rpc-usb-uart
-    cmake-args: -DCONFIG_ZMK_KEYBOARD_NAME=\"BobTailESC\"
-    artifact-name: BobTailESC_R
-  # 左手（サブ側）は3機種共通
+    artifact-name: keyboard_R
+  # 左手（サブ側）
   - board: xiao_ble//zmk
     shield: cool642tb-mini_L
-    artifact-name: cool642tb-mini_L
+    artifact-name: keyboard_L
   - board: xiao_ble//zmk
     shield: settings_reset

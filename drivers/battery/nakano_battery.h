@@ -8,7 +8,7 @@
 struct nakano_battery_reading {
     int mv;      /* 最後に測った電圧 */
     int avg_mv;  /* 残量の計算に使った平均の電圧 */
-    int pct;     /* 残量（%） */
+    int pct;     /* この半分の残量（%）。PC に知らせる値とは違うことがある */
     int samples; /* 平均に使える測定の数 */
 };
 
@@ -21,3 +21,5 @@ int nakano_battery_cfg_mode(void);
 int nakano_battery_cfg_min_mv(void);
 int nakano_battery_cfg_max_mv(void);
 int nakano_battery_cfg_avg(void);
+/* ZMK に渡す（PC に知らせる）残量。この半分の残量から決める（設定モジュールが上書きする） */
+uint8_t nakano_battery_report_pct(uint8_t own_pct);

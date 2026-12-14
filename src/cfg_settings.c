@@ -63,7 +63,8 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_BAT_MIN_MV] = {"bat.min_mv", 1000, 4500, 1950, 10, nakano_battery_settings_changed},
     [NS_BAT_MAX_MV] = {"bat.max_mv", 1000, 4500, 2350, 10, nakano_battery_settings_changed},
     [NS_BAT_AVG] = {"bat.avg", 1, 10, 5, 1, nakano_battery_settings_changed},
-    [NS_LED_BOOT] = {"led.boot", 0, 2, 1, 1, NULL},
+    [NS_LED_BOOT] = {"led.boot", 0, 2, 1, 1, nakano_battery_settings_changed},
+    [NS_BAT_REPORT] = {"bat.report", 0, 2, 0, 1, NULL},
 };
 
 static int32_t values[NS_COUNT];
