@@ -19,6 +19,7 @@
 #include <zephyr/drivers/adc.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/util.h>
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -30,34 +31,83 @@ struct nakano_battery_value {
 
 /*
  * 電池電圧(mV) → 残量(%)
- * 旧フォークの lithium_ion_mv_to_pct() と同じ計算（直近5回の平均、1950〜2350mVを0〜100%）。
- * 計算結果が旧ファームと1%もずれないよう、式の形（整数除算のあとに 487.5 を引く）も含めて
- * そのまま残している。
+ *
+ * 計算のしかたは設定アプリから選べる（nakano_battery_cfg_*。設定モジュールがないときは既定値）：
+ *   0: これまでの式（直近の平均で、1950〜2350mV を 0〜100%）。旧フォークの lithium_ion_mv_to_pct() と
+ *      同じ結果になるよう、式の形（整数除算のあとに 487.5 を引く）も含めてそのまま残している
+ *   1: 直線（自分で決めた「空」と「満タン」の電圧の間を 0〜100%）
+ *   2: ZMK 本体の標準（リチウムイオン：3450〜4200mV、app/src/battery.c の lithium_ion_mv_to_pct と同じ式）
+ * 平均する回数（1〜10。既定 5）も選べる。0 のときの既定（5回）はこれまでと同じ。
  */
-static uint8_t nakano_mv_to_pct(int16_t bat_mv) {
-    static int16_t mv_history[5] = {0};
-    static uint8_t history_index = 0;
-    static bool history_filled = false;
+#define HISTORY_MAX 10
 
-    mv_history[history_index] = bat_mv;
-    history_index = (history_index + 1) % 5;
-    if (history_index == 0) {
-        history_filled = true;
+__weak int nakano_battery_cfg_mode(void) { return 0; }
+__weak int nakano_battery_cfg_min_mv(void) { return 1950; }
+__weak int nakano_battery_cfg_max_mv(void) { return 2350; }
+__weak int nakano_battery_cfg_avg(void) { return 5; }
+
+static int16_t mv_history[HISTORY_MAX];
+static uint8_t history_next;  /* 次に書く場所 */
+static uint8_t history_count; /* 入っている数（最大 HISTORY_MAX） */
+static int16_t last_avg_mv;
+static int16_t last_mv;
+
+static int16_t average_recent(void) {
+    int n = CLAMP(nakano_battery_cfg_avg(), 1, HISTORY_MAX);
+    if (n > history_count) {
+        n = history_count;
     }
-
-    int32_t sum = 0;
-    uint8_t count = history_filled ? 5 : history_index;
-    for (uint8_t i = 0; i < count; i++) {
-        sum += mv_history[i];
-    }
-    int16_t avg_mv = sum / count;
-
-    if (avg_mv >= 2350) {
-        return 100;
-    } else if (avg_mv <= 1950) {
+    if (n == 0) {
         return 0;
     }
-    return avg_mv / 4 - 487.5;
+    int32_t sum = 0;
+    for (int i = 1; i <= n; i++) {
+        sum += mv_history[(history_next + HISTORY_MAX - i) % HISTORY_MAX];
+    }
+    return sum / n;
+}
+
+static uint8_t pct_from_avg(int16_t avg_mv) {
+    switch (nakano_battery_cfg_mode()) {
+    case 1: {
+        int lo = nakano_battery_cfg_min_mv(), hi = nakano_battery_cfg_max_mv();
+        if (hi <= lo) {
+            return 0;
+        }
+        if (avg_mv >= hi) {
+            return 100;
+        }
+        if (avg_mv <= lo) {
+            return 0;
+        }
+        return (avg_mv - lo) * 100 / (hi - lo);
+    }
+    case 2:
+        if (avg_mv >= 4200) {
+            return 100;
+        } else if (avg_mv <= 3450) {
+            return 0;
+        }
+        return avg_mv * 2 / 15 - 459;
+    default:
+        if (avg_mv >= 2350) {
+            return 100;
+        } else if (avg_mv <= 1950) {
+            return 0;
+        }
+        return avg_mv / 4 - 487.5;
+    }
+}
+
+static uint8_t nakano_mv_to_pct(int16_t bat_mv) {
+    mv_history[history_next] = bat_mv;
+    history_next = (history_next + 1) % HISTORY_MAX;
+    if (history_count < HISTORY_MAX) {
+        history_count++;
+    }
+    last_mv = bat_mv;
+    last_avg_mv = average_recent();
+    return pct_from_avg(last_avg_mv);
 }
 
 static int nakano_battery_channel_get(const struct nakano_battery_value *value,
@@ -229,3 +279,25 @@ static const struct bvd_config bvd_cfg = {
 
 DEVICE_DT_INST_DEFINE(0, &bvd_init, NULL, &bvd_data, &bvd_cfg, POST_KERNEL,
                       CONFIG_SENSOR_INIT_PRIORITY, &bvd_api);
+
+/* ---- 設定アプリ用（drivers/battery/nakano_battery.h） ---- */
+#include "nakano_battery.h"
+
+int nakano_battery_get(struct nakano_battery_reading *r) {
+    const struct device *dev = DEVICE_DT_INST_GET(0);
+    struct bvd_data *drv_data = dev->data;
+    r->mv = last_mv;
+    r->avg_mv = last_avg_mv;
+    r->pct = drv_data->value.state_of_charge;
+    r->samples = history_count;
+    return history_count ? 0 : -ENODATA;
+}
+
+void nakano_battery_recompute(void) {
+    const struct device *dev = DEVICE_DT_INST_GET(0);
+    struct bvd_data *drv_data = dev->data;
+    if (history_count) {
+        last_avg_mv = average_recent();
+        drv_data->value.state_of_charge = pct_from_avg(last_avg_mv);
+    }
+}

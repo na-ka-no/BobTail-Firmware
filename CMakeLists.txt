@@ -52,6 +52,8 @@ if(CONFIG_NAKANO_SETTINGS)
     src/jis.c
     src/tb_settings.c
     src/enc_behavior.c
+    src/battery_cfg.c
+    src/boot_led.c
   )
   set(NAKANO_SRC_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE INTERNAL "")
   cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_sources)

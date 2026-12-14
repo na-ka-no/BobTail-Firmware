@@ -17,8 +17,19 @@
 #include "cfg_settings.h"
 #include "combo_rt.h"
 #include "hold_tap_rt.h"
+#include "boot_led.h"
+#if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
+#include "../drivers/battery/nakano_battery.h"
+#endif
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zmk/ble.h>
+#endif
 
 static void handle_ht_cmd(char *args, char *reply, size_t size);
+
+/* Bluetooth の名前の長さ（バイト）。ZMK の BT_DEVICE_NAME_MAX の説明：広告のデータに収まるのは 16 文字まで */
+#define NAKANO_NAME_MAX 16
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -256,6 +267,59 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         handle_setting_cmd(cmd, reply, reply_size);
         return;
     }
+
+    if (!strcmp(cmd, "bat")) {
+#if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
+        struct nakano_battery_reading r;
+        if (nakano_battery_get(&r)) {
+            snprintf(reply, reply_size, "err bat no data");
+        } else {
+            snprintf(reply, reply_size, "ok bat %d %d %d %d", r.mv, r.avg_mv, r.pct, r.samples);
+        }
+#else
+        snprintf(reply, reply_size, "err bat not supported");
+#endif
+        return;
+    }
+
+    if (!strcmp(cmd, "led show") || !strncmp(cmd, "led show ", 9)) {
+        int style = cmd[8] == ' ' ? atoi(cmd + 9) : nakano_setting_get(NS_LED_BOOT);
+        int err = nakano_boot_led_show(style < 1 || style > 2 ? 1 : style);
+        snprintf(reply, reply_size, err ? "err led %d" : "ok led", err);
+        return;
+    }
+
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    if (!strcmp(cmd, "name")) {
+        snprintf(reply, reply_size, "ok name %s", bt_get_name());
+        return;
+    }
+    if (!strcmp(cmd, "name reset") || !strncmp(cmd, "name set ", 9)) {
+        /* Bluetooth の名前（ZMK の zmk_ble_set_device_name。Zephyr がフラッシュに保存する）。
+         * 広告のデータに入るよう 16 バイトまで（ZMK の Kconfig の説明どおり） */
+        static char name[NAKANO_NAME_MAX + 1];
+        const char *src = cmd[5] == 'r' ? CONFIG_BT_DEVICE_NAME : cmd + 9;
+        size_t len = strlen(src);
+        if (len == 0 || len > NAKANO_NAME_MAX) {
+            snprintf(reply, reply_size, "err name length 1-%d bytes", NAKANO_NAME_MAX);
+            return;
+        }
+        for (size_t i = 0; i < len; i++) {
+            if ((unsigned char)src[i] < 0x20 || src[i] == 0x7f) {
+                snprintf(reply, reply_size, "err name bad char");
+                return;
+            }
+        }
+        memcpy(name, src, len + 1);
+        int err = zmk_ble_set_device_name(name);
+        if (err) {
+            snprintf(reply, reply_size, "err name %d", err);
+            return;
+        }
+        snprintf(reply, reply_size, "ok name %s", bt_get_name());
+        return;
+    }
+#endif
 
     if (!strncmp(cmd, "ht ", 3)) {
         handle_ht_cmd(cmd + 3, reply, reply_size);

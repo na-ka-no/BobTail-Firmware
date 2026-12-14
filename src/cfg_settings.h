@@ -33,6 +33,12 @@ enum nakano_setting_id {
     NS_HOST_JIS,      /* PC側の配列が JIS（日本語キーボード）なら 1 */
     /* 電源 */
     NS_PWR_SLEEP_MIN, /* 操作しないとき完全に眠るまでの分数（0=眠らない） */
+    /* 電池 */
+    NS_BAT_MODE,      /* 残量の計算 0=これまでの式 1=直線（下の2つ） 2=ZMK標準（リチウムイオン） */
+    NS_BAT_MIN_MV,    /* 直線のときの「空」の電圧（mV） */
+    NS_BAT_MAX_MV,    /* 直線のときの「満タン」の電圧（mV） */
+    NS_BAT_AVG,       /* 平均する測定の回数（1〜10） */
+    NS_LED_BOOT,      /* 起動時の LED 0=表示しない 1=色 2=点滅の回数 */
     NS_COUNT
 };
 
@@ -49,3 +55,4 @@ void nakano_settings_reset_all(void);
 /* 各機能が「値が変わったとき」に呼ばれる関数（それぞれのファイルで定義。未使用なら弱い既定版） */
 void nakano_trackball_settings_changed(void);
 void nakano_power_settings_changed(void);
+void nakano_battery_settings_changed(void);

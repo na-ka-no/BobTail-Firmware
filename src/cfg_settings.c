@@ -36,6 +36,7 @@ struct setting_def {
 /* 未実装の機能のときに使われる空の関数（各機能のファイルで同名の関数があればそちらが使われる） */
 __weak void nakano_trackball_settings_changed(void) {}
 __weak void nakano_power_settings_changed(void) {}
+__weak void nakano_battery_settings_changed(void) {}
 
 static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_CPI] = {"tb.cpi", 200, 3200, CONFIG_PMW3610_CPI, 200, nakano_trackball_settings_changed},
@@ -58,6 +59,11 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_ENC_TAPS] = {"enc.taps", 1, 5, 1, 1, NULL},
     [NS_HOST_JIS] = {"host.jis", 0, 1, CONFIG_NAKANO_HOST_JIS_DEFAULT, 1, NULL},
     [NS_PWR_SLEEP_MIN] = {"pwr.sleep_min", 0, 240, 0, 1, nakano_power_settings_changed},
+    [NS_BAT_MODE] = {"bat.mode", 0, 2, 0, 1, nakano_battery_settings_changed},
+    [NS_BAT_MIN_MV] = {"bat.min_mv", 1000, 4500, 1950, 10, nakano_battery_settings_changed},
+    [NS_BAT_MAX_MV] = {"bat.max_mv", 1000, 4500, 2350, 10, nakano_battery_settings_changed},
+    [NS_BAT_AVG] = {"bat.avg", 1, 10, 5, 1, nakano_battery_settings_changed},
+    [NS_LED_BOOT] = {"led.boot", 0, 2, 1, 1, NULL},
 };
 
 static int32_t values[NS_COUNT];

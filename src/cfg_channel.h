@@ -20,6 +20,11 @@
  *   ht reset                    すべてキーマップの既定値に戻す
  *   tbframe                     センサーの画像（22×22）を撮る → ok tbframe 484（取得後センサーを初期化し直す）
  *   tbframe get <先頭>          ok tbframe <先頭> <16進で最大80画素>（各 0〜7f）
+ *   bat                         ok bat <最後の電圧mV> <平均の電圧mV> <残量%> <測定の数>（版数 5 から）
+ *   led show [1|2]              起動時の電池残量の LED を今すぐ表示（1 = 色、2 = 点滅の回数）
+ *   name                        ok name <Bluetooth の名前>
+ *   name set <名前>             Bluetooth の名前を変えて保存（1〜16 バイト）→ ok name <名前>
+ *   name reset                  ファームの既定の名前に戻す
  *   laser                       ok laser <VCSEL_CTL> <LSR_CONTROL> <出力有効> <異常> <実験用ファーム>（版数 4 から）
  *   laser set <a> <b>           実験用ファームだけ：R_BIN_SEL_REG / COMPL_RBIN_SEL を 0/1 に（保存しない。tbinit で戻る）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）

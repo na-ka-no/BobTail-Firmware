@@ -117,6 +117,7 @@
     <button data-tab="combo">コンボ</button>
     <button data-tab="host">入力（US / JIS）</button>
     <button data-tab="bt">Bluetooth</button>
+    <button data-tab="bat">電池</button>
     <button data-tab="pwr">節電</button>
     <button data-tab="misc">バックアップ・診断</button>
   </nav>
@@ -356,6 +357,59 @@
       <div class="row"><label class="name">いま使われている出力</label>
         <div class="ctl"><span id="txNow">–</span></div></div>
       <div class="note">無線でこの画面につないだまま大きく下げると、この画面との通信が切れることがあります。その場合は USB でつないで「既定」に戻してください。</div>
+    </div>
+    <div class="card">
+      <h2>Bluetooth の名前</h2>
+      <p class="desc">PC やスマホの Bluetooth の一覧に出る名前を変えます。変更はキーボードに保存されます。USB でつないだときの名前は変わりません。</p>
+      <div class="row"><label class="name">名前</label>
+        <div class="ctl"><input type="text" id="btName" style="width:220px" maxlength="16"><span class="val" id="btNameBytes"></span>
+          <button class="primary" id="btNameSave">変える</button><button id="btNameReset">既定に戻す</button></div>
+        <div class="help">16 バイトまで（英数字なら 16 文字、日本語は 1 文字 3 バイトなので 5 文字まで）。電波で知らせる情報に入る長さの上限です。</div></div>
+      <div class="note">すでにペアリングしている PC には、前の名前が残ることがあります（Windows は名前を覚えているため）。新しい名前で表示させたいときは、PC 側でいったん削除してペアリングし直してください。</div>
+    </div>
+  </section>
+
+  <!-- 電池 -->
+  <section class="tab" id="tab-bat">
+    <div class="card">
+      <h2>電池の状態（右手）</h2>
+      <div class="meter">
+        <div><div class="lbl">残量</div><div class="num" id="batPct">–</div><div class="bar2"><i id="batBar"></i></div></div>
+        <div><div class="lbl">計算に使った電圧（平均）</div><div class="num" id="batAvg">–</div><div class="lbl" id="batSamples"></div></div>
+        <div><div class="lbl">最後に測った電圧</div><div class="num" id="batMv">–</div><div class="lbl">ZMK が 1 分ごとに測ります</div></div>
+      </div>
+      <div class="ctl"><button id="batRefresh">表示を更新</button><span style="font-size:12.5px;color:var(--mut)">このタブを開いている間は 5 秒ごとに更新します（測るのは 1 分ごと）。</span></div>
+    </div>
+    <div class="card">
+      <h2>残量の計算のしかた</h2>
+      <p class="desc">電圧から残量（%）を出す式を選びます。PC に表示される残量は、次の測定（1 分以内）から変わります。</p>
+      <div class="row"><label class="name">計算のしかた</label>
+        <div class="ctl"><select data-key="bat.mode">
+          <option value="0">これまでの式（1.95〜2.35 V を 0〜100%）</option>
+          <option value="1">自分で決めた電圧の間を直線で</option>
+          <option value="2">ZMK の標準（リチウムイオン 3.45〜4.2 V）</option>
+        </select></div></div>
+      <div id="batLinear">
+        <div class="row"><label class="name">空（0%）の電圧</label>
+          <div class="ctl"><input type="range" data-key="bat.min_mv" min="1000" max="4500" step="10"><span class="val" data-show="bat.min_mv" data-fmt="mv"></span></div></div>
+        <div class="row"><label class="name">満タン（100%）の電圧</label>
+          <div class="ctl"><input type="range" data-key="bat.max_mv" min="1000" max="4500" step="10"><span class="val" data-show="bat.max_mv" data-fmt="mv"></span></div></div>
+      </div>
+      <div class="ctl" style="margin:8px 0 4px"><button id="batSetFull">いまの電圧を満タンにする</button><button id="batSetEmpty">いまの電圧を空にする</button></div>
+      <div style="font-size:12.5px;color:var(--mut);margin-bottom:6px">新品・満充電の電池を入れた直後に「満タン」、キーボードが動かなくなる少し前に「空」を押すと、手元の電池に合わせられます（押すと「自分で決めた電圧の間を直線で」に切り替わります）。</div>
+      <div class="row"><label class="name">平均する回数</label>
+        <div class="ctl"><input type="range" data-key="bat.avg" min="1" max="10" step="1"><span class="val" data-show="bat.avg" data-unit=" 回"></span></div>
+        <div class="help">直近の何回分の電圧を平均するか。多いほど残量の表示が落ち着き、変化が遅れて出ます（1 分ごとに測るので、5 回なら約 5 分分）。</div></div>
+    </div>
+    <div class="card">
+      <h2>電源を入れたときの LED</h2>
+      <p class="desc">電源を入れたとき（ディープスリープから起きたときも）、右手の XIAO の LED で電池残量を知らせます。</p>
+      <div class="row"><label class="name">表示のしかた</label>
+        <div class="ctl"><select data-key="led.boot">
+          <option value="1">色で 2 秒（既定）</option><option value="2">点滅の回数</option><option value="0">表示しない</option>
+        </select></div>
+        <div class="help">色：50% 以上は緑、20% 以上は黄、20% 未満は赤。<br>点滅：20% ごとに 1 回（1〜5 回）。20% 未満は赤、それ以外は緑。</div></div>
+      <div class="ctl"><button id="ledShow">いま表示してみる</button></div>
     </div>
   </section>
 
@@ -625,7 +679,7 @@ function setConnected(on) {
   if (!on) $('title').textContent = 'キーボード設定';
 }
 
-async function disconnect() { km.stop(); tbq.stop(); frame.loop = false; if (link) await link.close(); link = null; setConnected(false); }
+async function disconnect() { km.stop(); tbq.stop(); bat.stop(); frame.loop = false; if (link) await link.close(); link = null; setConnected(false); }
 
 async function loadAll() {
   const list = await link.cmd('list');
@@ -642,6 +696,8 @@ async function loadAll() {
   if (mm) { state.comboMax = Number(mm[1]); $('comboMax').textContent = mm[1]; }
   await loadCombos();
   await ht.load();
+  await loadName();
+  showBatLinear();
   toast('読み込みました');
 }
 
@@ -652,6 +708,7 @@ const FMT = {
   ms: v => `${(v / 1000).toFixed(v % 1000 ? 2 : 1)} 秒`,
   accel: v => v === 0 ? 'なし' : String(v),
   off0: v => v === 0 ? '使わない' : String(v),
+  mv: v => `${(v / 1000).toFixed(2)} V`,
 };
 function showVal(key) {
   document.querySelectorAll(`[data-show="${key}"]`).forEach(el => {
@@ -1462,11 +1519,67 @@ $('frameShot').onclick = () => frame.shot();
 $('frameLoop').onclick = () => frame.run();
 
 /* =========================================================================
+   電池・起動時の LED・Bluetooth の名前
+   ========================================================================= */
+const bat = { timer: null, last: null,
+  async refresh() {
+    if (!link || state.proto < 5) { if (link) $('batPct').textContent = 'ファームが古い'; return; }
+    const r = await link.cmd('bat', 2000, true);
+    const m = r && r.match(/^ok bat (\d+) (\d+) (\d+) (\d+)$/);
+    if (!m) { $('batPct').textContent = r && r.includes('no data') ? 'まだ測っていません' : '–'; return; }
+    const [mv, avg, pct, n] = m.slice(1).map(Number);
+    this.last = { mv, avg, pct };
+    $('batPct').textContent = `${pct}%`; $('batBar').style.width = pct + '%';
+    $('batAvg').textContent = `${(avg / 1000).toFixed(3)} V`; $('batMv').textContent = `${(mv / 1000).toFixed(3)} V`;
+    $('batSamples').textContent = `直近 ${Math.min(n, state.values['bat.avg'] ?? 5)} 回の平均`;
+  },
+  start() { this.stop(); this.refresh(); this.timer = setInterval(() => { if ($('tab-bat').classList.contains('active')) this.refresh(); else this.stop(); }, 5000); },
+  stop() { clearInterval(this.timer); this.timer = null; },
+};
+const showBatLinear = () => { $('batLinear').hidden = Number(state.values['bat.mode']) !== 1; };
+document.querySelector('[data-key="bat.mode"]').addEventListener('change', () => setTimeout(() => { showBatLinear(); bat.refresh(); }, 300));
+$('batRefresh').onclick = () => bat.refresh();
+const setBatEdge = async key => {
+  await bat.refresh();
+  if (!bat.last) { toast('電圧をまだ読めていません'); return; }
+  const v = Math.round(bat.last.avg / 10) * 10;
+  const other = key === 'bat.max_mv' ? state.values['bat.min_mv'] : state.values['bat.max_mv'];
+  if ((key === 'bat.max_mv' && v <= other) || (key === 'bat.min_mv' && v >= other)) { toast('満タンは空より高い電圧にしてください'); return; }
+  if (Number(state.values['bat.mode']) !== 1) await setValue('bat.mode', 1);
+  await setValue(key, v); showBatLinear(); bat.refresh();
+};
+$('batSetFull').onclick = () => setBatEdge('bat.max_mv');
+$('batSetEmpty').onclick = () => setBatEdge('bat.min_mv');
+$('ledShow').onclick = async () => {
+  const style = Number(state.values['led.boot']) || 1;
+  const r = await link.cmd(`led show ${style}`);
+  toast(r && r.startsWith('ok') ? 'LED を確認してください' : '表示できませんでした');
+};
+const utf8len = t => new TextEncoder().encode(t).length;
+$('btName').addEventListener('input', () => { const n = utf8len($('btName').value); $('btNameBytes').textContent = `${n} / 16 バイト`; $('btNameBytes').style.color = n > 16 ? 'var(--ng)' : ''; });
+async function loadName() {
+  if (state.proto < 5) { $('btName').disabled = $('btNameSave').disabled = $('btNameReset').disabled = true; $('btName').placeholder = 'ファームが古いため変更できません'; return; }
+  const r = await link.cmd('name'); const m = r && r.match(/^ok name (.*)$/);
+  if (m) { $('btName').value = m[1]; $('btName').dispatchEvent(new Event('input')); }
+}
+$('btNameSave').onclick = async () => {
+  const t = $('btName').value.trim();
+  if (!t || utf8len(t) > 16) { toast('1〜16 バイトにしてください'); return; }
+  const r = await link.cmd(`name set ${t}`);
+  if (r && r.startsWith('ok name')) { toast('名前を変えました'); await loadName(); } else toast('変えられませんでした');
+};
+$('btNameReset').onclick = async () => {
+  const r = await link.cmd('name reset');
+  if (r && r.startsWith('ok name')) { toast('既定の名前に戻しました'); await loadName(); } else toast('戻せませんでした');
+};
+
+/* =========================================================================
    画面の切り替えなど
    ========================================================================= */
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'bat' && link) { showBatLinear(); bat.start(); }
 });
 $('connect').onclick = connect; $('connect2').onclick = connect; $('disconnect').onclick = disconnect;
 if (navigator.hid) {
