@@ -103,6 +103,13 @@
   .meter .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .meter .bar2 { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
   .meter .bar2 > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .2s; }
+  .preview-banner { border-color: var(--acc); }
+  .mac-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mac-steps .st { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 13px; background: var(--bg); display: inline-flex; gap: 6px; align-items: center; }
+  .mac-steps .st.sel { border-color: var(--acc); background: var(--acc-weak); }
+  .mac-steps .st .n { color: var(--mut); font-size: 11px; }
+  .mac-steps .st button { padding: 0 6px; min-height: 0; font-size: 12px; }
+  body.preview #app [data-pv] { cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -119,6 +126,7 @@
     <button data-tab="ht">長押し</button>
     <button data-tab="tb">トラックボール</button>
     <button data-tab="combo">コンボ</button>
+    <button data-tab="mac">マクロ</button>
     <button data-tab="host">入力（US / JIS）</button>
     <button data-tab="bt">Bluetooth</button>
     <button data-tab="bat">電池</button>
@@ -129,12 +137,15 @@
 </header>
 
 <main>
-  <div id="notConnected" class="empty">
-    <div>キーボードを USB か Bluetooth で PC につないだ状態で、「キーボードに接続」を押してください。</div>
-    <div style="font-size:13px;margin-top:6px">Chrome または Edge で開いてください。変更はその場でキーボードに保存されます。</div>
-    <div style="font-size:13px;margin-top:6px;color:var(--mut)">Bluetooth でつないでいるときは、選ぶ画面に「Unknown Device (1D50:615E)」と出ます。それがこのキーボードです（名前は Windows と Chrome の都合で出せません）。一度選べば、次からはこの画面は出ずに自動でつながります。</div>
-    <button class="primary" id="connect2">キーボードに接続</button>
-    <div><button id="fwOpen" hidden style="margin-top:10px">ファームのダウンロード（つながらないときも使えます）</button></div>
+  <div id="notConnected" class="card preview-banner">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px">
+        <b>キーボードにつながっていません。</b>下のタブで、設定できる内容と使い方を見られます（表示している値はファームの既定値です。変更はできません）。
+        <div style="font-size:13px;margin-top:6px;color:var(--mut)">変えるときは、キーボードを USB か Bluetooth で PC につないで「キーボードに接続」を押してください（Chrome または Edge）。変更はその場でキーボードに保存されます。</div>
+        <div style="font-size:13px;margin-top:6px;color:var(--mut)">Bluetooth でつないでいるときは、選ぶ画面に「Unknown Device (1D50:615E)」と出ます。それがこのキーボードです（Bluetooth の機器の名前を Windows がブラウザに渡さないため、キーボード側では直せません）。一度選べば、次からはこの画面は出ずに自動でつながります。USB でつなぐと「keyboard」と出ます。</div>
+      </div>
+      <button class="primary" id="connect2">キーボードに接続</button>
+    </div>
   </div>
 
   <div id="app" hidden>
@@ -144,6 +155,27 @@
       <h2>キーマップ</h2>
       <p class="desc" id="kmNotReadyMsg">読み込み中…</p>
       <button id="kmRetry" hidden>もう一度読み込む</button>
+    </div>
+    <div id="kmPreview" hidden>
+      <div class="card">
+        <div class="km-bar"><div class="km-layers" id="kmpLayers"></div></div>
+        <div id="kmpMap" class="kmap"></div>
+        <div class="km-enc" id="kmpEnc"><b>エンコーダー（ホイール）</b>
+          <div class="k"><span class="main" id="kmpEnc0"></span><span class="sub">上に回す</span></div>
+          <div class="k"><span class="main" id="kmpEnc1"></span><span class="sub">下に回す</span></div>
+          <span style="color:var(--mut)" id="kmpEncNote"></span></div>
+        <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0" id="kmpNote"></p>
+      </div>
+      <div class="card">
+        <h2>キーマップの変え方（接続したとき）</h2>
+        <ol style="margin:6px 0 0 1.2em;padding:0;font-size:14px;line-height:1.8">
+          <li>上のレイヤーのボタンで、変えたいレイヤーを選びます。</li>
+          <li>図のキー（またはエンコーダーの「上に回す」「下に回す」）を押して選びます。</li>
+          <li>下に出る欄で「動作」（キー、レイヤーの切り替え、マクロなど）と、その値を選びます。キーボードにはすぐ反映されます。</li>
+          <li>キーの変更は、上に出る「保存する」を押すとキーボードに残ります（押さずに電源を切ると元に戻ります）。エンコーダーの設定は変えた時点で保存されます。</li>
+        </ol>
+        <p style="font-size:13px;color:var(--mut);margin:8px 0 0">レイヤーの名前・順番の変更、追加・削除もこのタブでできます。△や ▽ は「下のレイヤーと同じ」を表します。</p>
+      </div>
     </div>
     <div id="kmMain" hidden>
       <div class="km-unsaved" id="kmUnsaved" hidden>
@@ -160,13 +192,13 @@
         </div>
         <div id="kmap" class="kmap"></div>
         <div class="km-enc" id="kmEnc">
-          <b>エンコーダー</b>
-          <div class="k" id="kmEnc0"><span class="main"></span><span class="sub">右に回す</span></div>
-          <div class="k" id="kmEnc1"><span class="main"></span><span class="sub">左に回す</span></div>
+          <b>エンコーダー（ホイール）</b>
+          <div class="k" id="kmEnc0"><span class="main"></span><span class="sub">上に回す</span></div>
+          <div class="k" id="kmEnc1"><span class="main"></span><span class="sub">下に回す</span></div>
           <span id="kmEncSrc" style="color:var(--mut)"></span>
           <button id="kmEncClear">既定に戻す</button>
           <span class="spacer"></span>
-          <label class="switch"><input type="checkbox" data-key="enc.inv"> 回す向きを逆に</label>
+          <label class="switch" title="上に回したときと下に回したときの動作を入れ替えます。表示と実際の向きが逆のときに使います"><input type="checkbox" data-key="enc.inv"> 上下を逆に</label>
           <span title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか">1目盛りでくり返す回数</span><input type="range" data-key="enc.taps" min="1" max="5" step="1" style="width:90px;min-width:90px;flex:none" title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか"><span class="val" data-show="enc.taps" data-unit="回"></span>
         </div>
         <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
@@ -309,6 +341,57 @@
     </div>
   </section>
 
+  <!-- マクロ -->
+  <section class="tab" id="tab-mac">
+    <div class="card">
+      <h2>マクロ</h2>
+      <p class="desc">キーを1回押すだけで、決めた順番でキーを送ります（例：よく打つ文章、いくつかのショートカットの組み合わせ）。ここで中身を作り、<b>キーマップのタブ</b>でキーに「マクロ」を割り当てて使います。中身はキーボードに保存されるので、ほかの PC でもそのまま使えます。</p>
+      <div id="macNone" class="note" hidden></div>
+      <table class="combos"><tbody id="macList"></tbody></table>
+    </div>
+    <div class="card" id="macEdit" hidden>
+      <h2 id="macEditTitle">マクロの編集</h2>
+      <div class="row"><label class="name">名前</label>
+        <div class="ctl"><input type="text" id="macName" style="width:220px" placeholder="例：メールの署名"><span class="val" id="macNameBytes"></span></div>
+        <div class="help">キーマップの図に表示する名前です（16 バイトまで。日本語は 5 文字まで）。</div></div>
+      <div class="row"><label class="name">手順</label>
+        <div class="ctl" style="flex-direction:column;align-items:stretch;gap:6px;width:100%">
+          <div id="macSteps" class="mac-steps"></div>
+          <div class="ctl">
+            <button id="macAddKey">キーを追加</button><button id="macAddWait">待つを追加</button>
+            <span class="spacer"></span><span class="val" id="macCount"></span>
+          </div>
+          <div class="ctl">
+            <input type="text" id="macText" style="flex:1;min-width:180px" placeholder="文字を入れて「文字を追加」（英数字・記号）">
+            <button id="macAddText">文字を追加</button>
+          </div>
+        </div>
+        <div class="help">手順を押して選ぶと、下で中身を変えられます。「文字を追加」は、入れた文字を打つキーの手順に変換します。かな・漢字は送れません（日本語入力をオンにしてローマ字を送れば、PC 側で日本語になります）。記号は「入力」タブの US / JIS の設定に合わせてキーボードが置き換えます。</div></div>
+      <div class="row" id="macStepEdit" hidden><label class="name" id="macStepTitle">選んだ手順</label>
+        <div class="ctl" style="flex-direction:column;align-items:flex-start;gap:8px">
+          <select id="macStepType"><option value="1">タップ（押して離す）</option><option value="2">押したままにする</option><option value="3">離す</option><option value="4">待つ</option></select>
+          <div id="macStepVal"></div>
+        </div>
+        <div class="help">「押したままにする」と「離す」を組み合わせると、Shift や Ctrl を押したままほかのキーを打てます（押したままにしたキーは、最後に必ず「離す」を入れてください）。</div></div>
+      <div class="row"><label class="name">キーを押している時間</label>
+        <div class="ctl"><input type="range" id="macTap" min="5" max="200" step="5"><span class="val" id="macTapV"></span></div>
+        <div class="help">タップでキーを押してから離すまでの時間。PC やアプリが取りこぼすときは長くします。</div></div>
+      <div class="row"><label class="name">手順の間隔</label>
+        <div class="ctl"><input type="range" id="macWait" min="0" max="200" step="5"><span class="val" id="macWaitV"></span></div>
+        <div class="help">手順と手順の間に空ける時間。「待つ」の手順は、これに足されます。</div></div>
+      <div class="ctl" style="margin-top:10px">
+        <button class="primary" id="macSave">保存する</button><button id="macCancel">やめる</button>
+        <span class="spacer"></span><button class="danger" id="macClear">このマクロを空にする</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>試す</h2>
+      <p class="desc">保存したマクロを、キーボードから実際に送ります。下の欄にカーソルを置いてから送られるので、ここに入力されます。</p>
+      <div class="ctl"><select id="macTestSel"></select><button id="macTest">試す</button></div>
+      <textarea id="macTestArea" rows="3" style="width:100%;margin-top:8px;font:inherit;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px" placeholder="ここに送られます"></textarea>
+    </div>
+  </section>
+
   <!-- 入力 -->
   <section class="tab" id="tab-host">
     <div class="card">
@@ -421,7 +504,7 @@
   <section class="tab" id="tab-misc">
     <div class="card">
       <h2>バックアップ</h2>
-      <p class="desc">設定・コンボ・長押しの判定をファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
+      <p class="desc">設定・コンボ・長押しの判定・マクロをファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
       <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
     </div>
     <div class="card">
@@ -679,13 +762,13 @@ function setConnected(on) {
   $('dot').classList.toggle('on', on);
   $('status').textContent = on ? `接続中（${state.name}）` : '未接続';
   $('connect').hidden = on; $('disconnect').hidden = !on;
-  $('notConnected').hidden = on; $('app').hidden = !on;
+  $('notConnected').hidden = on; $('app').hidden = false;
+  if (on) preview.hide(); else preview.show();
   if (on) { // つないだら、選ばれているタブ（はじめはキーマップ）を出す
     const t = document.querySelector('#tabs button.active')?.dataset.tab || 'km';
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t));
   }
-  if (!on) document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'km'));
-  if (!on) document.querySelectorAll('#app .tab').forEach(t => t.classList.toggle('active', t.id === 'tab-km'));
+  if (!on) { const t = document.querySelector('#tabs button.active')?.dataset.tab || 'km'; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t)); }
   if (!on) $('title').textContent = 'キーボード設定';
 }
 
@@ -712,6 +795,7 @@ async function loadAll() {
   if (mm) { state.comboMax = Number(mm[1]); $('comboMax').textContent = mm[1]; }
   await loadCombos();
   await ht.load();
+  await mac.load();
   await loadName();
   showBatLinear();
   showFwVersion();
@@ -926,7 +1010,8 @@ $('comboReset').onclick = async () => {
 $('backup').onclick = () => {
   const data = { app: 'nakano-keyboard-settings', version: 1, keyboard: state.name, saved: new Date().toISOString(), settings: state.values, txpwr: state.txpwr,
                  combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })),
-                 holdTaps: ht.items.map(it => ({ name: it.name, ...it.now })) };
+                 holdTaps: ht.items.map(it => ({ name: it.name, ...it.now })),
+                 macros: mac.available ? mac.list.filter(m => m.steps.length || m.name).map(({ n, tap, wait, name, steps }) => ({ n, tap, wait, name, steps })) : undefined };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `${state.name}-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -941,6 +1026,16 @@ $('restoreFile').onchange = async e => {
   if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
   for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
   for (const h of d.holdTaps || []) { const it = ht.items.find(x => x.name === h.name); if (it) await link.cmd(`ht set ${it.i} ${h.term} ${h.quick} ${h.idle} ${h.flavor}`); }
+  if (mac.available && d.macros) {
+    for (let n = 1; n <= mac.info.slots; n++) await link.cmd(`mac clear ${n}`);
+    for (const m of d.macros) {
+      if (m.n < 1 || m.n > mac.info.slots) continue;
+      const nb = utf8.enc(m.name || ''); const hex = nb.length ? [...nb].map(b => b.toString(16).padStart(2, '0')).join('') : '-';
+      await link.cmd('mac begin');
+      for (let i = 0; i < m.steps.length; i += 8) await link.cmd(`mac put ${i} ${m.steps.slice(i, i + 8).map(s => `${s.t}:${(s.v >>> 0).toString(16)}`).join(' ')}`);
+      await link.cmd(`mac commit ${m.n} ${m.tap} ${m.wait} ${m.steps.length} ${hex}`);
+    }
+  }
   for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
   await loadAll(); toast('戻しました');
 };
@@ -1070,6 +1165,7 @@ const BEH_DESC = {
   'Mouse Key Press': 'マウスのボタン（左クリックなど）を送ります。',
   'Soft Off': 'キーボードの電源を切ります（もう一度入れるにはキーを押します）。',
   'mouse_move': '押している間、マウスポインタを選んだ向きに動かします。',
+  'マクロ': '押すと、マクロのタブで作った手順のとおりにキーを送ります。',
   'mouse_scroll': '押している間、選んだ向きにスクロールします。エンコーダーに置くと、1目盛り回すごとにスクロールします。',
 };
 // このキーボードでは使わない・キーには置けないもの（一覧に出さない）
@@ -1181,6 +1277,7 @@ const km = {
     if (n === 'None') return { main: '—', sub: '', cls: 'trans' };
     if (n === 'Key Press') return { main: usageName(b.param1), sub: '' };
     if (PTR_KIND[n]) return ptrLabel(PTR_KIND[n], b.param1);
+    if (n === 'マクロ') return { main: mac.nameOf(b.param1), sub: 'マクロ' };
     const set = this.paramSet(d, b.param1);
     const fmt = (desc, v) => !desc ? '' : desc.hidUsage ? usageName(v) : desc.layerId ? this.layerName(v) : desc.constant !== undefined ? (SHORT_JA[desc.name] ?? ja(desc.name)) : desc.range ? String(v) : '';
     const p1 = fmt(set?.p1, b.param1), p2 = fmt(set?.p2, b.param2);
@@ -1266,7 +1363,7 @@ const km = {
     if (this.sel === -1 || this.sel === undefined) { ed.hidden = true; return; }
     ed.hidden = false;
     const b = this.selBinding();
-    $('kmEditTitle').textContent = typeof this.sel === 'string' ? `エンコーダーを${this.sel === 'enc0' ? '右' : '左'}に回したとき` : `キー ${this.sel} の動作`;
+    $('kmEditTitle').textContent = typeof this.sel === 'string' ? `エンコーダー（ホイール）を${this.sel === 'enc0' ? '上' : '下'}に回したとき` : `キー ${this.sel} の動作`;
     const bs = $('kmBeh'); bs.innerHTML = '';
     this.behaviorOrder.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = BEH_JA[d.displayName] ?? d.displayName; bs.append(o); });
     bs.value = b.behaviorId;
@@ -1274,6 +1371,11 @@ const km = {
     const d = this.behaviors[b.behaviorId];
     $('kmBehHelp').textContent = (d && BEH_DESC[d.displayName]) || '';
     if (d && PTR_KIND[d.displayName]) { this.renderPointer(PTR_KIND[d.displayName], b); return; }
+    if (d?.displayName === 'マクロ') {
+      $('kmP2Row').hidden = true; $('kmP1Row').hidden = false; $('kmP1Name').textContent = 'マクロ'; $('kmP1').innerHTML = '';
+      mac.renderParam($('kmP1'), b.param1, v => this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: 0 }));
+      return;
+    }
     const set = d ? this.paramSet(d, b.param1) : null;
     const p1descs = d ? (d.metadata || []).flatMap(s => s.param1 || []) : [];
     this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), p1descs, b.param1, v => {
@@ -1716,8 +1818,359 @@ function showFwVersion() {
     : `つないでいるキーボードのファームは、このページと同じ版です（版数 ${fw.proto}）。`;
 }
 renderFw();
-if (fw?.files?.length) $('fwOpen').hidden = false;
-$('fwOpen').onclick = () => { document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-fw')); $('tab-fw').scrollIntoView({ behavior: 'smooth' }); };
+
+
+/* =========================================================================
+   マクロ（mac 命令。中身はキーボードに保存）
+   ========================================================================= */
+// 文字 → キーの値（US 配列のキーとして。JIS の PC ではキーボードの JIS 変換が置き換える）
+const CHAR_KEY = (() => {
+  const m = {}, S = 0x02 << 24, k = id => ((7 << 16) | id) >>> 0;
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => { m[c] = k(0x04 + i); m[c.toUpperCase()] = (S | k(0x04 + i)) >>> 0; });
+  '1234567890'.split('').forEach((c, i) => { m[c] = k(0x1E + i); });
+  Object.entries({ ' ': 0x2C, '\n': 0x28, '\t': 0x2B, '-': 0x2D, '=': 0x2E, '[': 0x2F, ']': 0x30, '\\': 0x31, ';': 0x33, "'": 0x34, '`': 0x35, ',': 0x36, '.': 0x37, '/': 0x38 })
+    .forEach(([c, id]) => { m[c] = k(id); });
+  Object.entries(SHIFTED).forEach(([id, c]) => { m[c] = (S | k(Number(id))) >>> 0; });
+  return m;
+})();
+const KEY_CHAR = Object.fromEntries(Object.entries(CHAR_KEY).filter(([c]) => c !== '\n' && c !== '\t').map(([c, v]) => [v, c]));
+const MAC_TYPE_NAME = { 1: 'タップ', 2: '押したまま', 3: '離す', 4: '待つ' };
+const utf8 = { enc: s => new TextEncoder().encode(s), dec: b => new TextDecoder().decode(b) };
+
+const mac = {
+  info: { slots: 8, steps: 32, nameMax: 16, waitMax: 10000 }, list: [], edit: null, sel: -1, available: false,
+  nameOf(n) { const m = this.list.find(x => x.n === n); return m?.name || `マクロ${n}`; },
+  stepText(s) {
+    if (s.t === 4) return `${s.v} ms 待つ`;
+    const k = usageName(s.v);
+    if (s.t === 1 && KEY_CHAR[s.v] !== undefined) return KEY_CHAR[s.v] === ' ' ? 'Space' : `「${KEY_CHAR[s.v]}」`;
+    return s.t === 1 ? k : s.t === 2 ? `${k} を押したまま` : `${k} を離す`;
+  },
+  summary(m) {
+    if (!m.steps.length) return '（空）';
+    const out = []; let run = '';
+    const flush = () => { if (run) { out.push(`「${run}」`); run = ''; } };
+    for (const s of m.steps) {
+      if (s.t === 1 && KEY_CHAR[s.v] !== undefined) { run += KEY_CHAR[s.v]; continue; }
+      flush(); out.push(this.stepText(s));
+    }
+    flush();
+    const t = out.join(' → ');
+    return t.length > 80 ? t.slice(0, 80) + '…' : t;
+  },
+  parseGet(r) {
+    const m = r && r.match(/^ok mac (\d+) (\d+) (\d+) (\d+) (\S+)$/); if (!m) return null;
+    let name = '';
+    if (m[5] !== '-') { const b = new Uint8Array(m[5].match(/../g).map(h => parseInt(h, 16))); name = utf8.dec(b); }
+    return { n: Number(m[1]), tap: Number(m[2]), wait: Number(m[3]), count: Number(m[4]), name, steps: [] };
+  },
+  async loadSlot(n) {
+    const m = this.parseGet(await link.cmd(`mac get ${n}`, 2000, true));
+    if (!m) return null;
+    for (let start = 0, guard = 0; m.steps.length < m.count && guard < 20; guard++) {
+      const r = await link.cmd(`mac steps ${n} ${start}`, 2000, true);
+      const mm = r && r.match(/^ok mac steps \d+ \d+(.*)$/); if (!mm) break;
+      let next = null;
+      for (const t of mm[1].trim().split(' ').filter(Boolean)) {
+        if (t.startsWith('+')) { next = Number(t.slice(1)); continue; }
+        const [ty, v] = t.split(':'); m.steps.push({ t: Number(ty), v: parseInt(v, 16) >>> 0 });
+      }
+      if (next === null) break; start = next;
+    }
+    return m;
+  },
+  async load() {
+    this.list = []; this.edit = null; this.available = false; $('macEdit').hidden = true;
+    if (state.proto < 7) { this.showNone('キーボードのファームが古いため、マクロは使えません。新しいファームを書き込んでください。'); return; }
+    const r = await link.cmd('mac info', 2000, true);
+    const m = r && r.match(/^ok mac info (\d+) (\d+) (\d+) (\d+)$/);
+    if (!m) { this.showNone('キーボードがマクロに対応していません（キーマップに nkmacro がありません）。'); return; }
+    this.info = { slots: Number(m[1]), steps: Number(m[2]), nameMax: Number(m[3]), waitMax: Number(m[4]) };
+    $('macNone').hidden = true; this.available = true;
+    for (let n = 1; n <= this.info.slots; n++) { const s = await this.loadSlot(n); if (s) this.list.push(s); }
+    this.renderList();
+  },
+  showNone(msg) { $('macNone').hidden = false; $('macNone').textContent = msg; $('macList').innerHTML = ''; this.fillTestSel(); },
+  renderList() {
+    const tb = $('macList'); tb.innerHTML = '';
+    this.list.forEach(m => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="n">${m.n}</td><td><b></b><div style="font-size:12.5px;color:var(--mut)"></div></td><td class="act"><button>編集</button></td>`;
+      tr.querySelector('b').textContent = m.name || (m.steps.length ? `マクロ${m.n}` : `マクロ${m.n}（空）`);
+      tr.querySelector('div').textContent = m.steps.length ? `${this.summary(m)}（${m.steps.length} 手順）` : 'まだ中身がありません';
+      tr.querySelector('button').onclick = () => this.open(m.n);
+      tb.append(tr);
+    });
+    this.fillTestSel();
+  },
+  fillTestSel() {
+    const s = $('macTestSel'), v = s.value; s.innerHTML = '';
+    for (let n = 1; n <= this.info.slots; n++) s.append(Object.assign(document.createElement('option'), { value: n, textContent: `${n}: ${this.nameOf(n)}` }));
+    if (v) s.value = v;
+  },
+  open(n) {
+    const m = this.list.find(x => x.n === n); if (!m) return;
+    this.edit = JSON.parse(JSON.stringify(m)); this.sel = -1;
+    $('macEdit').hidden = false; $('macEditTitle').textContent = `マクロ ${n} の編集`;
+    $('macName').value = m.name; $('macTap').value = m.tap; $('macWait').value = m.wait;
+    this.renderEdit(); $('macEdit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  renderEdit() {
+    const e = this.edit; if (!e) return;
+    const nb = utf8.enc($('macName').value).length;
+    $('macNameBytes').textContent = `${nb} / ${this.info.nameMax} バイト`; $('macNameBytes').style.color = nb > this.info.nameMax ? 'var(--ng)' : '';
+    $('macTapV').textContent = `${$('macTap').value} ms`; $('macWaitV').textContent = `${$('macWait').value} ms`;
+    const box = $('macSteps'); box.innerHTML = '';
+    if (!e.steps.length) box.append(Object.assign(document.createElement('span'), { textContent: '手順がありません。下のボタンか「文字を追加」で足してください。', style: 'color:var(--mut);font-size:13px' }));
+    e.steps.forEach((s, i) => {
+      const d = document.createElement('span'); d.className = 'st' + (i === this.sel ? ' sel' : '');
+      d.innerHTML = `<span class="n">${i + 1}</span><span></span><button title="前へ">←</button><button title="後ろへ">→</button><button title="消す">×</button>`;
+      d.children[1].textContent = this.stepText(s);
+      const [bl, br, bx] = d.querySelectorAll('button');
+      bl.disabled = i === 0; br.disabled = i === e.steps.length - 1;
+      bl.onclick = ev => { ev.stopPropagation(); [e.steps[i - 1], e.steps[i]] = [e.steps[i], e.steps[i - 1]]; this.sel = i - 1; this.renderEdit(); };
+      br.onclick = ev => { ev.stopPropagation(); [e.steps[i + 1], e.steps[i]] = [e.steps[i], e.steps[i + 1]]; this.sel = i + 1; this.renderEdit(); };
+      bx.onclick = ev => { ev.stopPropagation(); e.steps.splice(i, 1); this.sel = Math.min(this.sel, e.steps.length - 1); this.renderEdit(); };
+      d.onclick = () => { this.sel = i; this.renderEdit(); };
+      box.append(d);
+    });
+    const over = e.steps.length > this.info.steps;
+    $('macCount').textContent = `${e.steps.length} / ${this.info.steps} 手順`; $('macCount').style.color = over ? 'var(--ng)' : '';
+    $('macAddKey').disabled = $('macAddWait').disabled = e.steps.length >= this.info.steps;
+    // 選んでいる手順の編集
+    const se = $('macStepEdit'), s = e.steps[this.sel];
+    se.hidden = !s; if (!s) return;
+    $('macStepTitle').textContent = `手順 ${this.sel + 1}`;
+    $('macStepType').value = s.t;
+    const val = $('macStepVal'); val.innerHTML = '';
+    if (s.t === 4) {
+      const n = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: this.info.waitMax, step: 10, value: s.v, style: 'width:100px' });
+      n.onchange = () => { s.v = Math.max(0, Math.min(this.info.waitMax, Math.round(Number(n.value) || 0))); this.renderEdit(); };
+      val.append(n, Object.assign(document.createElement('span'), { textContent: ` ミリ秒（1000 で 1 秒、最大 ${this.info.waitMax / 1000} 秒）`, style: 'color:var(--mut);font-size:12.5px' }));
+    } else km.usagePicker(val, s.v, v => { s.v = v >>> 0; this.renderEdit(); });
+  },
+  addText() {
+    const e = this.edit, text = $('macText').value; if (!e || !text) return;
+    const bad = [...new Set([...text].filter(c => CHAR_KEY[c] === undefined))];
+    const add = [...text].filter(c => CHAR_KEY[c] !== undefined).map(c => ({ t: 1, v: CHAR_KEY[c] }));
+    const room = this.info.steps - e.steps.length;
+    e.steps.push(...add.slice(0, room));
+    if (add.length > room) toast(`手順の上限（${this.info.steps}）を超えるので、${add.length - room} 文字は入りませんでした`);
+    else if (bad.length) toast(`送れない文字は飛ばしました：${bad.join(' ')}`);
+    $('macText').value = ''; this.sel = -1; this.renderEdit();
+  },
+  async save() {
+    const e = this.edit; if (!e) return;
+    const name = $('macName').value.trim(), nb = utf8.enc(name);
+    if (nb.length > this.info.nameMax) { toast('名前が長すぎます'); return; }
+    if (e.steps.length > this.info.steps) { toast('手順が多すぎます'); return; }
+    const held = new Set();
+    e.steps.forEach(s => { if (s.t === 2) held.add(s.v); if (s.t === 3) held.delete(s.v); });
+    if (held.size && !confirm(`「押したまま」にして「離す」がないキーがあります（${[...held].map(usageName).join('、')}）。このまま保存すると、マクロのあともそのキーが押されたままになります。保存しますか？`)) return;
+    const hex = nb.length ? [...nb].map(b => b.toString(16).padStart(2, '0')).join('') : '-';
+    let ok = (await link.cmd('mac begin'))?.startsWith('ok');
+    for (let i = 0; ok && i < e.steps.length; i += 8) {
+      const toks = e.steps.slice(i, i + 8).map(s => `${s.t}:${(s.v >>> 0).toString(16)}`).join(' ');
+      ok = (await link.cmd(`mac put ${i} ${toks}`))?.startsWith('ok');
+    }
+    const r = ok ? await link.cmd(`mac commit ${e.n} ${$('macTap').value} ${$('macWait').value} ${e.steps.length} ${hex}`) : null;
+    if (!r || !r.startsWith('ok mac')) { toast('保存できませんでした'); return; }
+    const fresh = await this.loadSlot(e.n);
+    if (fresh) this.list[this.list.findIndex(x => x.n === e.n)] = fresh;
+    this.edit = null; $('macEdit').hidden = true; this.renderList();
+    if (km.keymap) { km.render(); syncLayerNames(); }
+    toast('マクロを保存しました');
+  },
+  async clear() {
+    const e = this.edit; if (!e || !confirm(`マクロ ${e.n} を空にしますか？`)) return;
+    const r = await link.cmd(`mac clear ${e.n}`);
+    if (!r || !r.startsWith('ok mac')) { toast('空にできませんでした'); return; }
+    this.list[this.list.findIndex(x => x.n === e.n)] = this.parseGet(r);
+    this.edit = null; $('macEdit').hidden = true; this.renderList();
+    if (km.keymap) { km.render(); syncLayerNames(); }
+    toast('空にしました');
+  },
+  async test() {
+    const n = Number($('macTestSel').value); const area = $('macTestArea');
+    area.focus(); await sleep(150);
+    const r = await link.cmd(`mac run ${n}`);
+    if (!r || !r.startsWith('ok')) toast('送れませんでした');
+  },
+  // キーマップの「マクロ」の値（番号）を選ぶ欄
+  renderParam(box, value, onSet) {
+    const s = document.createElement('select');
+    for (let n = 1; n <= this.info.slots; n++) {
+      const m = this.list.find(x => x.n === n);
+      s.append(Object.assign(document.createElement('option'), { value: n, textContent: `${n}: ${this.nameOf(n)}${m && !m.steps.length ? '（空）' : ''}` }));
+    }
+    s.value = value; s.onchange = () => onSet(Number(s.value));
+    const go = Object.assign(document.createElement('button'), { textContent: 'マクロの中身を作る・変える' });
+    go.onclick = () => { document.querySelector('#tabs button[data-tab="mac"]').click(); this.open(Number(s.value)); };
+    box.append(s, go);
+  },
+};
+$('macName').oninput = () => mac.renderEdit();
+$('macTap').oninput = $('macWait').oninput = () => mac.renderEdit();
+$('macStepType').onchange = () => {
+  const s = mac.edit?.steps[mac.sel]; if (!s) return;
+  const t = Number($('macStepType').value);
+  if ((t === 4) !== (s.t === 4)) s.v = t === 4 ? 100 : CHAR_KEY.a;
+  s.t = t; mac.renderEdit();
+};
+$('macAddKey').onclick = () => { const e = mac.edit; if (!e) return; e.steps.push({ t: 1, v: CHAR_KEY.a }); mac.sel = e.steps.length - 1; mac.renderEdit(); };
+$('macAddWait').onclick = () => { const e = mac.edit; if (!e) return; e.steps.push({ t: 4, v: 100 }); mac.sel = e.steps.length - 1; mac.renderEdit(); };
+$('macAddText').onclick = () => mac.addText();
+$('macText').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); mac.addText(); } };
+$('macSave').onclick = () => mac.save();
+$('macCancel').onclick = () => { mac.edit = null; $('macEdit').hidden = true; };
+$('macClear').onclick = () => mac.clear();
+$('macTest').onclick = () => mac.test();
+
+/* =========================================================================
+   つながっていないとき：設定の内容と使い方を見るだけの表示
+   ========================================================================= */
+// 表示に使う既定値（src/cfg_settings.c の既定値と、右手の .conf の値。ファームを変えたらここも合わせる）
+const PREVIEW_DEFAULTS = { 'tb.cpi': 600, 'tb.speed': 100, 'tb.accel': 0, 'tb.am_on': 1, 'tb.am_ms': 800, 'tb.scroll_div': 16, 'tb.scroll_inv': 0, 'tb.smart': 1, 'tb.awake': 0,
+  'tb.squal_min': 0, 'tb.jitter': 0, 'enc.mode': 0, 'enc.inv': 0, 'enc.taps': 1, 'host.jis': 0, 'pwr.sleep_min': 0, 'bat.mode': 0, 'bat.min_mv': 1950, 'bat.max_mv': 2350,
+  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0 };
+// ZMK のキーの名前 → 表示（キーマップのファイルを読んで図にするときだけ使う）
+const ZMK_KEY = (() => {
+  const m = {};
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(c => m[c] = c);
+  for (let i = 0; i <= 9; i++) { m['N' + i] = String(i); m['NUMBER_' + i] = String(i); }
+  for (let i = 1; i <= 24; i++) m['F' + i] = 'F' + i;
+  const a = (names, v) => names.split(' ').forEach(n => m[n] = v);
+  a('SPACE SPC', 'Space'); a('ENTER RET RETURN', 'Enter'); a('ESC ESCAPE', 'Esc'); a('BSPC BACKSPACE', 'BS'); a('TAB', 'Tab'); a('DEL DELETE', 'Del');
+  a('LSHIFT LSHFT LEFT_SHIFT', '左Shift'); a('RSHIFT RSHFT RIGHT_SHIFT', '右Shift'); a('LCTRL LEFT_CONTROL', '左Ctrl'); a('RCTRL RIGHT_CONTROL', '右Ctrl');
+  a('LALT LEFT_ALT', '左Alt'); a('RALT RIGHT_ALT', '右Alt'); a('LGUI LEFT_GUI LWIN LEFT_WIN LCMD LEFT_COMMAND', '左Win'); a('RGUI RIGHT_GUI RWIN RIGHT_WIN', '右Win');
+  a('LEFT LEFT_ARROW', '←'); a('RIGHT RIGHT_ARROW', '→'); a('UP UP_ARROW', '↑'); a('DOWN DOWN_ARROW', '↓'); a('HOME', 'Home'); a('END', 'End');
+  a('PG_UP PAGE_UP', 'PgUp'); a('PG_DN PAGE_DOWN', 'PgDn'); a('INS INSERT', 'Ins'); a('PSCRN PRINTSCREEN', 'PrtSc'); a('CAPS CAPSLOCK', 'Caps');
+  a('SEMI SEMICOLON', ';'); a('SQT APOS SINGLE_QUOTE APOSTROPHE', "'"); a('DQT DOUBLE_QUOTES', '"'); a('COMMA', ','); a('DOT PERIOD', '.'); a('FSLH SLASH', '/');
+  a('BSLH BACKSLASH', '\\'); a('PIPE', '|'); a('MINUS', '-'); a('UNDER UNDERSCORE', '_'); a('EQUAL', '='); a('PLUS', '+'); a('ASTRK ASTERISK STAR', '*');
+  a('LBKT LEFT_BRACKET', '['); a('RBKT RIGHT_BRACKET', ']'); a('LBRC LEFT_BRACE', '{'); a('RBRC RIGHT_BRACE', '}'); a('LPAR LEFT_PARENTHESIS', '('); a('RPAR RIGHT_PARENTHESIS', ')');
+  a('LT LESS_THAN', '<'); a('GT GREATER_THAN', '>'); a('GRAVE', '`'); a('TILDE', '~'); a('EXCL EXCLAMATION', '!'); a('AT AT_SIGN', '@'); a('POUND HASH', '#');
+  a('DLLR DOLLAR', '$'); a('PRCNT PERCENT', '%'); a('CARET', '^'); a('AMPS AMPERSAND', '&'); a('QMARK QUESTION', '?'); a('COLON', ':');
+  a('LANG1', 'かな'); a('LANG2', '英数'); a('INT1', 'ろ'); a('INT2', 'カタカナひらがな'); a('INT3', '¥'); a('INT4', '変換'); a('INT5', '無変換');
+  a('C_MUTE', 'ミュート'); a('C_VOL_UP C_VOLUME_UP', '音量+'); a('C_VOL_DN C_VOLUME_DOWN', '音量−'); a('C_PP C_PLAY_PAUSE', '再生/停止'); a('C_NEXT', '次の曲'); a('C_PREV', '前の曲');
+  a('KP_PLUS', 'テンキー+'); a('KP_MINUS', 'テンキー-');
+  a('SCRL_UP', 'スクロール↑'); a('SCRL_DOWN', 'スクロール↓'); a('SCRL_LEFT', 'スクロール←'); a('SCRL_RIGHT', 'スクロール→');
+  a('MB1 LCLK', '左クリック'); a('MB2 RCLK', '右クリック'); a('MB3 MCLK', '中クリック'); a('MB4', '戻る'); a('MB5', '進む');
+  return m;
+})();
+function zmkKeyLabel(t) {
+  const fm = t.match(/^(LC|LS|LA|LG|RC|RS|RA|RG)\((.*)\)$/);
+  if (fm) { const inner = zmkKeyLabel(fm[2]); return fm[1].endsWith('S') && inner.length === 1 ? ({ '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+', '[': '{', ']': '}', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?', '\\': '|', '`': '~' }[inner] ?? `Shift+${inner}`) : `${{ LC: 'Ctrl', LS: 'Shift', LA: 'Alt', LG: 'Win', RC: 'Ctrl', RS: 'Shift', RA: 'Alt', RG: 'Win' }[fm[1]]}+${inner}`; }
+  return ZMK_KEY[t] ?? t;
+}
+const preview = {
+  map: null, layer: 0,
+  // キーマップのファイル（埋め込んだもの）から、レイヤー・コンボ・長押しの既定を読む
+  parse(text) {
+    const src = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const defs = {}; src.replace(/^#define\s+(\w+)\s+(\S+)/gm, (_, k, v) => { defs[k] = v; return ''; });
+    const block = (s, name) => { const i = s.search(new RegExp(`${name.startsWith('&') ? '' : '\\b'}${name}\\s*\\{`)); if (i < 0) return ''; let d = 0, j = s.indexOf('{', i); const st = j; for (; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) break; } return s.slice(st + 1, j); };
+    const nodes = s => { const out = []; const re = /([\w-]+)\s*\{([^{}]*)\}/g; let m; while ((m = re.exec(s))) out.push({ name: m[1], body: m[2] }); return out; };
+    const prop = (b, k) => { const m = b.match(new RegExp(`(?:^|[\\s;])${k}\\s*=\\s*([^;]*);`)); return m ? m[1].trim() : null; };
+    const binds = v => (v || '').replace(/[<>,]/g, ' ').split('&').map(x => x.trim().split(/\s+/).filter(Boolean).map(t => defs[t] ?? t)).filter(x => x.length);
+    const layers = nodes(block(src, 'keymap')).filter(n => prop(n.body, 'bindings')).map(n => ({
+      name: (prop(n.body, 'display-name') || '').replace(/"/g, '') || (n.name === 'default_layer' ? LAYER_NAMES[0] : n.name), b: binds(prop(n.body, 'bindings')), sensor: binds(prop(n.body, 'sensor-bindings')) }));
+    const combos = nodes(block(src, 'combos')).map(n => ({ keys: (prop(n.body, 'key-positions') || '').replace(/[<>]/g, '').trim().split(/\s+/).map(Number), b: binds(prop(n.body, 'bindings'))[0] })).filter(c => c.b);
+    const htOver = name => { const b = block(src, '&' + name); return { term: Number(prop(b, 'tapping-term-ms')?.replace(/[<>]/g, '')) || null, quick: prop(b, 'quick-tap-ms') ? Number(prop(b, 'quick-tap-ms').replace(/[<>]/g, '')) : null, flavor: prop(b, 'flavor')?.replace(/"/g, '') ?? null }; };
+    const encPairs = binds((block(src, 'nakano_enc').match(/bindings\s*=([^;]*);/) || [])[1]);
+    return { layers, combos, mt: htOver('mt'), lt: htOver('lt'), encPairs };
+  },
+  label(b) {
+    if (!b) return { main: '' };
+    const [beh, ...a] = b, k = zmkKeyLabel;
+    const lname = n => this.map?.layers[Number(n)]?.name ?? LAYER_NAMES[Number(n)] ?? `レイヤー${n}`;
+    switch (beh) {
+      case 'kp': return { main: k(a[0]) };
+      case 'mt': return { main: k(a[1]), sub: `長押し ${k(a[0])}` };
+      case 'lt': return { main: k(a[1]), sub: `長押し ${lname(a[0])}` };
+      case 'mo': return { main: lname(a[0]), sub: '押す間' };
+      case 'tog': return { main: lname(a[0]), sub: 'オン/オフ' };
+      case 'to': return { main: lname(a[0]), sub: '移動' };
+      case 'trans': return { main: '▽', cls: 'trans' };
+      case 'none': return { main: '—', cls: 'trans' };
+      case 'bt': return { main: a[0] === 'BT_SEL' ? `BT ${a[1]}` : a[0] === 'BT_CLR' ? 'BT 消去' : a[0] === 'BT_NXT' ? 'BT 次' : a[0] === 'BT_PRV' ? 'BT 前' : a.join(' ') };
+      case 'mkp': return { main: k(a[0]) };
+      case 'msc': return { main: k(a[0]) };
+      case 'nkmacro': return { main: `マクロ${a[0]}`, sub: 'マクロ' };
+      case 'studio_unlock': return { main: 'Studio 解除' };
+      case 'sys_reset': return { main: '再起動' };
+      case 'bootloader': return { main: '書込モード' };
+      default: return { main: [beh, ...a.map(k)].join(' ') };
+    }
+  },
+  render() {
+    const m = this.map;
+    $('kmNotReady').hidden = true; $('kmMain').hidden = true; $('kmPreview').hidden = false;
+    const layers = m ? m.layers : [{ name: LAYER_NAMES[0], fallback: true }];
+    this.layer = Math.min(this.layer, layers.length - 1);
+    const lb = $('kmpLayers'); lb.innerHTML = '';
+    layers.forEach((l, i) => { const b = document.createElement('button'); b.textContent = l.name; b.classList.toggle('on', i === this.layer); b.onclick = () => { this.layer = i; this.render(); }; lb.append(b); });
+    const L = layers[this.layer];
+    drawKeyboard($('kmpMap'), KEY_LAYOUT, 880, pos => {
+      if (L.fallback) { const [main, sub] = (KEY_LABEL[pos] || '').split('\n'); return { main, sub }; }
+      return this.label(L.b[pos]);
+    }, () => {}, []);
+    // エンコーダー：一番下のレイヤーは設定 enc.mode（既定は 0 番の組）、ほかは layer-defaults（ここでは表示しない）
+    const pair = m?.encPairs?.length ? [m.encPairs[0], m.encPairs[1]] : null;
+    $('kmpEnc0').textContent = this.layer === 0 && pair ? this.label(pair[0]).main : '▽';
+    $('kmpEnc1').textContent = this.layer === 0 && pair ? this.label(pair[1]).main : '▽';
+    $('kmpEncNote').textContent = this.layer === 0 ? '' : '▽ = 下のレイヤーと同じ（レイヤーごとの既定はキーマップのファイルで決まります）';
+    $('kmpNote').textContent = m ? 'ファームに入っているキーマップの既定です。キーボードで変更・保存した内容は、接続すると表示されます。'
+      : '一番下のレイヤーの既定です（ほかのレイヤーは、ファームを埋め込んだページで表示されます）。';
+  },
+  combos() {
+    const tb = $('comboList'); tb.innerHTML = '';
+    const list = this.map?.combos ?? [];
+    if (!list.length) { tb.innerHTML = '<tr><td style="color:var(--mut)">接続すると、キーボードに入っているコンボが表示されます。</td></tr>'; return; }
+    list.forEach((c, i) => {
+      const tr = document.createElement('tr'); const out = this.label(c.b);
+      tr.innerHTML = `<td class="n">${i + 1}</td><td><b></b> → <span></span><div style="font-size:12px;color:var(--mut)">キーマップの既定</div></td><td class="act"><button>編集</button></td>`;
+      tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = [out.main, out.sub].filter(Boolean).join(' / ');
+      tb.append(tr);
+    });
+  },
+  holdTaps() {
+    const F = { 'hold-preferred': 0, 'balanced': 1, 'tap-preferred': 2, 'tap-unless-interrupted': 3 };
+    const base = { mt: { term: 200, quick: -1, idle: -1, flavor: 0 }, lt: { term: 200, quick: -1, idle: -1, flavor: 2 } }; // ZMK の &mt / &lt の既定
+    const mk = (key, display, name) => {
+      const o = this.map?.[key] ?? {}, b = { ...base[key] };
+      if (o.term) b.term = o.term; if (o.quick !== null && o.quick !== undefined) b.quick = o.quick; if (o.flavor) b.flavor = F[o.flavor] ?? b.flavor;
+      return { i: 0, now: { ...b }, def: { ...b }, name, display };
+    };
+    ht.items = this.map ? [mk('mt', 'Mod-Tap', 'mod_tap'), mk('lt', 'Layer-Tap', 'layer_tap')] : [];
+    $('htNone').hidden = !!this.map; $('htNone').textContent = '接続すると、キーボードの長押しのキーが表示されます。';
+    ht.render();
+  },
+  macros() {
+    mac.list = []; for (let n = 1; n <= mac.info.slots; n++) mac.list.push({ n, tap: 30, wait: 15, count: 0, name: '', steps: [] });
+    $('macNone').hidden = true; mac.renderList();
+    // 例として編集欄も見せる
+    mac.edit = { n: 1, tap: 30, wait: 15, name: '', steps: [{ t: 2, v: (7 << 16 | 0xE0) >>> 0 }, { t: 1, v: CHAR_KEY.c }, { t: 3, v: (7 << 16 | 0xE0) >>> 0 }, { t: 4, v: 100 }, ...[...'hello'].map(c => ({ t: 1, v: CHAR_KEY[c] }))] };
+    $('macEdit').hidden = false; $('macEditTitle').textContent = 'マクロの編集（例：Ctrl+C のあと 0.1 秒待って hello と打つ）';
+    $('macName').value = '例'; $('macTap').value = 30; $('macWait').value = 15; mac.sel = -1; mac.renderEdit();
+  },
+  show() {
+    try { this.map = fw?.keymap ? this.parse(fw.keymap) : null; } catch (e) { this.map = null; log(`キーマップの表示に失敗: ${e.message}`, 'ng'); }
+    state.values = { ...PREVIEW_DEFAULTS }; bindAll(); showBatLinear();
+    this.render(); this.combos(); this.holdTaps(); this.macros();
+    $('btName').value = 'keyboard'; $('btNameBytes').textContent = '';
+    document.querySelectorAll('#txSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === 'default')); $('txNow').textContent = '–';
+    this.lock(true);
+  },
+  // 変更の操作を止める（ファームのタブ・開閉する説明・レイヤーの切り替えは使える）
+  lock(on) {
+    document.body.classList.toggle('preview', on);
+    document.querySelectorAll('#app input, #app select, #app button, #app textarea').forEach(el => {
+      if (on) { if (el.closest('#tab-fw') || el.closest('#kmpLayers')) return; if (!el.disabled) { el.dataset.pv = 1; el.disabled = true; } }
+      else if (el.dataset.pv) { delete el.dataset.pv; el.disabled = false; }
+    });
+  },
+  hide() { this.lock(false); $('kmPreview').hidden = true; mac.edit = null; $('macEdit').hidden = true; },
+};
 
 /* =========================================================================
    画面の切り替えなど

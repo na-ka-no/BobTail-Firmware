@@ -7,6 +7,7 @@
 
 埋め込むのは keyboard_R / keyboard_L / settings_reset の .uf2（名前の一部が合えばよい）。
 ファームの版数（設定アプリとの取り決めの版数）は src/nakano_cfg.h から読む。
+キーマップ（config/cool642tb-mini.keymap）も入れる（つながっていないときの表示用）。
 """
 import argparse, base64, datetime, json, pathlib, re, sys
 
@@ -40,6 +41,10 @@ def main():
                       'size': p.stat().st_size, 'b64': base64.b64encode(p.read_bytes()).decode()})
     data = {'built': datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y-%m-%d %H:%M'),
             'commit': a.commit[:7], 'proto': int(m.group(1)) if m else 0, 'files': files}
+    # つながっていないときに図で見せるためのキーマップ（ファームに入っているもの）
+    km = ROOT / 'config/cool642tb-mini.keymap'
+    if km.exists():
+        data['keymap'] = km.read_text(encoding='utf-8')
     block = f'{START}\n<script id="fwdata" type="application/json">{json.dumps(data, ensure_ascii=False)}</script>\n{END}'
     head, rest = html.split(START, 1)
     _, tail = rest.split(END, 1)

@@ -27,6 +27,7 @@
  *   name reset                  ファームの既定の名前に戻す
  *   list [<先頭>]               ok list <キー>...（入りきらないときは最後に +<続きの番号>）
  *   encb get|set|clear ...      エンコーダーのレイヤーごとの動作（enc_behavior.h）
+ *   mac ...                     マクロ（macro_rt.h）
  *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない behavior 用）
  *   laser                       ok laser <VCSEL_CTL> <LSR_CONTROL> <出力有効> <異常> <実験用ファーム>（版数 4 から）
  *   laser set <a> <b>           実験用ファームだけ：R_BIN_SEL_REG / COMPL_RBIN_SEL を 0/1 に（保存しない。tbinit で戻る）

@@ -1,0 +1,17 @@
+# nakano 設定モジュール：設定アプリで中身を書き換えられるマクロ（src/macro_rt.c）
+# キーマップでは &nkmacro <番号>（1 から）で使う
+description: Macro whose steps are stored in flash and edited from the settings app
+
+compatible: "nakano,behavior-macro"
+
+include: one_param.yaml
+
+properties:
+  key-press:
+    type: phandle
+    required: true
+    description: "キーを送る behavior（&kp）"
+  none:
+    type: phandle
+    required: true
+    description: "何もしない behavior（&none）。最初の手順が「待つ」のときに使う"

@@ -13,6 +13,7 @@
 #   tests/hold-tap … ZMK 本体の hold-tap の試験（zmk/app/tests/hold-tap、MIT）を、compatible を
 #                 nakano,behavior-hold-tap に変えただけのもの（&mt / &lt も置き換え）
 #   tests/hold-tap-runtime … 長押し時間を実行中に変えると判定が変わることの試験
+#   tests/macro … マクロ（nakano,behavior-macro）の試験。キーの順番（run）と待ち時間（timing）
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 : "${ZMK_APP:?ZMK_APP に zmk/app のパスを入れてください}"

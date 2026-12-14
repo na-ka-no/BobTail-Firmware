@@ -19,11 +19,13 @@
 &mt {
     compatible = "nakano,behavior-hold-tap";
     flavor = "balanced";
+    tapping-term-ms = <400>;
     quick-tap-ms = <0>;
 };
 
 &lt {
     compatible = "nakano,behavior-hold-tap";
+    tapping-term-ms = <400>;
 };
 
 / {
@@ -50,7 +52,8 @@
     behaviors {
         /*
          * エンコーダー：回したときの動作は、設定アプリのキーマップのタブでレイヤーごとに決められる
-         * （src/enc_behavior.c）。下の bindings は既定に使う「時計回り, 反時計回り」の組の一覧。
+         * （src/enc_behavior.c）。下の bindings は既定に使う「上に回す, 下に回す」の組の一覧
+         * （ホイール型のエンコーダー。ZMK の言い方では「時計回り, 反時計回り」の順）。
          * 一番下のレイヤーの既定は設定 enc.mode（0 = 縦スクロール）、ほかのレイヤーの既定は layer-defaults
          * （<レイヤー番号 組の番号>）。ここに置くのは一番下のレイヤーの sensor-bindings だけでよい。
          */

@@ -36,6 +36,24 @@ config NAKANO_HOLD_TAP_TEST_TERM_MS
       試験用（tests/hold-tap-runtime）。0 以外なら、起動時にすべての hold-tap の長押し時間を
       この値に変える（設定アプリから変えたときと同じ関数を通す）。普段は 0 のまま。
 
+# 設定アプリで中身を書き換えられるマクロ（macro_rt.c）
+config NAKANO_MACRO_SLOTS
+    int "Number of macros"
+    default 8
+    range 1 16
+
+config NAKANO_MACRO_STEPS
+    int "Max steps per macro"
+    default 32
+    range 4 64
+    help
+      1 手順で behavior の順番待ち（CONFIG_ZMK_BEHAVIORS_QUEUE_SIZE）を最大 2 つ使うので、
+      順番待ちの大きさは手順の上限の 2 倍より大きくしておく。
+
+config NAKANO_MACRO_TEST_PRELOAD
+    bool "Test only: preload macro 1 at boot"
+    default n
+
 config NAKANO_HOST_JIS_DEFAULT
     int "Default for host.jis (0 = US host, 1 = JIS host)"
     default 0

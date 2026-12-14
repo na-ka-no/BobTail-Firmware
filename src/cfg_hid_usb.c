@@ -37,6 +37,15 @@ BUILD_ASSERT(CONFIG_HID_INTERRUPT_EP_MPS >= NAKANO_CFG_REPORT_SIZE,
 static const struct device *hid_dev;
 static K_SEM_DEFINE(in_sem, 1, 1);
 
+/*
+ * 送信中のレポートを置いておく場所。
+ * nRF の USB ドライバーは、渡したバッファをコピーせず、PC が受け取りに来たときに直接読み出す
+ * （drivers/usb/device/usb_dc_nrfx.c の usb_dc_ep_write）。呼び出し側の一時的なバッファを渡すと、
+ * 送り終わる前に次の内容で上書きされて、PC には途中から 0 や別の中身が届いてしまう。
+ * 送信は in_sem で1つずつなので、送り終わる（in_ready_cb）までここは書き換えない。
+ */
+static uint8_t tx_buf[NAKANO_CFG_REPORT_SIZE];
+
 static void usb_send(const char *text, size_t len);
 NAKANO_CFG_CHANNEL_DEFINE(usb_channel, usb_send);
 
@@ -55,7 +64,8 @@ int nakano_cfg_hid_usb_write(const uint8_t *report) {
         LOG_WRN("config HID IN busy, report dropped");
         return -EBUSY;
     }
-    int err = hid_int_ep_write(hid_dev, report, NAKANO_CFG_REPORT_SIZE, NULL);
+    memcpy(tx_buf, report, NAKANO_CFG_REPORT_SIZE);
+    int err = hid_int_ep_write(hid_dev, tx_buf, NAKANO_CFG_REPORT_SIZE, NULL);
     if (err) {
         k_sem_give(&in_sem);
         LOG_WRN("config HID write failed: %d", err);

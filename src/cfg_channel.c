@@ -20,6 +20,7 @@
 #include "boot_led.h"
 #include "split_cfg.h"
 #include "enc_behavior.h"
+#include "macro_rt.h"
 #include "studio_tunnel.h"
 #include <zmk/keymap.h>
 #include <zmk/behavior.h>
@@ -348,6 +349,11 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 #endif
+
+    if (!strncmp(cmd, "mac ", 4)) {
+        nakano_macro_cmd(cmd + 4, reply, reply_size);
+        return;
+    }
 
     if (!strncmp(cmd, "encb ", 5)) {
         nakano_encb_cmd(cmd + 5, reply, reply_size);

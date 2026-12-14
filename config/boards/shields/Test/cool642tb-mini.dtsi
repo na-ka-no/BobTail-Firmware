@@ -153,6 +153,17 @@
          * 右手から左手へ設定（電池の計算のしかた・起動時の LED）を渡すための内部用の behavior。
          * キーマップには置かない。左右の間で送れる名前は 8 文字までなので短い名前にしている。
          */
+        /*
+         * マクロ（src/macro_rt.c）。中身は設定アプリの「マクロ」で作り、キーマップでは &nkmacro <番号> で使う。
+         */
+        nkmacro: nkmacro {
+            compatible = "nakano,behavior-macro";
+            #binding-cells = <1>;
+            key-press = <&kp>;
+            none = <&none>;
+            display-name = "マクロ";
+        };
+
         nkcfg: nkcfg {
             compatible = "nakano,behavior-split-cfg";
             #binding-cells = <2>;
