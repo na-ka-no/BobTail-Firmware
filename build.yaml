@@ -12,5 +12,7 @@ include:
   - board: xiao_ble//zmk
     shield: cool642tb-mini_L
     artifact-name: keyboard_L
+  # 設定の初期化
   - board: xiao_ble//zmk
     shield: settings_reset
+    artifact-name: settings_reset

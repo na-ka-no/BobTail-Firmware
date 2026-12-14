@@ -123,6 +123,7 @@
     <button data-tab="bt">Bluetooth</button>
     <button data-tab="bat">電池</button>
     <button data-tab="pwr">節電</button>
+    <button data-tab="fw">ファーム</button>
     <button data-tab="misc">バックアップ・診断</button>
   </nav>
 </header>
@@ -132,6 +133,7 @@
     <div>キーボードを USB か Bluetooth で PC につないだ状態で、「キーボードに接続」を押してください。</div>
     <div style="font-size:13px;margin-top:6px">Chrome または Edge で開いてください。変更はその場でキーボードに保存されます。</div>
     <button class="primary" id="connect2">キーボードに接続</button>
+    <div><button id="fwOpen" hidden style="margin-top:10px">ファームのダウンロード（つながらないときも使えます）</button></div>
   </div>
 
   <div id="app" hidden>
@@ -439,6 +441,27 @@
     </div>
   </section>
   </div>
+  <!-- ファーム -->
+  <section class="tab" id="tab-fw">
+    <!-- キーボードにつないでいなくても使えるよう、#app の外に置いている -->
+    <div class="card">
+      <h2>ファームのダウンロード</h2>
+      <p class="desc" id="fwInfo">このページにはファームが入っていません。GitHub のビルドで作られた「keyboard-settings」のページを使うと、ここからダウンロードできます。</p>
+      <div id="fwVer" class="note" hidden></div>
+      <div id="fwList"></div>
+    </div>
+    <div class="card">
+      <h2>書き込み方</h2>
+      <ol style="margin:0;padding-left:20px;font-size:14px;line-height:1.8">
+        <li>書き込みたい側（右手・左手）を USB で PC につなぎます。</li>
+        <li>XIAO のリセットボタンを、すばやく 2 回押します。PC にドライブが出てきます（XIAO の場合は「XIAO-SENSE」などの名前）。</li>
+        <li>ダウンロードした .uf2 ファイルを、そのドライブにコピーします。</li>
+        <li>コピーが終わると自動で再起動して、ドライブは消えます（「正しく取り外されなかった」と出ることがありますが、問題ありません）。</li>
+      </ol>
+      <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">設定・キーマップ・ペアリングは、ファームを書き込んでも消えません（設定の初期化のファームを除く）。</p>
+    </div>
+  </section>
+
 </main>
 
 <!-- コンボの編集 -->
@@ -491,6 +514,8 @@
 
 <div id="toast"></div>
 
+<!-- BEGIN firmware（生成物。app/firmware/embed.py で入れる） -->
+<!-- END firmware -->
 <!-- BEGIN studio-client（生成物。studio-client/build.sh で作り直す） -->
 <script>
 /* @zmkfirmware/zmk-studio-ts-client 0.0.18 (MIT, ZMK Project), protobufjs (BSD-3-Clause), async-mutex (MIT) をまとめたもの */
@@ -663,6 +688,12 @@ function setConnected(on) {
   $('status').textContent = on ? `接続中（${state.name}）` : '未接続';
   $('connect').hidden = on; $('disconnect').hidden = !on;
   $('notConnected').hidden = on; $('app').hidden = !on;
+  if (on) { // つないだら、選ばれているタブ（はじめはキーマップ）を出す
+    const t = document.querySelector('#tabs button.active')?.dataset.tab || 'km';
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t));
+  }
+  if (!on) document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'km'));
+  if (!on) document.querySelectorAll('#app .tab').forEach(t => t.classList.toggle('active', t.id === 'tab-km'));
   if (!on) $('title').textContent = 'キーボード設定';
 }
 
@@ -691,6 +722,7 @@ async function loadAll() {
   await ht.load();
   await loadName();
   showBatLinear();
+  showFwVersion();
   toast('読み込みました');
 }
 
@@ -1660,6 +1692,43 @@ $('btNameReset').onclick = async () => {
   const r = await link.cmd('name reset');
   if (r && r.startsWith('ok name')) { toast('既定の名前に戻しました'); await loadName(); } else toast('戻せませんでした');
 };
+
+/* =========================================================================
+   ファームのダウンロード（埋め込まれているときだけ）
+   ========================================================================= */
+const fw = (() => { try { return JSON.parse(document.getElementById('fwdata')?.textContent || 'null'); } catch { return null; } })();
+function renderFw() {
+  if (!fw || !fw.files?.length) return;
+  $('fwInfo').textContent = `このページに入っているファーム：${fw.built} に作成${fw.commit ? `（コミット ${fw.commit}）` : ''}。`;
+  const list = $('fwList'); list.innerHTML = '';
+  fw.files.forEach(f => {
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<label class="name"></label><div class="ctl"><button class="primary">ダウンロード</button><span style="font-size:12.5px;color:var(--mut)"></span></div><div class="help"></div>`;
+    row.querySelector('.name').textContent = f.label;
+    row.querySelector('.ctl span').textContent = `${f.name}（${Math.round(f.size / 1024)} KB）`;
+    row.querySelector('.help').textContent = f.desc;
+    row.querySelector('button').onclick = () => {
+      const bin = atob(f.b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8], { type: 'application/octet-stream' })); a.download = f.name;
+      document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
+    list.append(row);
+  });
+  showFwVersion();
+}
+// つないでいるキーボードのファームが、このページのものと同じ版か
+function showFwVersion() {
+  const el = $('fwVer');
+  if (!fw?.proto || !link) { el.hidden = true; return; }
+  el.hidden = false;
+  el.textContent = state.proto < fw.proto ? `つないでいるキーボードのファームは古い版です（キーボード：版数 ${state.proto}、このページ：版数 ${fw.proto}）。右手のファームを書き込むと、すべての機能が使えます。`
+    : state.proto > fw.proto ? `つないでいるキーボードのファームは、このページより新しい版です（キーボード：版数 ${state.proto}、このページ：版数 ${fw.proto}）。`
+    : `つないでいるキーボードのファームは、このページと同じ版です（版数 ${fw.proto}）。`;
+}
+renderFw();
+if (fw?.files?.length) $('fwOpen').hidden = false;
+$('fwOpen').onclick = () => { document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-fw')); $('tab-fw').scrollIntoView({ behavior: 'smooth' }); };
 
 /* =========================================================================
    画面の切り替えなど

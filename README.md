@@ -41,6 +41,12 @@ Bluetooth の名前は設定アプリで機種ごとに変えます（キーボ�
 キーマップの読み書きは ZMK 本体の Studio の機能をそのまま使い、通信だけを設定用 HID に通しています（`src/studio_tunnel.c`）。
 公式の ZMK Studio（https://zmk.studio/）もこれまでどおり使えます。
 
+GitHub でビルドすると、ファームを埋め込んだ設定アプリが「keyboard-settings」としてできる
+（`.github/workflows/build.yml` の settings-app）。そのページの「ファーム」タブから、同じビルドのファームを
+ダウンロードできる（キーボードにつながらないときも使える）。手元で埋め込むときは
+`python3 app/firmware/embed.py app/keyboard-settings.html <uf2 のフォルダ> --out <出力>`。
+リポジトリの `app/keyboard-settings.html` にはファームは入っていない。
+
 設定アプリに埋め込んでいる ZMK Studio の公式クライアント（`@zmkfirmware/zmk-studio-ts-client`）は、
 `app/studio-client/build.sh` で作り直せます。
 

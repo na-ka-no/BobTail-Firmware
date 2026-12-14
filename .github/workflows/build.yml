@@ -3,3 +3,20 @@ on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@603bc3c75759ae59ead26d7e772f91157833a2e8
+
+  # ビルドしたファームを設定アプリに埋め込み、「keyboard-settings」としてダウンロードできるようにする。
+  # このページの「ファーム」タブから、同じビルドのファームをダウンロードできる。
+  settings-app:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: fw
+      - run: python3 app/firmware/embed.py app/keyboard-settings.html fw --out keyboard-settings.html --commit ${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-settings
+          path: keyboard-settings.html
