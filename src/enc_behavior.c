@@ -1,8 +1,12 @@
 /*
  * nakano 設定モジュール：エンコーダー（回したときの動作を設定アプリで切り替える）
  *
- * ZMK 本体の sensor-rotate と同じ仕組みで、キーマップの sensor-bindings に置いて使う。
- *   bindings には「時計回り, 反時計回り」の組を、動作の種類の数だけ並べる（enc.mode で選ぶ）
+ * ZMK 本体の sensor-rotate と同じ仕組みで、キーマップの一番下のレイヤーの sensor-bindings にだけ置く。
+ * 回したときは「有効なレイヤーのうち一番上で、設定のあるレイヤー」の動作を使う：
+ *   1. 設定アプリでそのレイヤーに決めた動作（どの behavior でも。encb set。フラッシュに保存）
+ *   2. キーマップの layer-defaults で決めたそのレイヤーの既定（bindings の何番目の組か）
+ *   3. 一番下のレイヤーなら、設定 enc.mode で選んだ組（これまでの設定との互換）
+ * bindings には「時計回り, 反時計回り」の組を並べる（既定に使う動作の一覧）。
  *   enc.inv  … 向きを逆にする
  *   enc.taps … 1クリックあたり何回動作させるか
  *
@@ -28,19 +32,34 @@
 #include <zmk/virtual_key_position.h>
 #include <zmk/events/position_state_changed.h>
 
+#include <stdio.h>
+#include <string.h>
+#include <zephyr/settings/settings.h>
+
 #include "cfg_settings.h"
+#include "enc_behavior.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
-#define MAX_MODES 8
+#define MAX_MODES 12
 
 struct enc_rt_config {
     struct zmk_behavior_binding bindings[MAX_MODES * 2];
     int binding_count;
     int tap_ms;
 };
+
+/* 設定アプリで決めたレイヤーごとの動作（[0] = 時計回り、[1] = 反時計回り。behavior は Studio と同じ番号） */
+struct encb {
+    uint8_t set;
+    uint8_t reserved;
+    uint16_t id[2];
+    uint32_t p1[2];
+    uint32_t p2[2];
+};
+static struct encb user_cfg[ZMK_KEYMAP_LAYERS_LEN];
 
 struct enc_rt_data {
     struct sensor_value remainder[ZMK_KEYMAP_SENSORS_LEN][ZMK_KEYMAP_LAYERS_LEN];
@@ -94,16 +113,14 @@ static int enc_process(struct zmk_behavior_binding *binding, struct zmk_behavior
         return ZMK_BEHAVIOR_TRANSPARENT;
     }
 
-    int modes = cfg->binding_count / 2;
-    int m = nakano_setting_get(NS_ENC_MODE);
-    if (m < 0 || m >= modes) {
-        m = 0;
-    }
     bool cw = triggers > 0;
     if (nakano_setting_get(NS_ENC_INV)) {
         cw = !cw;
     }
-    struct zmk_behavior_binding b = cfg->bindings[m * 2 + (cw ? 0 : 1)];
+    struct zmk_behavior_binding b;
+    if (!nakano_encb_resolve(cw ? 0 : 1, &b)) {
+        return ZMK_BEHAVIOR_OPAQUE; /* どのレイヤーにも動作がない */
+    }
     int count = abs(triggers) * nakano_setting_get(NS_ENC_TAPS);
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT)
@@ -116,6 +133,179 @@ static int enc_process(struct zmk_behavior_binding *binding, struct zmk_behavior
     }
     return ZMK_BEHAVIOR_OPAQUE;
 }
+
+/* ---- 既定（キーマップの bindings と layer-defaults） ---- */
+
+static const struct enc_rt_config *enc_cfg(void);
+
+#define LAYER_DEFAULTS_LEN DT_INST_PROP_LEN_OR(0, layer_defaults, 0)
+#if LAYER_DEFAULTS_LEN > 0
+static const int layer_defaults[] = DT_INST_PROP(0, layer_defaults);
+BUILD_ASSERT(LAYER_DEFAULTS_LEN % 2 == 0, "layer-defaults は「レイヤーの番号, 組の番号」の組");
+#endif
+
+/* そのレイヤーの既定の組の番号（なければ -1） */
+static int default_mode_for_layer(zmk_keymap_layer_id_t id) {
+#if LAYER_DEFAULTS_LEN > 0
+    for (int i = 0; i + 1 < LAYER_DEFAULTS_LEN; i += 2) {
+        if (layer_defaults[i] == id) {
+            return layer_defaults[i + 1];
+        }
+    }
+#endif
+    if (id == zmk_keymap_layer_default()) {
+        return nakano_setting_get(NS_ENC_MODE);
+    }
+    return -1;
+}
+
+/* そのレイヤーの動作（dir 0 = 時計回り）。あれば true */
+static bool binding_for_layer(zmk_keymap_layer_id_t id, int dir, struct zmk_behavior_binding *out,
+                              bool *is_user) {
+    const struct enc_rt_config *cfg = enc_cfg();
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS)
+    if (id < ZMK_KEYMAP_LAYERS_LEN && user_cfg[id].set) {
+        const char *name = zmk_behavior_find_behavior_name_from_local_id(user_cfg[id].id[dir]);
+        /* 透過（&trans）なら、この向きは下のレイヤーの動作を使う */
+        if (!name || !strcmp(name, "transparent")) {
+            return false;
+        }
+        *out = (struct zmk_behavior_binding){
+            .behavior_dev = name, .param1 = user_cfg[id].p1[dir], .param2 = user_cfg[id].p2[dir]};
+        *is_user = true;
+        return true;
+    }
+#endif
+    int m = default_mode_for_layer(id);
+    if (m < 0 || m >= cfg->binding_count / 2) {
+        return false;
+    }
+    *out = cfg->bindings[m * 2 + dir];
+    *is_user = false;
+    return true;
+}
+
+bool nakano_encb_resolve(int dir, struct zmk_behavior_binding *out) {
+    for (int idx = ZMK_KEYMAP_LAYERS_LEN - 1; idx >= 0; idx--) {
+        zmk_keymap_layer_id_t id = zmk_keymap_layer_index_to_id(idx);
+        if (id == ZMK_KEYMAP_LAYER_ID_INVAL || !zmk_keymap_layer_active(id)) {
+            continue;
+        }
+        bool is_user;
+        if (binding_for_layer(id, dir, out, &is_user)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* ---- 設定アプリの命令（encb get / set / clear）。behavior の番号は ZMK Studio と同じもの ---- */
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS)
+
+#if IS_ENABLED(CONFIG_SETTINGS)
+static void save_layer(int id) {
+    char key[32];
+    snprintf(key, sizeof(key), "nakano/encb/%d", id);
+    int err = user_cfg[id].set ? settings_save_one(key, &user_cfg[id], sizeof(user_cfg[id]))
+                               : settings_delete(key);
+    if (err) {
+        LOG_ERR("encoder binding save failed: %d", err);
+    }
+}
+
+static int encb_settings_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
+    int id = atoi(name);
+    if (id < 0 || id >= ZMK_KEYMAP_LAYERS_LEN || len != sizeof(struct encb)) {
+        return 0;
+    }
+    struct encb e;
+    if (read_cb(cb_arg, &e, sizeof(e)) == sizeof(e)) {
+        user_cfg[id] = e;
+    }
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(nakano_encb, "nakano/encb", NULL, encb_settings_set, NULL, NULL);
+#else
+static void save_layer(int id) {}
+#endif
+
+static void format_layer(int id, char *reply, size_t size) {
+    if (user_cfg[id].set) {
+        /* 設定アプリで決めた値をそのまま返す（透過も含めて） */
+        snprintf(reply, size, "ok encb %d u %u %u %u %u %u %u", id, user_cfg[id].id[0],
+                 user_cfg[id].p1[0], user_cfg[id].p2[0], user_cfg[id].id[1], user_cfg[id].p1[1],
+                 user_cfg[id].p2[1]);
+        return;
+    }
+    struct zmk_behavior_binding b[2];
+    bool user = false, ok = true;
+    for (int d = 0; d < 2; d++) {
+        ok = ok && binding_for_layer(id, d, &b[d], &user);
+    }
+    if (!ok) {
+        snprintf(reply, size, "ok encb %d n", id);
+        return;
+    }
+    snprintf(reply, size, "ok encb %d %c %u %u %u %u %u %u", id, user ? 'u' : 'd',
+             zmk_behavior_get_local_id(b[0].behavior_dev), b[0].param1, b[0].param2,
+             zmk_behavior_get_local_id(b[1].behavior_dev), b[1].param1, b[1].param2);
+}
+
+int nakano_encb_cmd(char *args, char *reply, size_t size) {
+    char *saveptr;
+    char *verb = strtok_r(args, " ", &saveptr);
+    char *sid = strtok_r(NULL, " ", &saveptr);
+    if (!verb || !sid) {
+        return snprintf(reply, size, "err encb syntax");
+    }
+    int id = atoi(sid);
+    if (id < 0 || id >= ZMK_KEYMAP_LAYERS_LEN) {
+        return snprintf(reply, size, "err encb layer");
+    }
+    if (!strcmp(verb, "get")) {
+        format_layer(id, reply, size);
+        return 0;
+    }
+    if (!strcmp(verb, "clear")) {
+        user_cfg[id] = (struct encb){0};
+        save_layer(id);
+        format_layer(id, reply, size);
+        return 0;
+    }
+    if (!strcmp(verb, "set")) {
+        unsigned long v[6];
+        for (int k = 0; k < 6; k++) {
+            char *t = strtok_r(NULL, " ", &saveptr);
+            char *end;
+            if (!t) {
+                return snprintf(reply, size, "err encb set needs 6 values");
+            }
+            v[k] = strtoul(t, &end, 0);
+            if (*end) {
+                return snprintf(reply, size, "err encb bad number");
+            }
+        }
+        struct encb e = {.set = 1};
+        for (int d = 0; d < 2; d++) {
+            e.id[d] = v[d * 3];
+            e.p1[d] = v[d * 3 + 1];
+            e.p2[d] = v[d * 3 + 2];
+            if (!zmk_behavior_find_behavior_name_from_local_id(e.id[d])) {
+                return snprintf(reply, size, "err encb behavior");
+            }
+        }
+        user_cfg[id] = e;
+        save_layer(id);
+        format_layer(id, reply, size);
+        return 0;
+    }
+    return snprintf(reply, size, "err encb syntax");
+}
+#else
+int nakano_encb_cmd(char *args, char *reply, size_t size) {
+    return snprintf(reply, size, "err encb not supported");
+}
+#endif
 
 static const struct behavior_driver_api enc_api = {
     .sensor_binding_accept_data = enc_accept_data,
@@ -134,7 +324,7 @@ static const struct behavior_driver_api enc_api = {
 #define ENC_INST(n)                                                                                \
     BUILD_ASSERT(DT_INST_PROP_LEN(n, bindings) % 2 == 0 &&                                         \
                      DT_INST_PROP_LEN(n, bindings) <= MAX_MODES * 2,                               \
-                 "bindings は「時計回り, 反時計回り」の組で、最大8組");                               \
+                 "bindings は「時計回り, 反時計回り」の組で、最大12組");                               \
     static const struct enc_rt_config enc_rt_config_##n = {                                        \
         .bindings = {LISTIFY(DT_INST_PROP_LEN(n, bindings), _ENTRY, (, ), n)},                     \
         .binding_count = DT_INST_PROP_LEN(n, bindings),                                            \
@@ -145,5 +335,13 @@ static const struct behavior_driver_api enc_api = {
                             CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &enc_api);
 
 DT_INST_FOREACH_STATUS_OKAY(ENC_INST)
+
+static const struct enc_rt_config *enc_cfg(void) { return &enc_rt_config_0; }
+
+#else
+
+int nakano_encb_cmd(char *args, char *reply, size_t size) {
+    return snprintf(reply, size, "err encb not supported");
+}
 
 #endif

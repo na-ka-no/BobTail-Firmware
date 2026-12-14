@@ -19,6 +19,9 @@
 #include "hold_tap_rt.h"
 #include "boot_led.h"
 #include "split_cfg.h"
+#include "enc_behavior.h"
+#include <zmk/keymap.h>
+#include <zmk/behavior.h>
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
 #include "../drivers/battery/nakano_battery.h"
 #endif
@@ -42,10 +45,18 @@ static void format_txpwr(char *reply, size_t size) {
 
 /* ---- 数値の設定：get <キー> / set <キー> <値> / range <キー> / list / defaults ---- */
 static void handle_setting_cmd(char *cmd, char *reply, size_t size) {
-    if (!strcmp(cmd, "list")) {
+    if (!strcmp(cmd, "list") || !strncmp(cmd, "list ", 5)) {
+        /* 返事は1行 200 文字までなので、入りきらないときは最後に「+<続きの番号>」を付けて区切る。
+         * 続きは「list <番号>」で読む（版数 6 から） */
+        int start = cmd[4] == ' ' ? atoi(cmd + 5) : 0;
         int n = snprintf(reply, size, "ok list");
-        for (int i = 0; nakano_setting_key(i) && n < (int)size; i++) {
-            n += snprintf(reply + n, size - n, " %s", nakano_setting_key(i));
+        for (int i = start; nakano_setting_key(i); i++) {
+            const char *k = nakano_setting_key(i);
+            if (n + 1 + (int)strlen(k) + 6 >= (int)size) {
+                snprintf(reply + n, size - n, " +%d", i);
+                return;
+            }
+            n += snprintf(reply + n, size - n, " %s", k);
         }
         return;
     }
@@ -269,6 +280,7 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
     }
 
     if (!strncmp(cmd, "get ", 4) || !strncmp(cmd, "set ", 4) || !strcmp(cmd, "list") ||
+        !strncmp(cmd, "list ", 5) ||
         !strcmp(cmd, "defaults") || !strncmp(cmd, "range ", 6)) {
         handle_setting_cmd(cmd, reply, reply_size);
         return;
@@ -325,6 +337,33 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
             return;
         }
         snprintf(reply, reply_size, "ok name %s", bt_get_name());
+        return;
+    }
+#endif
+
+    if (!strncmp(cmd, "encb ", 5)) {
+        nakano_encb_cmd(cmd + 5, reply, reply_size);
+        return;
+    }
+
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS)
+    if (!strncmp(cmd, "kmset ", 6)) {
+        /* キーの割り当てを直接書く。ZMK Studio は「値の説明（metadata）」のない behavior
+         * （Mouse Move・Mouse Scroll・External Power）を受け付けないので、その分だけここから書く。
+         * 保存は ZMK Studio の「保存」と同じ（ZMK の keymap の変更として扱われる） */
+        unsigned long layer, pos, id, p1, p2;
+        if (sscanf(cmd + 6, "%lu %lu %lu %lu %lu", &layer, &pos, &id, &p1, &p2) != 5) {
+            snprintf(reply, reply_size, "err kmset syntax");
+            return;
+        }
+        const char *name = zmk_behavior_find_behavior_name_from_local_id(id);
+        if (!name) {
+            snprintf(reply, reply_size, "err kmset behavior");
+            return;
+        }
+        struct zmk_behavior_binding b = {.behavior_dev = name, .param1 = p1, .param2 = p2};
+        int err = zmk_keymap_set_layer_binding_at_idx(layer, pos, b);
+        snprintf(reply, reply_size, err ? "err kmset %d" : "ok kmset", err);
         return;
     }
 #endif

@@ -90,6 +90,11 @@
   .kmap .k.trans .main { color: var(--mut); font-weight: 400; }
   .kmap .k.sel .sub { color: #fff; }
   .km-edit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+  .km-enc { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; padding: 8px 10px; background: var(--bg); border-radius: 10px; font-size: 13px; }
+  .km-enc .k { position: relative; width: 96px; height: 46px; flex-direction: column; }
+  .km-enc .k .main { font-weight: 600; font-size: 12.5px; }
+  .km-enc .k .sub { font-size: 10px; color: var(--mut); }
+  .km-enc .k.sel .sub { color: #fff; }
   .km-edit .row:first-of-type { border-top: 0; }
   .km-filter { width: 150px; }
   .meter { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 4px; }
@@ -113,7 +118,6 @@
     <button data-tab="km" class="active">キーマップ</button>
     <button data-tab="ht">長押し</button>
     <button data-tab="tb">トラックボール</button>
-    <button data-tab="enc">エンコーダー</button>
     <button data-tab="combo">コンボ</button>
     <button data-tab="host">入力（US / JIS）</button>
     <button data-tab="bt">Bluetooth</button>
@@ -152,10 +156,21 @@
           <select id="kmLayout" hidden></select>
         </div>
         <div id="kmap" class="kmap"></div>
-        <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。</div>
+        <div class="km-enc" id="kmEnc">
+          <b>エンコーダー</b>
+          <div class="k" id="kmEnc0"><span class="main"></span><span class="sub">右に回す</span></div>
+          <div class="k" id="kmEnc1"><span class="main"></span><span class="sub">左に回す</span></div>
+          <span id="kmEncSrc" style="color:var(--mut)"></span>
+          <button id="kmEncClear">既定に戻す</button>
+          <span class="spacer"></span>
+          <label class="switch"><input type="checkbox" data-key="enc.inv"> 回す向きを逆に</label>
+          <span>1クリックで</span><input type="range" data-key="enc.taps" min="1" max="5" step="1" style="width:90px;min-width:90px;flex:none"><span class="val" data-show="enc.taps" data-unit="回"></span>
+        </div>
+        <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
         <div class="km-edit" id="kmEdit" hidden>
           <div class="row"><label class="name" id="kmEditTitle">キー</label>
-            <div class="ctl"><select id="kmBeh"></select></div></div>
+            <div class="ctl"><select id="kmBeh"></select></div>
+            <div class="help" id="kmBehHelp"></div></div>
           <div class="row" id="kmP1Row"><label class="name" id="kmP1Name">値</label><div class="ctl" id="kmP1"></div></div>
           <div class="row" id="kmP2Row"><label class="name" id="kmP2Name">値</label><div class="ctl" id="kmP2"></div></div>
         </div>
@@ -229,24 +244,6 @@
         数値の目安はデータシートが公開されていないため示せません。<b>今うまく動いている組み合わせの値を基準に</b>、比べて使ってください。</p>
       </details>
       <div class="note" style="margin-top:8px">センサーのデータシートの推奨：<b>レンズの基準面からボールの表面まで 2.4 mm（2.2〜2.6 mm）</b>。この範囲から外れると見え方（SQUAL）が下がります。ケースの寸法を変えるときの目安にしてください。</div>
-      <details style="margin-top:10px" id="laserBox"><summary style="cursor:pointer;color:var(--ng);font-size:13.5px;font-weight:600">レーザーの設定（実験）</summary>
-        <div style="font-size:13px;margin:8px 0">
-          <p style="margin:0 0 6px">このセンサーの光源は目に見えない赤外線のレーザーです。出力は工場で目の安全基準（Class 1）に合わせてあり、データシートは<b>ソフトで出力を上げると基準を超えるおそれがある</b>と警告しています。
-          出力を直接決める設定はデータシートに書かれていません。ここで切り替えるのは、説明のない2つのビット（R_BIN_SEL_REG と COMPL_RBIN_SEL）だけです。名前から出力の調整（工場の段階分け）に関係していそうだと推測していますが、<b>何が起きるかは分かりません</b>。</p>
-          <ul style="margin:0 0 6px;padding-left:20px">
-            <li>切り替えている間は、ボールを外してセンサーをのぞき込まないでください。</li>
-            <li>変更は保存しません。「元に戻す」かキーボードの電源を切ると工場の状態に戻ります。センサーが異常を出したら自動で戻します。</li>
-            <li>販売・配布するキーボードには使わないでください。</li>
-            <li>効いたかどうかは、上の「測る」でシャッターと画像の明るさの変化を見て判断します（同じボール・同じ位置で比べる）。</li>
-          </ul>
-          <div>いまの値: <span id="laserNow">–</span> <button id="laserRead" style="margin-left:6px">読む</button></div>
-          <div class="ctl" style="margin-top:8px" id="laserCtl">
-            <select id="laserSel"><option value="0 0">R_BIN_SEL_REG=0 / COMPL_RBIN_SEL=0（工場の状態）</option><option value="1 0">R_BIN_SEL_REG=1 / COMPL_RBIN_SEL=0</option><option value="0 1">R_BIN_SEL_REG=0 / COMPL_RBIN_SEL=1</option><option value="1 1">R_BIN_SEL_REG=1 / COMPL_RBIN_SEL=1</option></select>
-            <button class="danger" id="laserApply">切り替える</button><button id="laserReset">元に戻す（センサーを再起動）</button>
-          </div>
-          <div id="laserMsg" style="margin-top:6px;color:var(--mut)"></div>
-        </div>
-      </details>
       <div class="row" style="margin-top:6px"><label class="name">賢い補正</label>
         <div class="ctl"><select data-key="tb.smart">
           <option value="1">自動（データシートどおり・既定）</option><option value="2">常に有効</option><option value="3">常に無効</option><option value="0">何もしない</option>
@@ -254,7 +251,7 @@
         <div class="help">データシートにある「対応できる面を広げる」補正です。自動では、明るい面（シャッター 45 未満）で有効、暗い面で無効に切り替えます。ボールによっては固定した方が安定するかもしれないので、「測る」で SQUAL を見ながら比べてください（効果の大きさは未確認）。</div></div>
       <div class="row"><label class="name">休止させない</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.awake"> 常に起きている</label></div>
-        <div class="help">センサーは止まってしばらくすると、読み取りの間隔を長くした休止に入ります。休止させないと、動かし始めの取りこぼしが減る可能性があります。そのぶん電池の減りが増えます。</div></div>
+        <div class="help">センサーは、ボールが止まってしばらくたつと、電池を節約するために読み取る回数を減らします（休止）。休止させないと、動かし始めの反応がよくなる可能性があります。ただし電池は早く減ります。</div></div>
       <div class="row"><label class="name">見え方が悪いときの動きを捨てる</label>
         <div class="ctl"><input type="range" data-key="tb.squal_min" min="0" max="150" step="1"><span class="val" data-show="tb.squal_min" data-fmt="off0"></span></div>
         <div class="help">SQUAL がこの値より小さい読み取りの動きを無視します。ボールを持ち上げたとき・離れすぎたときの勝手な動きを止めます。「測る」で、ボールを外したときと転がしたときの値を見て、その間に設定してください。</div></div>
@@ -292,27 +289,6 @@
         <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
       <div class="row"><label class="name">上下の向き</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.scroll_inv"> 逆にする</label></div></div>
-    </div>
-  </section>
-
-  <!-- エンコーダー -->
-  <section class="tab" id="tab-enc">
-    <div class="card">
-      <h2>エンコーダー（ベースレイヤー）</h2>
-      <p class="desc">ほかのレイヤーでの動作は、キーマップの設定のままです。</p>
-      <div class="row"><label class="name">回したときの動作</label>
-        <div class="ctl"><select data-key="enc.mode">
-          <option value="0">縦スクロール</option><option value="1">横スクロール</option>
-          <option value="2">音量</option><option value="3">上下の矢印キー</option>
-          <option value="4">左右の矢印キー</option><option value="5">ページ送り（PageUp / PageDown）</option>
-          <option value="6">タブの切り替え（Ctrl + PageUp / PageDown）</option><option value="7">拡大・縮小（Ctrl + テンキーの + / −）</option>
-        </select></div></div>
-      <div class="row"><label class="name">回す向き</label>
-        <div class="ctl"><label class="switch"><input type="checkbox" data-key="enc.inv"> 逆にする</label></div>
-        <div class="help">逆にしないときは、時計回り＝上・右・次・大きく。</div></div>
-      <div class="row"><label class="name">1クリックあたりの回数</label>
-        <div class="ctl"><input type="range" data-key="enc.taps" min="1" max="5" step="1"><span class="val" data-show="enc.taps" data-unit="回"></span></div>
-        <div class="help">大きくすると、1クリックで多くスクロール（多く動作）します。</div></div>
     </div>
   </section>
 
@@ -396,7 +372,7 @@
       <p class="desc">電圧から残量（%）を出す式を選びます。<b>左手にも同じ設定が送られます</b>（左右がつながったとき）。PC に表示される残量は、次の測定（1 分以内）から変わります。</p>
       <div class="row"><label class="name">計算のしかた</label>
         <div class="ctl"><select data-key="bat.mode">
-          <option value="0">これまでの式（1.95〜2.35 V を 0〜100%）</option>
+          <option value="0">BobTailESC・BobTail・cool642tb-mini（1.95〜2.35 V）</option>
           <option value="1">自分で決めた電圧の間を直線で</option>
           <option value="2">ZMK の標準（リチウムイオン 3.45〜4.2 V）</option>
         </select></div></div>
@@ -410,7 +386,7 @@
       <div style="font-size:12.5px;color:var(--mut);margin-bottom:6px">新品・満充電の電池を入れた直後に「満タン」、キーボードが動かなくなる少し前に「空」を押すと、手元の電池に合わせられます（押すと「自分で決めた電圧の間を直線で」に切り替わります）。</div>
       <div class="row"><label class="name">平均する回数</label>
         <div class="ctl"><input type="range" data-key="bat.avg" min="1" max="10" step="1"><span class="val" data-show="bat.avg" data-unit=" 回"></span></div>
-        <div class="help">直近の何回分の電圧を平均するか。多いほど残量の表示が落ち着き、変化が遅れて出ます（1 分ごとに測るので、5 回なら約 5 分分）。</div></div>
+        <div class="help">残量は、直近の何回分かの電圧の平均から計算します。電池の電圧は、気温の変化やキーボードの使い方（無線の送信など）で一時的に上下します。平均すると、そうした一時的な上下に引っぱられず、残量の表示が落ち着きます。回数を多くするほど落ち着きますが、本当に減ったときに表示へ出るのも遅れます（1 分ごとに測るので、5 回なら約 5 分前からの平均）。寒い場所に長く置いたときのような、続く変化までは消せません。</div></div>
     </div>
     <div class="card">
       <h2>電源を入れたときの LED</h2>
@@ -693,8 +669,14 @@ function setConnected(on) {
 async function disconnect() { km.stop(); tbq.stop(); bat.stop(); frame.loop = false; if (link) await link.close(); link = null; setConnected(false); }
 
 async function loadAll() {
-  const list = await link.cmd('list');
-  const keys = list && list.startsWith('ok list ') ? list.slice(8).split(' ') : [];
+  // 返事が長いときは「+<番号>」で区切られるので、続きを読む
+  const keys = [];
+  for (let start = 0, guard = 0; start !== null && guard < 10; guard++) {
+    const list = await link.cmd(start ? `list ${start}` : 'list');
+    if (!list || !list.startsWith('ok list')) break;
+    start = null;
+    for (const t of list.slice(7).trim().split(' ').filter(Boolean)) { if (t.startsWith('+')) start = Number(t.slice(1)); else keys.push(t); }
+  }
   for (const k of keys) {
     const r = await link.cmd(`get ${k}`);
     const m = r && r.match(/^ok (\S+) (-?\d+)$/);
@@ -1046,9 +1028,51 @@ const USAGE_CHOICES = [];
    ========================================================================= */
 const BEH_JA = { 'Key Press': 'キー', 'Momentary Layer': 'レイヤー（押している間）', 'Layer-Tap': 'タップでキー／長押しでレイヤー', 'Mod-Tap': 'タップでキー／長押しで修飾キー',
   'Transparent': '透過（下のレイヤーと同じ）', 'None': 'なし（何もしない）', 'Toggle Layer': 'レイヤーのオン/オフ', 'To Layer': 'レイヤーへ移動', 'Sticky Key': 'ワンショット修飾キー',
-  'Sticky Layer': 'ワンショットレイヤー', 'Bluetooth': 'Bluetooth の操作', 'Output Selection': '出力先（USB / Bluetooth）', 'Caps Word': 'Caps Word（単語だけ大文字）',
-  'Key Repeat': '直前のキーを繰り返す', 'Reset': '再起動', 'Bootloader': '書き込みモード', 'Studio Unlock': 'Studio のロック解除', 'Key Toggle': 'キーの押しっぱなし切り替え',
-  'Grave/Escape': 'Esc（Shift/Winで `）', 'Mouse Key Press': 'マウスボタン', 'Mouse Button Press': 'マウスボタン', 'External Power': '外部電源の切り替え', 'Soft Off': '電源オフ' };
+  'Sticky Layer': 'ワンショットレイヤー', 'Bluetooth': 'Bluetooth の操作', 'Output Selection': '出力先の切り替え（USB / Bluetooth）', 'Caps Word': 'Caps Word（単語だけ大文字）',
+  'Key Repeat': '直前のキーを繰り返す', 'Reset': 'キーボードの再起動', 'Bootloader': '書き込みモード', 'Studio Unlock': 'ZMK Studio のロック解除', 'Key Toggle': 'キーの押しっぱなし切り替え',
+  'Grave/Escape': 'Esc（Shift か Win と一緒なら `）', 'Mouse Key Press': 'マウスボタン', 'Mouse Button Press': 'マウスボタン', 'Soft Off': '電源オフ',
+  'mouse_move': 'マウスポインタを動かす', 'mouse_scroll': 'マウスのスクロール' };
+// 動作の説明（選んだときに下に出す）
+const BEH_DESC = {
+  'Key Press': '押したキーを PC に送ります。修飾キーにチェックすると、そのキーと一緒に押した扱いになります。',
+  'Transparent': 'このレイヤーでは何も決めず、下のレイヤーの割り当てを使います。',
+  'None': '押しても何も起きません。下のレイヤーの割り当ても使いません。',
+  'Momentary Layer': '押している間だけ、選んだレイヤーに切り替わります。',
+  'Layer-Tap': 'タップすると選んだキー、長押しすると押している間だけ選んだレイヤーになります。長押しの判定は「長押し」タブで変えられます。',
+  'Mod-Tap': 'タップすると選んだキー、長押しすると選んだ修飾キー（Ctrl など）になります。長押しの判定は「長押し」タブで変えられます。',
+  'Toggle Layer': '押すたびに、選んだレイヤーのオンとオフが切り替わります。',
+  'To Layer': '選んだレイヤーに切り替えて、そのままにします（もう一度押すまで戻りません）。',
+  'Sticky Key': '押して離したあと、次に押したキー1回だけに修飾キー（Ctrl や Shift など）がかかります。修飾キーを押しっぱなしにしなくてよくなります。',
+  'Sticky Layer': '押して離したあと、次に押したキー1回だけ、選んだレイヤーの割り当てになります。',
+  'Bluetooth': 'Bluetooth の接続先（プロファイル）を切り替えたり、登録を消したりします。',
+  'Output Selection': 'キー入力を送る先を USB と Bluetooth で切り替えます。USB と Bluetooth の両方でつながっているときに、どちらへ送るかを選ぶキーです。',
+  'Caps Word': '次にスペースなどを押すまで、英字を大文字で入力します。',
+  'Key Repeat': '直前に押したキーをもう一度送ります。',
+  'Reset': 'キーボードを再起動します（電源を入れ直したのと同じ。設定は消えません）。',
+  'Bootloader': 'ファームを書き込むモードにします（PC にドライブとして出てきます）。',
+  'Studio Unlock': 'ZMK Studio でキーマップを変えるときのロックを外すキーです。このキーボードはロックを使わない設定なので、置かなくて大丈夫です。',
+  'Key Toggle': '押すたびに、選んだキーの「押したまま」と「離した」が切り替わります。',
+  'Grave/Escape': 'ふつうは Esc。Shift か Win を押しながらだと `（バッククォート）を送ります。',
+  'Mouse Key Press': 'マウスのボタン（左クリックなど）を送ります。',
+  'Soft Off': 'キーボードの電源を切ります（もう一度入れるにはキーを押します）。',
+  'mouse_move': '押している間、マウスポインタを選んだ向きに動かします。',
+  'mouse_scroll': '押している間、選んだ向きにスクロールします。エンコーダーに置くと、1クリックごとにスクロールします。',
+};
+// このキーボードでは使わない・キーには置けないもの（一覧に出さない）
+const BEH_HIDDEN = n => n.startsWith('nakano 内部用') || ['External Power', 'enc_key_press'].includes(n);
+// ZMK Studio が受け付けない（値の説明がない）マウスの動作。キーへの割り当ては設定用の命令で書く
+const PTR_KIND = { 'mouse_move': 'move', 'mouse_scroll': 'scroll' };
+const PTR_DIRS = { move: [['上', 0, -1], ['下', 0, 1], ['左', -1, 0], ['右', 1, 0], ['左上', -1, -1], ['右上', 1, -1], ['左下', -1, 1], ['右下', 1, 1]],
+                   scroll: [['上', 0, 1], ['下', 0, -1], ['左', -1, 0], ['右', 1, 0]] };
+const PTR_DEF = { move: 600, scroll: 10 };
+const ptrVal = (x, y) => ((((x & 0xFFFF) << 16) | (y & 0xFFFF)) >>> 0);
+const ptrDec = v => ({ x: ((v >>> 16) << 16) >> 16, y: ((v & 0xFFFF) << 16) >> 16 });
+function ptrLabel(kind, v) {
+  const { x, y } = ptrDec(v); const sx = Math.sign(x), sy = Math.sign(y);
+  const d = PTR_DIRS[kind].find(([, dx, dy]) => dx === sx && dy === sy);
+  const arrow = { '上': '↑', '下': '↓', '左': '←', '右': '→', '左上': '↖', '右上': '↗', '左下': '↙', '右下': '↘' }[d?.[0]] ?? '?';
+  return { main: (kind === 'move' ? 'マウス' : 'スクロール') + arrow, sub: String(Math.max(Math.abs(x), Math.abs(y))) };
+}
 const WORD_JA = { 'Key': 'キー', 'Layer': 'レイヤー', 'Hold': '長押し', 'Tap': 'タップ', 'Modifier': '修飾キー', 'Command': '操作', 'Profile': 'プロファイル', 'Button': 'ボタン',
   'Next Profile': '次のプロファイル', 'Previous Profile': '前のプロファイル', 'Clear All Profiles': '全プロファイルを消去', 'Clear Selected Profile': '選択中のプロファイルを消去',
   'Select Profile': 'プロファイルを選ぶ', 'Disconnect Profile': 'プロファイルを切断', 'Toggle Outputs': '切り替え', 'USB Output': 'USB', 'BLE Output': 'Bluetooth',
@@ -1057,7 +1081,7 @@ const ja = w => WORD_JA[w] ?? w;
 // キーの図に出す短い名前
 const SHORT_JA = { 'Next Profile': 'BT 次', 'Previous Profile': 'BT 前', 'Clear All Profiles': 'BT 全消去', 'Clear Selected Profile': 'BT 消去', 'Select Profile': 'BT', 'Disconnect Profile': 'BT 切断',
   'Toggle Outputs': 'USB⇔BT', 'USB Output': 'USB', 'BLE Output': 'BT' };
-const BEH_SHORT = { 'Caps Word': 'CapsWord', 'Key Repeat': 'リピート', 'Reset': '再起動', 'Bootloader': '書込モード', 'Studio Unlock': 'Studio解除', 'Bluetooth': 'BT', 'Output Selection': '出力先', 'Soft Off': '電源オフ' };
+const BEH_SHORT = { 'Grave/Escape': 'Esc / `', 'Caps Word': 'CapsWord', 'Key Repeat': 'リピート', 'Reset': '再起動', 'Bootloader': '書込モード', 'Studio Unlock': 'Studio解除', 'Bluetooth': 'BT', 'Output Selection': '出力先', 'Soft Off': '電源オフ' };
 
 const km = {
   conn: null, ac: null, behaviors: {}, behaviorOrder: [], keymap: null, layouts: null, layer: 0, sel: -1, unsaved: false, locked: false, loading: false,
@@ -1107,7 +1131,8 @@ const km = {
       }
       const prio = ['Key Press', 'Transparent', 'None', 'Momentary Layer', 'Layer-Tap', 'Mod-Tap', 'Toggle Layer', 'To Layer'];
       // 設定モジュールの内部用の behavior（左右の設定の同期）は選べないようにする
-      for (const [id, d] of Object.entries(this.behaviors)) if ((d.displayName || '').startsWith('nakano 内部用')) delete this.behaviors[id];
+      this.allBehaviors = { ...this.behaviors };
+      for (const [id, d] of Object.entries(this.behaviors)) if (BEH_HIDDEN(d.displayName || '')) delete this.behaviors[id];
       this.behaviorOrder = Object.values(this.behaviors).sort((a, b) => {
         const pa = prio.indexOf(a.displayName), pb = prio.indexOf(b.displayName);
         return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || a.displayName.localeCompare(b.displayName);
@@ -1115,6 +1140,7 @@ const km = {
       this.layouts = (await this.call({ keymap: { getPhysicalLayouts: true } })).keymap.getPhysicalLayouts;
       this.keymap = (await this.call({ keymap: { getKeymap: true } }, 10000)).keymap.getKeymap;
       this.unsaved = !!(await this.call({ keymap: { checkUnsavedChanges: true } })).keymap.checkUnsavedChanges;
+      await this.loadEnc();
       this.layer = Math.min(this.layer, this.keymap.layers.length - 1); this.sel = -1;
       $('kmNotReady').hidden = true; $('kmMain').hidden = false;
       this.render();
@@ -1133,6 +1159,7 @@ const km = {
     if (n === 'Transparent') return { main: '▽', sub: '', cls: 'trans' };
     if (n === 'None') return { main: '—', sub: '', cls: 'trans' };
     if (n === 'Key Press') return { main: usageName(b.param1), sub: '' };
+    if (PTR_KIND[n]) return ptrLabel(PTR_KIND[n], b.param1);
     const set = this.paramSet(d, b.param1);
     const fmt = (desc, v) => !desc ? '' : desc.hidUsage ? usageName(v) : desc.layerId ? this.layerName(v) : desc.constant !== undefined ? (SHORT_JA[desc.name] ?? ja(desc.name)) : desc.range ? String(v) : '';
     const p1 = fmt(set?.p1, b.param1), p2 = fmt(set?.p2, b.param2);
@@ -1173,20 +1200,59 @@ const km = {
     drawKeyboard($('kmap'), this.keys(), 880, pos => {
       const b = layer.bindings[pos]; if (!b) return { main: '', sub: '' };
       return this.label(b);
-    }, pos => { this.sel = pos; this.render(); }, this.sel >= 0 ? [this.sel] : []);
+    }, pos => { this.sel = pos; this.render(); }, typeof this.sel === 'number' && this.sel >= 0 ? [this.sel] : []);
+    this.renderEnc();
     this.renderEditor();
+  },
+  // ---- エンコーダー（レイヤーごと。設定用の命令 encb で読み書き） ----
+  enc: {},
+  async loadEnc() {
+    this.enc = {};
+    if (state.proto < 6) return;
+    for (const l of this.keymap.layers) {
+      const r = await link.cmd(`encb get ${l.id}`, 2000, true);
+      const m = r && r.match(/^ok encb (\d+) ([udn])(?: (\d+) (\d+) (\d+) (\d+) (\d+) (\d+))?$/);
+      if (!m) continue;
+      const v = m.slice(3).map(Number);
+      this.enc[l.id] = { src: m[2], b: m[2] === 'n' ? null : [{ behaviorId: v[0], param1: v[1], param2: v[2] }, { behaviorId: v[3], param1: v[4], param2: v[5] }] };
+    }
+  },
+  transId() { return Number(Object.values(this.allBehaviors || this.behaviors).find(d => d.displayName === 'Transparent')?.id ?? 0); },
+  encBinding(dir) {
+    const e = this.enc[this.keymap.layers[this.layer].id];
+    return e?.b?.[dir] ?? { behaviorId: this.transId(), param1: 0, param2: 0 };
+  },
+  renderEnc() {
+    const box = $('kmEnc'); box.hidden = state.proto < 6;
+    if (box.hidden) return;
+    const e = this.enc[this.keymap.layers[this.layer].id];
+    [0, 1].forEach(dir => {
+      const el = $('kmEnc' + dir), b = this.encBinding(dir);
+      const lb = (e?.src === 'n' || this.behaviors[b.behaviorId]?.displayName === 'Transparent') ? { main: '▽', cls: 'trans' } : this.label(b);
+      el.querySelector('.main').textContent = lb.main; el.title = BEH_DESC[this.behaviors[b.behaviorId]?.displayName] ?? '';
+      el.classList.toggle('sel', this.sel === 'enc' + dir); el.classList.toggle('trans', lb.cls === 'trans');
+      el.onclick = () => { this.sel = 'enc' + dir; this.render(); };
+    });
+    $('kmEncSrc').textContent = !e ? '' : e.src === 'u' ? 'このレイヤー用に設定済み' : e.src === 'd' ? 'キーマップの既定' : '▽ = 下のレイヤーと同じ';
+    $('kmEncClear').disabled = e?.src !== 'u';
+  },
+  selBinding() {
+    if (typeof this.sel === 'string') return this.encBinding(Number(this.sel.slice(3)));
+    return this.keymap.layers[this.layer].bindings[this.sel];
   },
   renderEditor() {
     const ed = $('kmEdit');
-    if (this.sel < 0) { ed.hidden = true; return; }
+    if (this.sel === -1 || this.sel === undefined) { ed.hidden = true; return; }
     ed.hidden = false;
-    const layer = this.keymap.layers[this.layer], b = layer.bindings[this.sel];
-    $('kmEditTitle').textContent = `キー ${this.sel} の動作`;
+    const b = this.selBinding();
+    $('kmEditTitle').textContent = typeof this.sel === 'string' ? `エンコーダーを${this.sel === 'enc0' ? '右' : '左'}に回したとき` : `キー ${this.sel} の動作`;
     const bs = $('kmBeh'); bs.innerHTML = '';
-    this.behaviorOrder.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = BEH_JA[d.displayName] ? `${BEH_JA[d.displayName]}` : d.displayName; bs.append(o); });
+    this.behaviorOrder.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = BEH_JA[d.displayName] ?? d.displayName; bs.append(o); });
     bs.value = b.behaviorId;
     bs.onchange = () => this.setBinding({ behaviorId: Number(bs.value), ...this.defaultParams(this.behaviors[Number(bs.value)]) });
     const d = this.behaviors[b.behaviorId];
+    $('kmBehHelp').textContent = (d && BEH_DESC[d.displayName]) || '';
+    if (d && PTR_KIND[d.displayName]) { this.renderPointer(PTR_KIND[d.displayName], b); return; }
     const set = d ? this.paramSet(d, b.param1) : null;
     const p1descs = d ? (d.metadata || []).flatMap(s => s.param1 || []) : [];
     this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), p1descs, b.param1, v => {
@@ -1196,8 +1262,24 @@ const km = {
     });
     this.renderParam($('kmP2Row'), $('kmP2Name'), $('kmP2'), set?.p2 ? (set.set.param2 || []) : [], b.param2, v => this.setBinding({ behaviorId: b.behaviorId, param1: b.param1, param2: v }));
   },
+  // マウスの動かす向きと速さ（ZMK の MOVE_X / MOVE_Y と同じ詰め方）
+  renderPointer(kind, b) {
+    $('kmP2Row').hidden = true; $('kmP1Row').hidden = false; $('kmP1Name').textContent = '向きと量';
+    const box = $('kmP1'); box.innerHTML = '';
+    const { x, y } = ptrDec(b.param1); const sx = Math.sign(x), sy = Math.sign(y);
+    const dir = document.createElement('select');
+    PTR_DIRS[kind].forEach(([n, dx, dy], i) => dir.append(Object.assign(document.createElement('option'), { value: i, textContent: n, selected: dx === sx && dy === sy })));
+    const amt = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: kind === 'move' ? 2000 : 100, value: Math.max(Math.abs(x), Math.abs(y)) || PTR_DEF[kind], style: 'width:80px' });
+    const commit = () => { const [, dx, dy] = PTR_DIRS[kind][Number(dir.value)]; const a = Math.max(1, Math.min(Number(amt.max), Number(amt.value) || PTR_DEF[kind])); this.setBinding({ behaviorId: b.behaviorId, param1: ptrVal(dx * a, dy * a), param2: 0 }); };
+    dir.onchange = commit; amt.onchange = commit;
+    box.append(dir, amt, Object.assign(document.createElement('span'), { textContent: kind === 'move' ? '（速さ。ZMK の既定は 600）' : '（量。ZMK の既定は 10）', style: 'color:var(--mut);font-size:12.5px' }));
+  },
   firstValue(desc) { if (!desc) return 0; if (desc.constant !== undefined) return desc.constant; if (desc.range) return desc.range.min; if (desc.layerId) return this.keymap.layers[0].id; if (desc.hidUsage) return 0x00070004; return 0; },
-  defaultParams(d) { const s = d?.metadata?.[0]; return { param1: this.firstValue(s?.param1?.[0]), param2: this.firstValue(s?.param2?.[0]) }; },
+  defaultParams(d) {
+    const k = PTR_KIND[d?.displayName];
+    if (k) return { param1: k === 'move' ? ptrVal(0, -PTR_DEF.move) : ptrVal(0, PTR_DEF.scroll), param2: 0 };
+    const s = d?.metadata?.[0]; return { param1: this.firstValue(s?.param1?.[0]), param2: this.firstValue(s?.param2?.[0]) };
+  },
   renderParam(row, nameEl, box, descs, value, onSet) {
     box.innerHTML = '';
     const real = descs.filter(x => !x.nil);
@@ -1266,8 +1348,26 @@ const km = {
     box.append(wrap);
   },
   async setBinding(nb) {
-    const layer = this.keymap.layers[this.layer], pos = this.sel;
     const binding = { behaviorId: nb.behaviorId, param1: nb.param1 >>> 0, param2: nb.param2 >>> 0 };
+    const layer = this.keymap.layers[this.layer];
+    // エンコーダー：両方の向きをまとめて書く（変えた時点でキーボードに保存される）
+    if (typeof this.sel === 'string') {
+      const dir = Number(this.sel.slice(3)), b = [this.encBinding(0), this.encBinding(1)];
+      b[dir] = binding;
+      const r = await link.cmd(`encb set ${layer.id} ${b[0].behaviorId} ${b[0].param1} ${b[0].param2} ${b[1].behaviorId} ${b[1].param1} ${b[1].param2}`);
+      if (!r || !r.startsWith('ok encb')) { toast('変更できませんでした'); this.renderEditor(); return; }
+      this.enc[layer.id] = { src: 'u', b };
+      toast('エンコーダーの設定を保存しました'); this.render(); return;
+    }
+    const pos = this.sel;
+    // マウスの動作は ZMK Studio が受け付けないので、設定用の命令で書く（保存は「保存する」で同じように）
+    if (PTR_KIND[this.behaviors[binding.behaviorId]?.displayName]) {
+      const r = await link.cmd(`kmset ${layer.id} ${pos} ${binding.behaviorId} ${binding.param1} ${binding.param2}`);
+      if (!r || !r.startsWith('ok kmset')) { toast('変更できませんでした'); this.renderEditor(); return; }
+      layer.bindings[pos] = binding;
+      try { this.unsaved = !!(await this.call({ keymap: { checkUnsavedChanges: true } })).keymap.checkUnsavedChanges; } catch { this.unsaved = true; }
+      this.render(); syncLayerNames(); return;
+    }
     try {
       const r = await this.call({ keymap: { setLayerBinding: { layerId: layer.id, keyPosition: pos, binding } } });
       const code = r.keymap?.setLayerBinding;
@@ -1297,6 +1397,11 @@ const km = {
   },
 };
 $('kmRetry').onclick = () => km.load();
+$('kmEncClear').onclick = async () => {
+  const id = km.keymap.layers[km.layer].id;
+  const r = await link.cmd(`encb clear ${id}`);
+  if (r && r.startsWith('ok encb')) { await km.loadEnc(); km.render(); toast('既定に戻しました'); } else toast('戻せませんでした');
+};
 $('kmSave').onclick = () => km.save();
 $('kmDiscard').onclick = () => km.discard();
 $('kmLayout').onchange = async () => {
@@ -1449,41 +1554,6 @@ $('htResetAll').onclick = async () => {
 };
 
 /* =========================================================================
-   レーザーの設定（実験）
-   ========================================================================= */
-let laserAgreed = false;
-async function laserRead() {
-  const r = await link.cmd('laser');
-  const m = r && r.match(/^ok laser 0x([0-9a-f]{2}) 0x([0-9a-f]{2}) (\d) (\d) (\d)$/);
-  if (!m) { $('laserNow').textContent = r ? r : '読めません'; return null; }
-  const v = parseInt(m[1], 16), l = parseInt(m[2], 16);
-  const st = { rbin: (l >> 7) & 1, compl: (v >> 7) & 1, valid: m[3] === '1', fault: m[4] === '1', exp: m[5] === '1' };
-  $('laserNow').textContent = `VCSEL_CTL=0x${m[1]}・LSR_CONTROL=0x${m[2]}（R_BIN_SEL_REG=${st.rbin}・COMPL_RBIN_SEL=${st.compl}）・出力 ${st.valid ? '有効' : '無効'}${st.fault ? '・異常あり' : ''}`;
-  $('laserSel').value = `${st.rbin} ${st.compl}`;
-  $('laserSel').disabled = $('laserApply').disabled = !st.exp;
-  $('laserMsg').textContent = st.exp ? '実験用ファームです。切り替えられます。' : 'このファームでは読むだけです（切り替えるには実験用ファームを書き込みます）。';
-  return st;
-}
-$('laserBox').addEventListener('toggle', () => { if ($('laserBox').open && link && state.proto >= 4) laserRead(); });
-$('laserRead').onclick = () => laserRead();
-$('laserApply').onclick = async () => {
-  if (!laserAgreed) {
-    const ok = prompt('レーザーの出力が変わり、目の安全基準を超えるおそれがあります。自分の責任で試す場合は「わかった」と入力してください。');
-    if (ok !== 'わかった') return;
-    laserAgreed = true;
-  }
-  const r = await link.cmd(`laser set ${$('laserSel').value}`);
-  if (r && r.startsWith('ok')) toast('切り替えました（保存はしていません）');
-  else if (r && r.includes('fault')) toast('センサーが異常を出したので元に戻しました');
-  else toast('切り替えられませんでした');
-  await laserRead();
-};
-$('laserReset').onclick = async () => {
-  const r = await link.cmd('tbinit');
-  if (r && r.startsWith('ok')) { await sleep(1200); await laserRead(); toast('センサーを再起動して元に戻しました'); }
-};
-
-/* =========================================================================
    センサーの画像（22×22）
    ========================================================================= */
 const frame = { loop: false, busy: false,
@@ -1544,7 +1614,7 @@ const bat = { timer: null, last: null,
     const lp = m[5] === undefined ? null : Number(m[5]), rep = m[6] === undefined ? pct : Number(m[6]);
     if (lp === null) { $('batPctL').textContent = '–'; $('batLNote').textContent = 'ファームが古いため表示できません'; }
     else if (lp < 0) { $('batPctL').textContent = '不明'; $('batBarL').style.width = '0'; $('batLNote').textContent = '左手とつながっていないか、まだ受け取っていません'; }
-    else { $('batPctL').textContent = `${lp}%`; $('batBarL').style.width = lp + '%'; $('batLNote').textContent = '左手が知らせてきた値（電圧は分かりません）'; }
+    else { $('batPctL').textContent = `${lp}%`; $('batBarL').style.width = lp + '%'; $('batLNote').textContent = ''; }
     $('batRep').textContent = `${rep}%`;
     this.last = { mv, avg, pct };
     $('batPct').textContent = `${pct}%`; $('batBar').style.width = pct + '%';
