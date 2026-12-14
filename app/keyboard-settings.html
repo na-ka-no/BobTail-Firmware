@@ -1161,7 +1161,14 @@ const km = {
       syncLayerNames();
     } catch (e) {
       if (e.locked) this.setMsg('キーマップの編集がロックされています。「Studio のロック解除」のキーを押してください。', true);
-      else { this.setMsg(`キーマップを読み込めませんでした（${e.message || e}）。`, true); log(`キーマップの読み込みに失敗: ${e.message || e}`, 'ng'); }
+      else {
+        // どこで止まっているかを調べるための数（キーボードの中の通り道の記録）
+        const t = state.proto >= 6 ? await link.cmd('tunnel', 1500, true) : null;
+        const esc = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        this.setMsg(`キーマップを読み込めませんでした（${esc(e.message || e)}）。` +
+          (t ? `<div style="font-size:12px;color:var(--mut);margin-top:8px">原因を調べるための記録（この行をそのまま送ってください）：<br><code style="user-select:all">${esc(t)}</code></div>` : ''), true);
+        log(`キーマップの読み込みに失敗: ${e.message || e} / ${t}`, 'ng');
+      }
     } finally { this.loading = false; }
   },
   keys() { return this.layouts.layouts[this.layouts.activeLayoutIndex]?.keys ?? []; },

@@ -22,3 +22,6 @@ void nakano_studio_tunnel_rx(enum nakano_tunnel_src src, const uint8_t *data, si
 /* 設定用 HID に 32 バイトのレポートを1つ送る（待つことがある）。0 = 送れた */
 int nakano_cfg_hid_usb_write(const uint8_t *report);
 int nakano_cfg_hid_ble_write(const uint8_t *report);
+
+/* 診断用：受け取り・返事・送り先・送信の数（設定アプリの tunnel 命令） */
+int nakano_studio_tunnel_diag(char *reply, size_t size);

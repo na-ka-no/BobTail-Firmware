@@ -20,6 +20,7 @@
 #include "boot_led.h"
 #include "split_cfg.h"
 #include "enc_behavior.h"
+#include "studio_tunnel.h"
 #include <zmk/keymap.h>
 #include <zmk/behavior.h>
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
@@ -337,6 +338,13 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
             return;
         }
         snprintf(reply, reply_size, "ok name %s", bt_get_name());
+        return;
+    }
+#endif
+
+#if IS_ENABLED(CONFIG_NAKANO_STUDIO_TUNNEL)
+    if (!strcmp(cmd, "tunnel")) {
+        nakano_studio_tunnel_diag(reply, reply_size);
         return;
     }
 #endif
