@@ -38,6 +38,10 @@ void nakano_trackball_settings_changed(void) {
     pmw3610_runtime_set_force_awake(nakano_setting_get(NS_TB_AWAKE) != 0);
     pmw3610_runtime_set_squal_min(nakano_setting_get(NS_TB_SQUAL_MIN));
     pmw3610_runtime_set_jitter(nakano_setting_get(NS_TB_JITTER));
+#ifdef PMW3610_RUNTIME_HAS_LAYERS
+    pmw3610_runtime_set_automouse_layer(nakano_setting_get(NS_TB_AM_LAYER));
+    pmw3610_runtime_set_scroll_modes(nakano_setting_get(NS_TB_SCR_MODES));
+#endif
 #endif
 }
 

@@ -25,7 +25,7 @@
 
 &lt {
     compatible = "nakano,behavior-hold-tap";
-    tapping-term-ms = <400>;
+    tapping-term-ms = <200>;
 };
 
 / {

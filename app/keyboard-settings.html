@@ -313,12 +313,19 @@
       <p class="desc">ボールを転がすと自動でマウス用レイヤー（クリックなど）に切り替わる機能です。</p>
       <div class="row"><label class="name">オートマウスレイヤー</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.am_on"> 使う</label></div></div>
+      <div class="row"><label class="name">切り替えるレイヤー</label>
+        <div class="ctl"><select data-key="tb.am_layer" id="amLayer"></select></div>
+        <div class="help">ボールを転がしたときに切り替わるレイヤー。下の「スクロール」でスクロールにしているレイヤーを選ぶと、転がした瞬間からスクロールになります。</div></div>
       <div class="row"><label class="name">元に戻るまでの時間</label>
         <div class="ctl"><input type="range" data-key="tb.am_ms" min="100" max="5000" step="50"><span class="val" data-show="tb.am_ms" data-fmt="ms"></span></div>
         <div class="help">ボールを止めてから、マウス用レイヤーが外れるまでの時間。</div></div>
     </div>
     <div class="card">
       <h2>スクロール（ボールでスクロールするレイヤー）</h2>
+      <p class="desc">ボールを転がすとスクロールになるレイヤーと、その向きを選びます。いくつでも選べます。「縦だけ」「横だけ」にすると、もう一方の向きには動きません（斜めに転がしても、まっすぐスクロールします）。</p>
+      <div class="row"><label class="name">レイヤーごとの設定</label>
+        <div class="ctl" style="flex-direction:column;align-items:stretch;gap:6px" id="scrLayers"></div>
+        <div class="help">レイヤーを並べ替えても、設定はそのレイヤーについていきます。</div></div>
       <div class="row"><label class="name">スクロールの細かさ</label>
         <div class="ctl"><input type="range" data-key="tb.scroll_div" min="2" max="64" step="1"><span class="val" data-show="tb.scroll_div"></span></div>
         <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
@@ -817,7 +824,43 @@ function showVal(key) {
     el.textContent = v === undefined ? '–' : (f ? f(v) : v + (el.dataset.unit || ''));
   });
 }
+// オートマウス・スクロールのレイヤーの選択肢（接続中はキーボードのレイヤー名、ID で指定）
+const SCR_MODES = [[0, 'スクロールしない'], [1, '縦と横'], [2, '縦だけ'], [3, '横だけ']];
+function layerChoices() {
+  if (km.keymap) return km.keymap.layers.map(l => ({ id: l.id, name: l.name || `レイヤー${l.id}` }));
+  if (preview.map) return preview.map.layers.map((l, i) => ({ id: i, name: l.name }));
+  return LAYER_NAMES.map((n, i) => ({ id: i, name: n }));
+}
+function renderLayerSettings() {
+  const layers = layerChoices();
+  const am = $('amLayer'), amv = state.values['tb.am_layer'];
+  am.innerHTML = '';
+  am.append(Object.assign(document.createElement('option'), { value: 0, textContent: '（使わない）' }));
+  layers.filter(l => l.id !== 0).forEach(l => am.append(Object.assign(document.createElement('option'), { value: l.id, textContent: l.name })));
+  if (amv !== undefined && ![...am.options].some(o => Number(o.value) === amv))
+    am.append(Object.assign(document.createElement('option'), { value: amv, textContent: `レイヤー${amv}` }));
+  const box = $('scrLayers'), modes = state.values['tb.scr_modes'];
+  box.innerHTML = '';
+  if (modes === undefined) { box.append(Object.assign(document.createElement('span'), { textContent: 'キーボードのファームが古いため、ここでは変えられません。', style: 'color:var(--mut);font-size:13px' })); return; }
+  layers.filter(l => l.id < 15).forEach(l => {
+    const row = document.createElement('label'); row.style.cssText = 'display:flex;gap:10px;align-items:center';
+    const name = Object.assign(document.createElement('span'), { textContent: l.name, style: 'min-width:120px' });
+    const sel = document.createElement('select');
+    SCR_MODES.forEach(([v, t]) => sel.append(Object.assign(document.createElement('option'), { value: v, textContent: t })));
+    const cur = (modes >>> (2 * l.id)) & 3; sel.value = cur;
+    if (cur) name.style.fontWeight = '600';
+    sel.onchange = () => {
+      const v = ((state.values['tb.scr_modes'] & ~(3 << (2 * l.id))) | (Number(sel.value) << (2 * l.id))) >>> 0;
+      setValue('tb.scr_modes', v);
+    };
+    const note = Object.assign(document.createElement('span'), { style: 'color:var(--mut);font-size:12px' });
+    if (l.id === 0 && cur) note.textContent = 'ベースのレイヤーをスクロールにすると、ボールでポインタを動かせなくなります';
+    else if (l.id === state.values['tb.am_layer'] && cur) note.textContent = 'オートマウスレイヤーと同じ';
+    row.append(name, sel, note); box.append(row);
+  });
+}
 function bindAll() {
+  renderLayerSettings();
   document.querySelectorAll('[data-key]').forEach(el => {
     const key = el.dataset.key; const v = state.values[key];
     if (v === undefined) { el.disabled = true; return; }
@@ -1587,6 +1630,7 @@ function syncLayerNames() {
   KEY_LAYOUT = km.keys();
   KEY_LABEL = KEY_LAYOUT.map((_, pos) => { const b = base.bindings[pos]; if (!b) return String(pos); const l = km.label(b); return l.sub ? `${l.main}\n${l.sub}` : l.main; });
   comboLayerIds = km.keymap.layers.map(l => l.id).sort((a, b) => a - b);
+  bindAll(); // オートマウス・スクロールのレイヤー名
   rebuildComboLayerControls();
   drawSel();
   renderCombos();
@@ -2032,7 +2076,7 @@ $('macTest').onclick = () => mac.test();
 // 表示に使う既定値（src/cfg_settings.c の既定値と、右手の .conf の値。ファームを変えたらここも合わせる）
 const PREVIEW_DEFAULTS = { 'tb.cpi': 600, 'tb.speed': 100, 'tb.accel': 0, 'tb.am_on': 1, 'tb.am_ms': 800, 'tb.scroll_div': 16, 'tb.scroll_inv': 0, 'tb.smart': 1, 'tb.awake': 0,
   'tb.squal_min': 0, 'tb.jitter': 0, 'enc.mode': 0, 'enc.inv': 0, 'enc.taps': 1, 'host.jis': 0, 'pwr.sleep_min': 0, 'bat.mode': 0, 'bat.min_mv': 1950, 'bat.max_mv': 2350,
-  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0 };
+  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10 };
 // ZMK のキーの名前 → 表示（キーマップのファイルを読んで図にするときだけ使う）
 const ZMK_KEY = (() => {
   const m = {};

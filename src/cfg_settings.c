@@ -27,6 +27,17 @@ LOG_MODULE_REGISTER(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #define CONFIG_PMW3610_SCROLL_TICK 16
 #endif
 
+/* オートマウスレイヤー・スクロールレイヤーの初期値は、トラックボールのデバイスツリーの値 */
+#if DT_HAS_COMPAT_STATUS_OKAY(nakano_pmw3610)
+#define TB_NODE DT_INST(0, nakano_pmw3610)
+#define TB_AM_LAYER_DEF (DT_PROP(TB_NODE, automouse_layer) > 0 ? DT_PROP(TB_NODE, automouse_layer) : 0)
+#define TB_SCR_BIT(node, prop, idx) | (1 << (2 * DT_PROP_BY_IDX(node, prop, idx)))
+#define TB_SCR_DEF (0 DT_FOREACH_PROP_ELEM(TB_NODE, scroll_layers, TB_SCR_BIT))
+#else
+#define TB_AM_LAYER_DEF 0
+#define TB_SCR_DEF 0
+#endif
+
 struct setting_def {
     const char *key;
     int32_t min, max, def, step;
@@ -54,6 +65,9 @@ static const struct setting_def defs[NS_COUNT] = {
                      nakano_trackball_settings_changed},
     [NS_TB_SQUAL_MIN] = {"tb.squal_min", 0, 150, 0, 1, nakano_trackball_settings_changed},
     [NS_TB_JITTER] = {"tb.jitter", 0, 30, 0, 1, nakano_trackball_settings_changed},
+    [NS_TB_AM_LAYER] = {"tb.am_layer", 0, 15, TB_AM_LAYER_DEF, 1, nakano_trackball_settings_changed},
+    [NS_TB_SCR_MODES] = {"tb.scr_modes", 0, 0x3FFFFFFF, TB_SCR_DEF, 1,
+                         nakano_trackball_settings_changed},
     [NS_ENC_MODE] = {"enc.mode", 0, 7, 0, 1, NULL},
     [NS_ENC_INV] = {"enc.inv", 0, 1, 0, 1, NULL},
     [NS_ENC_TAPS] = {"enc.taps", 1, 5, 1, 1, NULL},
