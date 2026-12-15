@@ -32,7 +32,7 @@ def main():
     files = []
     uf2s = sorted(pathlib.Path(a.fwdir).rglob('*.uf2'))
     for key, label, desc in KINDS:
-        hit = [p for p in uf2s if key in p.name and 'laser' not in p.name]
+        hit = [p for p in uf2s if key in p.name]
         if not hit:
             print(f'見つからない: {label}（{key}）', file=sys.stderr)
             continue

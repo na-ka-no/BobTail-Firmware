@@ -5,7 +5,12 @@
 | フォルダ | 内容 |
 |---|---|
 | `combo/` | ZMK 本体のコンボの試験 26 件（`zmk/app/tests/combo`、MIT License, Copyright The ZMK Contributors）を、`compatible` を `nakano,combos` に変えたもの。自作のコンボ処理が ZMK 本体と同じ結果を出すことを確かめる |
+| `hold-tap/` | ZMK 本体の hold-tap の試験 82 件（`zmk/app/tests/hold-tap`、MIT License, Copyright The ZMK Contributors）を、`compatible` を `nakano,behavior-hold-tap` に変えたもの |
+| `hold-tap-runtime/` | 長押しとみなす時間を実行中に変えると、判定が変わることの試験 2 件 |
 | `jis/` | JIS 変換の試験 4 件（記号キー、Shift を押しながら、Shift を先に離す、US 設定のときは何もしない） |
-| `enc/` | エンコーダーの試験 1 件 |
+| `enc/` | エンコーダーの試験 2 件（回したときの動作、レイヤーごとの既定） |
+| `macro/` | マクロの試験 2 件（キーの順番、待ち時間） |
+
+使い方：`ZMK_APP=<zmk/app のパス> ./tests/run.sh`（フォルダ名を付けるとそれだけ。例：`./tests/run.sh macro`）。
 
 ZMK を更新したときは、必ずこれを流してから書き込んでください。

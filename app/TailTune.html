@@ -91,6 +91,11 @@
   .kmap .k.sel .sub { color: #fff; }
   .km-edit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
   .km-enc { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; padding: 8px 10px; background: var(--bg); border-radius: 10px; font-size: 13px; }
+  /* 「上下を逆に」と「1目盛りでくり返す回数」は、ことばとバーが離れないようにひとまとまりにする */
+  .km-enc .enc-opts { margin-left: auto; display: inline-flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .km-enc .enc-opt { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .km-enc .enc-opt input[type=range] { width: 90px; min-width: 90px; flex: none; }
+  .km-enc .enc-opt .val { min-width: 0; }
   .km-enc .k { position: relative; width: 96px; height: 46px; flex-direction: column; }
   .km-enc .k .main { font-weight: 600; font-size: 12.5px; }
   .km-enc .k .sub { font-size: 10px; color: var(--mut); }
@@ -104,6 +109,24 @@
   .meter .bar2 { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
   .meter .bar2 > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .2s; }
   .preview-banner { border-color: var(--acc); }
+  .banner-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; color: var(--mut); }
+  /* キーマップの印刷：画面では隠し、印刷のときはこれだけを出す */
+  #printArea { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block; color: #000; background: #fff; font-size: 11px; }
+    #printArea h1 { font-size: 16px; margin: 0 0 2px; }
+    #printArea .pmeta { color: #444; margin: 0 0 10px; }
+    #printArea .pl { break-inside: avoid; margin: 0 0 12px; }
+    #printArea h2 { font-size: 13px; margin: 0 0 4px; }
+    #printArea .kmap { margin: 0 0 4px; }
+    #printArea .k { background: #fff !important; border: 1px solid #888 !important; color: #000 !important; box-shadow: none !important; }
+    #printArea .k .sub, #printArea .k .pos { color: #555 !important; }
+    #printArea .k.trans .main { color: #999 !important; }
+    #printArea table { border-collapse: collapse; width: 100%; break-inside: avoid; }
+    #printArea td, #printArea th { border: 1px solid #aaa; padding: 3px 6px; text-align: left; vertical-align: top; }
+  }
   .mac-steps { display: flex; flex-wrap: wrap; gap: 6px; }
   .mac-steps .st { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; cursor: pointer; font-size: 13px; background: var(--bg); display: inline-flex; gap: 6px; align-items: center; }
   .mac-steps .st.sel { border-color: var(--acc); background: var(--acc-weak); }
@@ -140,9 +163,12 @@
   <div id="notConnected" class="card preview-banner">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:260px">
-        <b>キーボードにつながっていません。</b>下のタブで、設定できる内容と使い方を見られます（表示している値はファームの既定値です。変更はできません）。
-        <div style="font-size:13px;margin-top:6px;color:var(--mut)">変えるときは、キーボードを USB か Bluetooth で PC につないで「キーボードに接続」を押してください（Chrome または Edge）。変更はその場でキーボードに保存されます。</div>
-        <div style="font-size:13px;margin-top:6px;color:var(--mut)">Bluetooth でつないでいるときは、選ぶ画面に「Unknown Device (1D50:615E)」と出ます。それがこのキーボードです（Bluetooth の機器の名前を Windows がブラウザに渡さないため、キーボード側では直せません）。一度選べば、次からはこの画面は出ずに自動でつながります。USB でつなぐと「keyboard」と出ます。</div>
+        <b>キーボードにつながっていません。</b>下のタブで設定の内容を見られます（変更はできません）。
+        <ul class="banner-list">
+          <li>つなぎ方：キーボードを USB か Bluetooth で PC につなぎ、Chrome か Edge で「キーボードに接続」を押します。</li>
+          <li>Bluetooth のときは、選ぶ画面に「Unknown Device (1D50:615E)」と出ます。それがこのキーボードです。</li>
+          <li id="pvFw">新しいファームは「ファーム」タブからダウンロードできます。</li>
+        </ul>
       </div>
       <button class="primary" id="connect2">キーボードに接続</button>
     </div>
@@ -158,7 +184,8 @@
     </div>
     <div id="kmPreview" hidden>
       <div class="card">
-        <div class="km-bar"><div class="km-layers" id="kmpLayers"></div></div>
+        <div class="km-bar"><div class="km-layers" id="kmpLayers"></div><span class="spacer"></span>
+          <button id="kmpPrint" title="すべてのレイヤーを印刷します（印刷の画面で「PDF に保存」も選べます）">印刷</button></div>
         <div id="kmpMap" class="kmap"></div>
         <div class="km-enc" id="kmpEnc"><b>エンコーダー（ホイール）</b>
           <div class="k"><span class="main" id="kmpEnc0"></span><span class="sub">上に回す</span></div>
@@ -189,6 +216,7 @@
           <div class="km-layers" id="kmLayers"></div>
           <span class="spacer"></span>
           <select id="kmLayout" hidden></select>
+          <button id="kmPrint" title="すべてのレイヤーを印刷します（印刷の画面で「PDF に保存」も選べます）">印刷</button>
         </div>
         <div id="kmap" class="kmap"></div>
         <div class="km-enc" id="kmEnc">
@@ -197,9 +225,10 @@
           <div class="k" id="kmEnc1"><span class="main"></span><span class="sub">下に回す</span></div>
           <span id="kmEncSrc" style="color:var(--mut)"></span>
           <button id="kmEncClear">既定に戻す</button>
-          <span class="spacer"></span>
-          <label class="switch" title="上に回したときと下に回したときの動作を入れ替えます。表示と実際の向きが逆のときに使います"><input type="checkbox" data-key="enc.inv"> 上下を逆に</label>
-          <span title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか">1目盛りでくり返す回数</span><input type="range" data-key="enc.taps" min="1" max="5" step="1" style="width:90px;min-width:90px;flex:none" title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか"><span class="val" data-show="enc.taps" data-unit="回"></span>
+          <span class="enc-opts">
+            <label class="switch" title="上に回したときと下に回したときの動作を入れ替えます。表示と実際の向きが逆のときに使います"><input type="checkbox" data-key="enc.inv"> 上下を逆に</label>
+            <span class="enc-opt" title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか">1目盛りでくり返す回数<input type="range" data-key="enc.taps" min="1" max="5" step="1"><span class="val" data-show="enc.taps" data-unit="回"></span></span>
+          </span>
         </div>
         <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
         <div class="km-edit" id="kmEdit" hidden>
@@ -516,7 +545,7 @@
     </div>
     <div class="card">
       <h2>すべて既定に戻す</h2>
-      <p class="desc">トラックボール・エンコーダー・配列・節電の設定を、ファームの既定値に戻します（コンボと Bluetooth の出力はそれぞれのタブで戻せます）。</p>
+      <p class="desc">トラックボール（オートマウス・スクロールのレイヤーを含む）、エンコーダーの「上下を逆に」と「くり返す回数」、入力（US / JIS）、電池、節電の設定を、ファームの既定値に戻します。キーマップ、エンコーダーの動作、長押し、コンボ、マクロ、Bluetooth の名前と出力はそのままです（それぞれのタブで戻せます）。</p>
       <button class="danger" id="defaults">設定を既定に戻す</button>
     </div>
     </section>
@@ -1046,7 +1075,7 @@ $('comboReset').onclick = async () => {
 };
 
 /* =========================================================================
-   バックアップ・診断・既定に戻す
+   バックアップ・既定に戻す
    ========================================================================= */
 $('backup').onclick = () => {
   const data = { app: 'nakano-keyboard-settings', version: 1, keyboard: state.name, saved: new Date().toISOString(), settings: state.values, txpwr: state.txpwr,
@@ -1081,7 +1110,7 @@ $('restoreFile').onchange = async e => {
   await loadAll(); toast('戻しました');
 };
 $('defaults').onclick = async () => {
-  if (!confirm('トラックボール・エンコーダー・配列・節電の設定を既定に戻しますか？')) return;
+  if (!confirm('トラックボール・エンコーダー（上下・回数）・入力・電池・節電の設定を既定に戻しますか？')) return;
   const r = await link.cmd('defaults'); if (r && r.startsWith('ok')) { await loadAll(); toast('既定に戻しました'); }
 };
 
@@ -2196,6 +2225,9 @@ const preview = {
     $('macName').value = '例'; $('macTap').value = 30; $('macWait').value = 15; mac.sel = -1; mac.renderEdit();
   },
   show() {
+    $('pvFw').textContent = fw?.files?.length
+      ? `新しいファーム：このページには BobTail Firmware（${fw.built} 版）が入っています。「ファーム」タブからダウンロードして書き込めます。`
+      : '新しいファーム：公開しているページの「ファーム」タブからダウンロードできます。';
     try { this.map = fw?.keymap ? this.parse(fw.keymap) : null; } catch (e) { this.map = null; log(`キーマップの表示に失敗: ${e.message}`, 'ng'); }
     state.values = { ...PREVIEW_DEFAULTS }; bindAll(); showBatLinear();
     this.render(); this.combos(); this.holdTaps(); this.macros();
@@ -2207,12 +2239,52 @@ const preview = {
   lock(on) {
     document.body.classList.toggle('preview', on);
     document.querySelectorAll('#app input, #app select, #app button, #app textarea').forEach(el => {
-      if (on) { if (el.closest('#tab-fw') || el.closest('#kmpLayers')) return; if (!el.disabled) { el.dataset.pv = 1; el.disabled = true; } }
+      if (on) { if (el.closest('#tab-fw') || el.closest('#kmpLayers') || el.id === 'kmpPrint') return; if (!el.disabled) { el.dataset.pv = 1; el.disabled = true; } }
       else if (el.dataset.pv) { delete el.dataset.pv; el.disabled = false; }
     });
   },
   hide() { this.lock(false); $('kmPreview').hidden = true; mac.edit = null; $('macEdit').hidden = true; },
 };
+
+/* =========================================================================
+   キーマップの印刷（すべてのレイヤー・エンコーダー・コンボ・マクロ。印刷の画面で PDF にもできる）
+   ========================================================================= */
+function printKeymap() {
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let keys, layers, combos = [], macros = [];
+  if (km.keymap) {
+    keys = km.keys();
+    const trans = b => !b || km.behaviors[b.behaviorId]?.displayName === 'Transparent';
+    layers = km.keymap.layers.map(l => ({
+      name: l.name || `レイヤー${l.id}`,
+      label: pos => { const b = l.bindings[pos]; return trans(b) ? { main: '▽', cls: 'trans' } : km.label(b); },
+      enc: state.proto >= 6 ? [0, 1].map(dir => { const e = km.enc[l.id], b = e?.b?.[dir]; return e?.src === 'n' || trans(b) ? '▽' : km.label(b).main; }) : null,
+    }));
+    combos = state.combos.filter(c => c.used).map(c => [c.keys.map(keyLabelShort).join(' + '), describeOutput(c).replace(/<[^>]*>/g, '')]);
+    macros = mac.list.filter(m => m.steps.length).map(m => [`${m.n}: ${m.name || 'マクロ' + m.n}`, mac.summary(m)]);
+  } else {
+    keys = KEY_LAYOUT; const m = preview.map;
+    layers = m ? m.layers.map((l, i) => ({ name: l.name, label: pos => preview.label(l.b[pos]),
+      enc: i === 0 && m.encPairs?.length ? [preview.label(m.encPairs[0]).main, preview.label(m.encPairs[1]).main] : ['▽', '▽'] }))
+      : [{ name: LAYER_NAMES[0], label: pos => { const [main, sub] = (KEY_LABEL[pos] || '').split('\n'); return { main, sub }; }, enc: null }];
+    combos = (m?.combos ?? []).map(c => { const o = preview.label(c.b); return [c.keys.map(keyLabelShort).join(' + '), [o.main, o.sub].filter(Boolean).join(' / ')]; });
+  }
+  const area = $('printArea');
+  const who = link ? state.name : 'ファームの既定のキーマップ';
+  area.innerHTML = `<h1>キーマップ（TailTune）</h1><p class="pmeta">${esc(who)}　${new Date().toLocaleDateString('ja-JP')}　▽ = 下のレイヤーと同じ</p>`;
+  layers.forEach((l, i) => {
+    const sec = document.createElement('section'); sec.className = 'pl';
+    sec.innerHTML = `<h2>${i}: ${esc(l.name)}</h2><div class="kmap"></div>` + (l.enc ? `<div>エンコーダー（ホイール）：上に回す ${esc(l.enc[0])} ／ 下に回す ${esc(l.enc[1])}</div>` : '');
+    area.append(sec);
+    drawKeyboard(sec.querySelector('.kmap'), keys, 660, l.label, () => {}, []);
+  });
+  const table = (title, rows, head) => rows.length ? `<section class="pl"><h2>${title}</h2><table><tr><th>${head[0]}</th><th>${head[1]}</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></section>` : '';
+  area.insertAdjacentHTML('beforeend', table('コンボ', combos, ['同時に押すキー', '出るもの']) + table('マクロ', macros, ['番号と名前', '中身']));
+  window.print();
+}
+window.addEventListener('afterprint', () => { $('printArea').innerHTML = ''; });
+$('kmPrint').onclick = printKeymap;
+$('kmpPrint').onclick = printKeymap;
 
 /* =========================================================================
    画面の切り替えなど
@@ -2230,5 +2302,6 @@ if (navigator.hid) {
 setConnected(false);
 autoConnect();
 </script>
+<div id="printArea"></div>
 </body>
 </html>

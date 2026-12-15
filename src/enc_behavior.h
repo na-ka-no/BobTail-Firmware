@@ -10,7 +10,7 @@
 
 struct zmk_behavior_binding;
 
-/* 今有効なレイヤーで、回したときに使う動作（dir 0 = 時計回り、1 = 反時計回り）。なければ false */
+/* 今有効なレイヤーで、回したときに使う動作（dir 0 = 上に回す（時計回り）、1 = 下に回す（反時計回り））。なければ false */
 bool nakano_encb_resolve(int dir, struct zmk_behavior_binding *out);
 
 /* 設定アプリの命令（"encb " の後ろ）:

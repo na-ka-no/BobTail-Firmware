@@ -244,11 +244,6 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 
-    if (!strcmp(cmd, "diag")) {
-        nakano_cfg_diag(reply, reply_size);
-        return;
-    }
-
     if (nakano_cfg_trackball_cmd(cmd, reply, reply_size) == 0) {
         return;
     }

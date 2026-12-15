@@ -8,7 +8,8 @@ endif()
 #
 # キー入力の通知を受け取る順番が大事なので、別ライブラリではなくアプリ本体（app）に組み込む。
 # ZMK はリスナー（通知の受け手）を「リンクされる順」に呼ぶ。
-#   - jis.c       … PC に送る直前（hid_listener）より前に動く必要がある → 先頭に置く
+#   - jis.c       … PC に送る直前（hid_listener）より前に動く必要がある。モジュールの target_sources は
+#                   ZMK 本体のソースより先に登録されるので、ここに書くだけで先頭になる
 #   - hold_tap_rt.c … ZMK 本体の hold-tap と同じ場所（behavior_sticky_key.c の直前）に差し込む
 #   - combo_rt.c  … ZMK 本体のコンボと同じく「hold-tap の後、keymap の前」に置く必要がある
 #                   → ZMK の src/keymap.c の直前に差し込む（下の関数）
@@ -67,7 +68,7 @@ if(CONFIG_NAKANO_CONFIG)
   target_sources(app PRIVATE
     src/cfg_core.c
     src/cfg_channel.c
-    src/cfg_diag.c
+    src/tb_view.c
   )
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_USB app PRIVATE src/cfg_hid_usb.c)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)

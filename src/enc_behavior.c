@@ -6,9 +6,9 @@
  *   1. 設定アプリでそのレイヤーに決めた動作（どの behavior でも。encb set。フラッシュに保存）
  *   2. キーマップの layer-defaults で決めたそのレイヤーの既定（bindings の何番目の組か）
  *   3. 一番下のレイヤーなら、設定 enc.mode で選んだ組（これまでの設定との互換）
- * bindings には「時計回り, 反時計回り」の組を並べる（既定に使う動作の一覧）。
+ * bindings には「上に回す, 下に回す」（ZMK の言い方では時計回り, 反時計回り）の組を並べる（既定に使う動作の一覧）。
  *   enc.inv  … 向きを逆にする
- *   enc.taps … 1クリックあたり何回動作させるか
+ *   enc.taps … 1目盛りあたり何回動作させるか
  *
  * 回転量を何クリック分かに換算する部分は ZMK の behavior_sensor_rotate_common.c（MIT）と同じ考え方。
  *
@@ -51,7 +51,7 @@ struct enc_rt_config {
     int tap_ms;
 };
 
-/* 設定アプリで決めたレイヤーごとの動作（[0] = 時計回り、[1] = 反時計回り。behavior は Studio と同じ番号） */
+/* 設定アプリで決めたレイヤーごとの動作（[0] = 上に回す（時計回り）、[1] = 下に回す（反時計回り）。behavior は Studio と同じ番号） */
 struct encb {
     uint8_t set;
     uint8_t reserved;

@@ -30,7 +30,7 @@ enum nakano_setting_id {
     /* エンコーダー */
     NS_ENC_MODE,      /* 回したときの動作（0〜7） */
     NS_ENC_INV,       /* 回す向きを逆に（0/1） */
-    NS_ENC_TAPS,      /* 1クリックあたりの回数（1〜5） */
+    NS_ENC_TAPS,      /* 1目盛りあたりの回数（1〜5） */
     /* 入力 */
     NS_HOST_JIS,      /* PC側の配列が JIS（日本語キーボード）なら 1 */
     /* 電源 */

@@ -165,6 +165,7 @@ void nakano_settings_reset_all(void) {
     }
     nakano_trackball_settings_changed();
     nakano_power_settings_changed();
+    nakano_battery_settings_changed(); /* 電池・LED の設定も、すぐ使い・左手へ送る */
 }
 
 #if IS_ENABLED(CONFIG_SETTINGS)

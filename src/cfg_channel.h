@@ -8,9 +8,6 @@
  *   txpwr                       ok txpwr <要求値> <PC接続の実際の値> <広告の実際の値>
  *   txpwr <-40〜8>              ok txpwr ...（変更して適用したあとの値）
  *   txpwr default               ok txpwr ...（ファームの既定値に戻す）
- *   diag                        ok diag events=<数> ... （トラックボールの診断情報）
- *   irq edge / irq level        トラックボールの動きの割り込み方式を切り替える（診断用、保存しない）
- *   tbinit                      トラックボールの起動処理をやり直す（診断用）
  *   tbq                         ok tbq <SQUAL> <シャッター> <SQUAL最小> <最大> <シャッター最大> <読み取り回数> <捨てた回数> <賢い補正 0=未 1=有効 2=無効>
  *                               <画素の平均> <最大> <最小>（-1 = 読めない）
  *                               （前回の tbq 以降の値。版数 3 から。画素は版数 4 から）
@@ -29,8 +26,7 @@
  *   encb get|set|clear ...      エンコーダーのレイヤーごとの動作（enc_behavior.h）
  *   mac ...                     マクロ（macro_rt.h）
  *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない behavior 用）
- *   laser                       ok laser <VCSEL_CTL> <LSR_CONTROL> <出力有効> <異常> <実験用ファーム>（版数 4 から）
- *   laser set <a> <b>           実験用ファームだけ：R_BIN_SEL_REG / COMPL_RBIN_SEL を 0/1 に（保存しない。tbinit で戻る）
+ *   tunnel                      ok tunnel ...（キーマップの通信の通り道の数。読み込みに失敗したときの原因調べ用。studio_tunnel.h）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
  *   それ以外                    err <理由>
@@ -80,9 +76,7 @@ void nakano_cfg_channel_rx(struct nakano_cfg_channel *ch, const uint8_t *data, s
 void nakano_cfg_channel_rx_report(struct nakano_cfg_channel *ch, const uint8_t *report,
                                   size_t len);
 
-/* 診断情報（cfg_diag.c） */
-void nakano_cfg_diag(char *reply, size_t size);
-/* トラックボール診断用の命令（irq edge / irq level / tbinit）。該当しなければ -ENOENT */
+/* トラックボールのセンサーの見え方の命令（tbq / tbframe。tb_view.c）。該当しなければ -ENOENT */
 int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size);
 
 /* 1行の命令を処理して返信文（改行なし）を作る。ワークキューから呼ぶこと */
