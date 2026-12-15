@@ -20,3 +20,28 @@ jobs:
         with:
           name: keyboard-settings
           path: keyboard-settings.html
+
+  # main に push したとき、設定アプリを GitHub Pages で公開する
+  # （https://na-ka-no.github.io/config-cool642tb-mini/）。
+  # 先にリポジトリの Settings → Pages → Source を「GitHub Actions」にしておく。
+  pages:
+    needs: settings-app
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keyboard-settings
+          path: site
+      - run: mv site/keyboard-settings.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
