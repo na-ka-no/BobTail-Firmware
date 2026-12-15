@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>キーボード設定（BobTail / BobTailESC / cool642tb-mini）</title>
+<title>TailTune（BobTail / BobTailESC / cool642tb-mini の設定）</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -115,7 +115,7 @@
 <body>
 <header>
   <div class="bar">
-    <h1 id="title">キーボード設定</h1>
+    <h1 id="title">TailTune</h1>
     <span class="who"><span class="dot" id="dot"></span><span id="status">未接続</span></span>
     <span class="spacer"></span>
     <button class="primary" id="connect">キーボードに接続</button>
@@ -525,8 +525,8 @@
   <section class="tab" id="tab-fw">
     <!-- キーボードにつないでいなくても使えるよう、#app の外に置いている -->
     <div class="card">
-      <h2>ファームのダウンロード</h2>
-      <p class="desc" id="fwInfo">このページにはファームが入っていません。GitHub のビルドで作られた「keyboard-settings」のページを使うと、ここからダウンロードできます。</p>
+      <h2>BobTail Firmware のダウンロード</h2>
+      <p class="desc" id="fwInfo">このページにはファームが入っていません。GitHub のビルドで作られた「TailTune」のページ（または公開しているページ）を使うと、ここからダウンロードできます。</p>
       <div id="fwVer" class="note" hidden></div>
       <div id="fwList"></div>
     </div>
@@ -740,7 +740,6 @@ async function openDevice(device, quiet) {
   if (!m) { await l.close(); if (!quiet) alert('キーボードから応答がありませんでした。もう一度試してください。'); return false; }
   if (Number(m[1]) < PROTOCOL_MIN) { await l.close(); if (!quiet) alert(`キーボードのファームが古いため使えません（版数 ${m[1]}）。新しいファームを書き込んでください。`); return false; }
   link = l; state.name = m[2]; state.proto = Number(m[1]);
-  $('title').textContent = `${state.name} の設定`;
   setConnected(true);
   await loadAll();
   km.start();
@@ -776,7 +775,6 @@ function setConnected(on) {
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t));
   }
   if (!on) { const t = document.querySelector('#tabs button.active')?.dataset.tab || 'km'; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t)); }
-  if (!on) $('title').textContent = 'キーボード設定';
 }
 
 async function disconnect() { km.stop(); tbq.stop(); bat.stop(); frame.loop = false; if (link) await link.close(); link = null; setConnected(false); }

@@ -1,6 +1,6 @@
 # GitHub Actions のビルド一覧。
 # 右手（メイン側）は3機種共通。USB の名前と Bluetooth の名前の初期値は「keyboard」で、
-# Bluetooth の名前は設定アプリ（app/keyboard-settings.html）で機種ごとに変える。
+# Bluetooth の名前は設定アプリ TailTune（app/TailTune.html）で機種ごとに変える。
 ---
 include:
   # 右手（メイン側）

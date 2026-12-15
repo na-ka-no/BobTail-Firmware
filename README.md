@@ -1,4 +1,7 @@
-# cool642tb-mini / BobTail / BobTailESC ファームウェア
+# BobTail Firmware
+
+BobTail / BobTailESC / cool642tb-mini のファームウェアと、設定アプリ「TailTune」。
+
 
 3機種とも同じファームです。USB の名前と Bluetooth の名前の初期値は「keyboard」で、
 Bluetooth の名前は設定アプリで機種ごとに変えます（キーボードに保存される）。
@@ -13,13 +16,13 @@ Bluetooth の名前は設定アプリで機種ごとに変えます（キーボ�
 | `drivers/battery/` | 電池残量の計算式を変えた電池ドライバ（右手で使用） |
 | `dts/bindings/` | 設定モジュールで使う devicetree の定義 |
 | `tests/` | 設定モジュールの試験（ZMK のシミュレーターで実行。`tests/README.md`） |
-| `app/` | 設定アプリ（`keyboard-settings.html`、1ファイルで動く） |
+| `app/` | 設定アプリ TailTune（`TailTune.html`、1ファイルで動く） |
 
 トラックボールのドライバは別リポジトリ（`na-ka-no/zmk-pmw3610-driver` の `zephyr-4.1` ブランチ）。
 
-## 設定アプリで変えられること
+## 設定アプリ TailTune で変えられること
 
-`app/keyboard-settings.html` を Chrome / Edge で開き、USB でも Bluetooth でも接続できます（WebHID）。
+GitHub Pages で公開しているページ（https://na-ka-no.github.io/BobTail-Firmware/）か、`app/TailTune.html` を Chrome / Edge で開き、USB でも Bluetooth でも接続できます（WebHID）。
 変更はその場でキーボード（右手）に保存されます。
 
 - キーマップ：キーの割り当て、レイヤーの追加・削除・名前・順番（ZMK Studio と同じ仕組み。Bluetooth 接続でも使える）
@@ -41,11 +44,11 @@ Bluetooth の名前は設定アプリで機種ごとに変えます（キーボ�
 キーマップの読み書きは ZMK 本体の Studio の機能をそのまま使い、通信だけを設定用 HID に通しています（`src/studio_tunnel.c`）。
 公式の ZMK Studio（https://zmk.studio/）もこれまでどおり使えます。
 
-GitHub でビルドすると、ファームを埋め込んだ設定アプリが「keyboard-settings」としてできる
-（`.github/workflows/build.yml` の settings-app）。そのページの「ファーム」タブから、同じビルドのファームを
+GitHub でビルドすると、ファームを埋め込んだ設定アプリが「TailTune」としてでき、
+main への push では GitHub Pages に公開される（`.github/workflows/build.yml` の settings-app と pages）。そのページの「ファーム」タブから、同じビルドのファームを
 ダウンロードできる（キーボードにつながらないときも使える）。手元で埋め込むときは
-`python3 app/firmware/embed.py app/keyboard-settings.html <uf2 のフォルダ> --out <出力>`。
-リポジトリの `app/keyboard-settings.html` にはファームは入っていない。
+`python3 app/firmware/embed.py app/TailTune.html <uf2 のフォルダ> --out <出力>`。
+リポジトリの `app/TailTune.html` にはファームは入っていない。
 
 設定アプリに埋め込んでいる ZMK Studio の公式クライアント（`@zmkfirmware/zmk-studio-ts-client`）は、
 `app/studio-client/build.sh` で作り直せます。

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-設定アプリ（keyboard-settings.html）にファーム（.uf2）を埋め込み、ページからダウンロードできるようにする。
+設定アプリ TailTune（TailTune.html）にファーム（.uf2）を埋め込み、ページからダウンロードできるようにする。
 
 使い方:
   python3 app/firmware/embed.py <元の html> <.uf2 のあるフォルダ> --out <出力 html> [--commit <コミット>]
