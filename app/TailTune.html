@@ -133,6 +133,48 @@
   .mac-steps .st .n { color: var(--mut); font-size: 11px; }
   .mac-steps .st button { padding: 0 6px; min-height: 0; font-size: 12px; }
   body.preview #app [data-pv] { cursor: not-allowed; }
+  .mac-steps .st.blank { border-style: dashed; color: var(--acc); }
+  /* キーを選ぶ画面（キーマップ・コンボ・マクロで共通） */
+  .pk { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0 4px; overflow: hidden; }
+  .pk button { font-size: 13px; }
+  .pk-now { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; padding: 9px 12px; background: var(--bg); min-height: 46px; }
+  .pk-lbl { font-size: 12.5px; color: var(--mut); align-self: center; }
+  .pk-cur { font-size: 15px; } .pk-cur.none { color: var(--acc); font-weight: 500; }
+  .pk-mods { margin-left: auto; } .pk-mods label { background: var(--panel); } .pk-mods label.pk-right { display: none; }
+  .pk-showright .pk-mods label.pk-right { display: inline-flex; } .pk-showright .pk-mods > button { display: none; }
+  .pk-mods > button { border: 0; background: none; color: var(--mut); padding: 2px 4px; font-size: 12.5px; text-decoration: underline; }
+  .pk-find { padding: 10px 12px 0; } .pk-find input { width: 100%; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+  .pk-cats { display: flex; flex-wrap: wrap; gap: 4px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .pk-cats button { border-radius: 999px; padding: 2px 10px; }
+  .pk-cats button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .pk-note { font-size: 12.5px; color: var(--mut); padding: 8px 12px 0; }
+  .pk-list { max-height: 350px; overflow: auto; padding: 0 12px 10px; overscroll-behavior: contain; }
+  .pk-list h4 { font-size: 12.5px; color: var(--mut); font-weight: 600; margin: 10px 0 5px; }
+  .pk-grid { display: grid; gap: 5px; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+  .pk-grid.small { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); }
+  .pk .pk-t { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 42px; padding: 5px 9px; text-align: left; line-height: 1.3; background: var(--key); overflow-wrap: anywhere; }
+  .pk-t b { font-weight: 600; } .pk-t small { font-size: 11.5px; color: var(--mut); }
+  .pk-grid.small .pk-t { min-height: 38px; padding: 4px 2px; align-items: center; text-align: center; }
+  .pk-t:hover { border-color: var(--acc); }
+  .pk .pk-t.on { background: var(--acc-weak); border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .pk-t[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .pk-info { font-size: 12.5px; color: var(--mut); padding: 6px 12px 8px; border-top: 1px solid var(--line); min-height: 33px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) { .pk-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } .pk-mods { margin-left: 0; } .pk-info { display: none; } .pk-cats { flex-wrap: nowrap; overflow-x: auto; } .pk-cats button { white-space: nowrap; flex: none; } }
+  #comboDlg[open] { display: flex; flex-direction: column; max-height: 94vh; } #comboDlg .body { overflow: auto; }
+  /* 広い画面では、キーの図の右に一覧を並べる（狭いときは図の下） */
+  .pk-cols > * { min-width: 0; } .pk-empty { display: none; }
+  @media (min-width: 1240px) {
+    main:has(#tab-km.active):has(#kmMain:not([hidden])) { max-width: 1440px; }
+    .pk-cols { display: grid; grid-template-columns: minmax(0, 800px) minmax(420px, 1fr); gap: 0 22px; align-items: start; }
+    .pk-cols .pk { display: flex; flex-direction: column; margin-top: 0; position: sticky; top: calc(var(--hd, 110px) + 10px); max-height: calc(100vh - var(--hd, 110px) - 40px); }
+    .pk-cols .pk > * { flex: none; } .pk-cols .pk > .pk-list { max-height: none; flex: 1; min-height: 150px; }
+    .pk-cols .km-bar { flex-wrap: nowrap; align-items: flex-start; } .pk-cols .km-bar .spacer { display: none; } .pk-cols .km-layers { flex: 1; } .pk-cols .km-layers button { padding: 4px 10px; }
+    #kmPick[hidden] + .pk-empty { display: block; border: 1px dashed var(--line); border-radius: 10px; padding: 40px 24px; text-align: center; color: var(--mut); font-size: 13.5px; }
+    #comboDlg { width: min(1280px, 96vw); }
+    #comboDlg .pk-cols { grid-template-columns: minmax(0, 700px) minmax(400px, 1fr); grid-template-rows: auto 1fr; }
+    #comboDlg .pk-cols > :nth-child(2) { grid-column: 2; grid-row: 1 / 3; }
+    #comboDlg .pk { position: static; max-height: min(600px, calc(94vh - 215px)); }
+  }
 </style>
 </head>
 <body>
@@ -194,11 +236,16 @@
         <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0" id="kmpNote"></p>
       </div>
       <div class="card">
+        <h2>選べるキーの一覧</h2>
+        <p class="desc">キー・エンコーダー・コンボ・マクロに割り当てられるものです。つないでいないときは見るだけです。</p>
+        <div id="kmpPick"></div>
+      </div>
+      <div class="card">
         <h2>キーマップの変え方（接続したとき）</h2>
         <ol style="margin:6px 0 0 1.2em;padding:0;font-size:14px;line-height:1.8">
           <li>上のレイヤーのボタンで、変えたいレイヤーを選びます。</li>
           <li>図のキー（またはエンコーダーの「上に回す」「下に回す」）を押して選びます。</li>
-          <li>下に出る欄で「動作」（キー、レイヤーの切り替え、マクロなど）と、その値を選びます。キーボードにはすぐ反映されます。</li>
+          <li>一覧が出るので、割り当てたいもの（文字、日本語入力の切り替え、マウスのクリック、ショートカット、レイヤー、マクロなど）を選びます。名前で探すこともできます。キーボードにはすぐ反映されます。</li>
           <li>キーの変更は、上に出る「保存する」を押すとキーボードに残ります（押さずに電源を切ると元に戻ります）。エンコーダーの設定は変えた時点で保存されます。</li>
         </ol>
         <p style="font-size:13px;color:var(--mut);margin:8px 0 0">レイヤーの名前・順番の変更、追加・削除もこのタブでできます。△や ▽ は「下のレイヤーと同じ」を表します。</p>
@@ -212,6 +259,8 @@
         <button class="primary" id="kmSave">保存する</button>
       </div>
       <div class="card">
+        <div class="pk-cols">
+        <div>
         <div class="km-bar">
           <div class="km-layers" id="kmLayers"></div>
           <span class="spacer"></span>
@@ -230,13 +279,16 @@
             <span class="enc-opt" title="エンコーダーを1目盛り（カチッと1回）回したときに、上の動作を何回くり返すか">1目盛りでくり返す回数<input type="range" data-key="enc.taps" min="1" max="5" step="1"><span class="val" data-show="enc.taps" data-unit="回"></span></span>
           </span>
         </div>
-        <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選ぶと、下で割り当てを変えられます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
+        <div class="ctl" style="font-size:12.5px;color:var(--mut)">キーかエンコーダーを押して選び、一覧から割り当てたいものを選びます。変更はすぐキーボードに反映されます。キーは「保存する」で残ります。エンコーダーの設定は変えた時点で保存されます。</div>
         <div class="km-edit" id="kmEdit" hidden>
           <div class="row"><label class="name" id="kmEditTitle">キー</label>
             <div class="ctl"><select id="kmBeh"></select></div>
             <div class="help" id="kmBehHelp"></div></div>
           <div class="row" id="kmP1Row"><label class="name" id="kmP1Name">値</label><div class="ctl" id="kmP1"></div></div>
           <div class="row" id="kmP2Row"><label class="name" id="kmP2Name">値</label><div class="ctl" id="kmP2"></div></div>
+        </div>
+        </div>
+        <div><div id="kmPick" hidden></div><div class="pk-empty">左の図でキーかエンコーダーを選ぶと、割り当てられるものの一覧がここに出ます。</div></div>
         </div>
       </div>
       <div class="card">
@@ -367,7 +419,7 @@
   <section class="tab" id="tab-combo">
     <div class="card">
       <h2>コンボ（同時押し）</h2>
-      <p class="desc">決めたキーを同時に押すと、別のキーやレイヤー切り替えになります。最大 <span id="comboMax">16</span> 個、1つにつきキー 4 個まで。</p>
+      <p class="desc">決めたキーを同時に押すと、別のキー、日本語入力の切り替え、マウスのクリック、レイヤーの切り替え、マクロなどになります。最大 <span id="comboMax">16</span> 個、1つにつきキー 4 個まで。</p>
       <table class="combos"><tbody id="comboList"></tbody></table>
       <div class="ctl" style="margin-top:12px">
         <button class="primary" id="comboAdd">コンボを追加</button>
@@ -381,7 +433,7 @@
   <section class="tab" id="tab-mac">
     <div class="card">
       <h2>マクロ</h2>
-      <p class="desc">キーを1回押すだけで、決めた順番でキーを送ります（例：よく打つ文章、いくつかのショートカットの組み合わせ）。ここで中身を作り、<b>キーマップのタブ</b>でキーに「マクロ」を割り当てて使います。中身はキーボードに保存されるので、ほかの PC でもそのまま使えます。</p>
+      <p class="desc">キーを1回押すだけで、決めた順番でキーやマウスのクリックを送ります（例：よく打つ文章、いくつかのショートカットの組み合わせ、クリックしてから文字を打つ）。ここで中身を作り、<b>キーマップのタブ</b>でキーに「マクロ」を割り当てて使います。中身はキーボードに保存されるので、ほかの PC でもそのまま使えます。</p>
       <div id="macNone" class="note" hidden></div>
       <table class="combos"><tbody id="macList"></tbody></table>
     </div>
@@ -394,7 +446,7 @@
         <div class="ctl" style="flex-direction:column;align-items:stretch;gap:6px;width:100%">
           <div id="macSteps" class="mac-steps"></div>
           <div class="ctl">
-            <button id="macAddKey">キーを追加</button><button id="macAddWait">待つを追加</button>
+            <button id="macAddKey">キー・マウスなどを追加</button><button id="macAddWait">待つを追加</button>
             <span class="spacer"></span><span class="val" id="macCount"></span>
           </div>
           <div class="ctl">
@@ -404,11 +456,9 @@
         </div>
         <div class="help">手順を押して選ぶと、下で中身を変えられます。「文字を追加」は、入れた文字を打つキーの手順に変換します。かな・漢字は送れません（日本語入力をオンにしてローマ字を送れば、PC 側で日本語になります）。記号は「入力」タブの US / JIS の設定に合わせてキーボードが置き換えます。</div></div>
       <div class="row" id="macStepEdit" hidden><label class="name" id="macStepTitle">選んだ手順</label>
-        <div class="ctl" style="flex-direction:column;align-items:flex-start;gap:8px">
-          <select id="macStepType"><option value="1">タップ（押して離す）</option><option value="2">押したままにする</option><option value="3">離す</option><option value="4">待つ</option></select>
-          <div id="macStepVal"></div>
-        </div>
-        <div class="help">「押したままにする」と「離す」を組み合わせると、Shift や Ctrl を押したままほかのキーを打てます（押したままにしたキーは、最後に必ず「離す」を入れてください）。</div></div>
+        <div class="ctl"><select id="macStepType"></select><span class="ctl" id="macStepVal"></span></div>
+        <div class="help">「押したままにする」と「離す」を組み合わせると、Shift や Ctrl を押したままほかのキーを打ったり、クリックしたりできます（押したままにしたものは、最後に必ず「離す」を入れてください）。</div></div>
+      <div id="macPick" hidden></div>
       <div class="row"><label class="name">キーを押している時間</label>
         <div class="ctl"><input type="range" id="macTap" min="5" max="200" step="5"><span class="val" id="macTapV"></span></div>
         <div class="help">タップでキーを押してから離すまでの時間。PC やアプリが取りこぼすときは長くします。</div></div>
@@ -432,7 +482,7 @@
   <section class="tab" id="tab-host">
     <div class="card">
       <h2>PC 側のキーボード配列</h2>
-      <p class="desc">キーマップは US 配列の前提で書かれています。Windows を日本語配列（JIS）で使うと記号がずれるので、そのときは「JIS」にしてください。キーボード側で送るキーを置き換え、キーマップどおりの記号が出るようにします。</p>
+      <p class="desc">キーマップは US 配列の前提で書かれています。Windows を日本語配列（JIS）で使うと記号がずれるので、そのときは「JIS」にしてください。キーボード側で送るキーを置き換え、キーマップどおりの記号が出るようにします。「日本語 ⇔ 英語」（半角/全角）のキーも、この設定に合わせて送るキーが変わります。</p>
       <div class="row"><label class="name">PC の配列</label>
         <div class="ctl"><div class="seg" id="hostSeg"><button data-v="0">US（英語配列）</button><button data-v="1">JIS（日本語配列）</button></div></div></div>
       <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">置き換える記号の一覧</summary>
@@ -577,28 +627,22 @@
 <dialog id="comboDlg">
   <div class="head"><h3 id="comboDlgTitle">コンボの編集</h3></div>
   <div class="body">
+    <div class="pk-cols">
+    <div>
     <p class="desc" style="margin:6px 0 4px;color:var(--mut);font-size:13px">同時に押すキーを、下の図から1〜4個選んでください（キーの文字はベースレイヤーのもの、左上の小さな数字はキーの番号）。</p>
     <div id="kbd" class="kbd kmap"></div>
-    <div class="row"><label class="name">押したときの動作</label>
-      <div class="ctl">
-        <select id="outType">
-          <option value="key">キーを押す</option>
-          <option value="mo">レイヤー（押している間だけ）</option>
-          <option value="tog">レイヤーの切り替え（オン/オフ）</option>
-          <option value="to">そのレイヤーへ移動</option>
-          <option value="raw">その他（動作名を直接指定）</option>
-        </select>
-      </div></div>
-    <div class="row" id="outKeyRow"><label class="name">キー</label>
-      <div class="ctl" style="flex-direction:column;align-items:flex-start">
-        <select id="outKey"></select>
-        <div class="chips"><label><input type="checkbox" id="mCtrl">Ctrl</label><label><input type="checkbox" id="mShift">Shift</label><label><input type="checkbox" id="mAlt">Alt</label><label><input type="checkbox" id="mGui">Win</label></div>
-      </div></div>
-    <div class="row" id="outLayerRow" hidden><label class="name">レイヤー</label>
-      <div class="ctl"><select id="outLayer"></select></div></div>
-    <div class="row" id="outRawRow" hidden><label class="name">動作名・値</label>
-      <div class="ctl"><input type="text" id="rawBeh" placeholder="例: caps_word" style="width:160px"><input type="text" id="rawP1" placeholder="値1" style="width:110px"><input type="text" id="rawP2" placeholder="値2" style="width:110px"></div>
-      <div class="help">ZMK の動作（behavior）の名前。例：key_press（&amp;kp）、momentary_layer（&amp;mo）、caps_word（&amp;caps_word）、bluetooth（&amp;bt）。</div></div>
+    </div>
+    <div>
+    <p class="desc" style="margin:6px 0 8px;color:var(--mut);font-size:13px">次に、同時に押したときに出すものを選んでください。</p>
+    <div id="comboPick"></div>
+    <div class="row" id="outAmtRow" hidden><label class="name">向きと量</label><div class="ctl" id="outAmt"></div></div>
+    <details style="margin:4px 0 8px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">ZMK の動作の名前で指定する（一覧にないもの）</summary>
+      <div class="row"><label class="name">動作名・値</label>
+        <div class="ctl"><input type="text" id="rawBeh" placeholder="例: mod_tap" style="width:170px"><input type="text" id="rawP1" placeholder="値1" style="width:110px"><input type="text" id="rawP2" placeholder="値2" style="width:110px"></div>
+        <div class="help">キーボードの中での動作（behavior）の名前。例：key_press（&amp;kp）、mod_tap（&amp;mt）、layer_tap（&amp;lt）。</div></div>
+    </details>
+    </div>
+    <div>
     <div class="row"><label class="name">同時押しとみなす時間</label>
       <div class="ctl"><input type="number" id="cTimeout" min="10" max="2000" step="5" style="width:100px"> ミリ秒</div>
       <div class="help">最初のキーを押してからこの時間内に全部押せばコンボになります。既定 50。</div></div>
@@ -612,6 +656,8 @@
         <div class="ctl"><input type="number" id="cIdle" min="-1" max="2000" step="10" style="width:100px"> ミリ秒</div>
         <div class="help">文字を打った直後この時間内は、コンボにしない（速く打つときの誤爆を防ぐ）。-1 で使わない。</div></div>
     </details>
+    </div>
+    </div>
   </div>
   <div class="foot">
     <button class="danger" id="cDelete">このコンボを削除</button>
@@ -655,6 +701,1046 @@ long/umd/index.js:
 
 </script>
 <!-- END studio-client -->
+<!-- 選べるキーの一覧のデータ（下の2つ）。
+     keyNames … 番号と ZMK での名前。ZMK の app/include/dt-bindings/zmk/keys.h（MIT License, Copyright The ZMK Contributors）から。
+                1 行に「番号（16 進。修飾キー・ページ・キーの番号をつなげたもの）名前 別名 …」
+     keyList  … 画面に出す順番と、日本語の名前。キーを足すときはここに 1 行足す。
+                「# 記号｜タブの名前｜説明」「## 見出し」（小さいボタンで並べるときは「## 見出し｜s」）
+                「割り当て｜名前｜説明｜探すときのことば｜キーの図に出す短い名前」
+                割り当ては ZMK のキーマップと同じ書き方（&kp は省く。例：LC(C)、mkp LCLK）。割り当てだけの行は、ほかの行に書いた同じものを出す -->
+<script id="keyNames" type="text/plain">
+70004 A
+70005 B
+70006 C
+70007 D
+70008 E
+70009 F
+7000A G
+7000B H
+7000C I
+7000D J
+7000E K
+7000F L
+70010 M
+70011 N
+70012 O
+70013 P
+70014 Q
+70015 R
+70016 S
+70017 T
+70018 U
+70019 V
+7001A W
+7001B X
+7001C Y
+7001D Z
+7001E NUMBER_1 N1 NUM_1
+7001F NUMBER_2 N2 NUM_2
+70020 NUMBER_3 N3 NUM_3
+70021 NUMBER_4 N4 NUM_4
+70022 NUMBER_5 N5 NUM_5
+70023 NUMBER_6 N6 NUM_6
+70024 NUMBER_7 N7 NUM_7
+70025 NUMBER_8 N8 NUM_8
+70026 NUMBER_9 N9 NUM_9
+70027 NUMBER_0 N0 NUM_0
+70028 RETURN ENTER RET
+70029 ESCAPE ESC
+7002A BACKSPACE BSPC BKSP
+7002B TAB
+7002C SPACE SPC
+7002D MINUS
+7002E EQUAL EQL
+7002F LEFT_BRACKET LBKT
+70030 RIGHT_BRACKET RBKT
+70031 BACKSLASH BSLH
+70032 NON_US_HASH NUHS
+70033 SEMICOLON SEMI SCLN
+70034 SINGLE_QUOTE SQT APOSTROPHE APOS QUOT
+70035 GRAVE GRAV
+70036 COMMA CMMA
+70037 PERIOD DOT
+70038 SLASH FSLH
+70039 CAPSLOCK CAPS CLCK
+7003A F1
+7003B F2
+7003C F3
+7003D F4
+7003E F5
+7003F F6
+70040 F7
+70041 F8
+70042 F9
+70043 F10
+70044 F11
+70045 F12
+70046 PRINTSCREEN PSCRN PRSC
+70047 SCROLLLOCK SLCK SCLK
+70048 PAUSE_BREAK PAUS
+70049 INSERT INS
+7004A HOME
+7004B PAGE_UP PG_UP PGUP
+7004C DELETE DEL
+7004D END
+7004E PAGE_DOWN PG_DN PGDN
+7004F RIGHT_ARROW RIGHT RARW
+70050 LEFT_ARROW LEFT LARW
+70051 DOWN_ARROW DOWN DARW
+70052 UP_ARROW UP UARW
+70053 KP_NUMLOCK KP_NUM KP_NLCK
+70054 KP_DIVIDE KP_SLASH KDIV
+70055 KP_MULTIPLY KP_ASTERISK KMLT
+70056 KP_MINUS KP_SUBTRACT KMIN
+70057 KP_PLUS KPLS
+70058 KP_ENTER
+70059 KP_NUMBER_1 KP_N1
+7005A KP_NUMBER_2 KP_N2
+7005B KP_NUMBER_3 KP_N3
+7005C KP_NUMBER_4 KP_N4
+7005D KP_NUMBER_5 KP_N5
+7005E KP_NUMBER_6 KP_N6
+7005F KP_NUMBER_7 KP_N7
+70060 KP_NUMBER_8 KP_N8
+70061 KP_NUMBER_9 KP_N9
+70062 KP_NUMBER_0 KP_N0
+70063 KP_DOT
+70064 NON_US_BACKSLASH NON_US_BSLH NUBS
+70065 K_APPLICATION K_APP K_CONTEXT_MENU K_CMENU GUI
+70066 K_POWER K_PWR
+70067 KP_EQUAL
+70068 F13
+70069 F14
+7006A F15
+7006B F16
+7006C F17
+7006D F18
+7006E F19
+7006F F20
+70070 F21
+70071 F22
+70072 F23
+70073 F24
+70074 K_EXECUTE K_EXEC
+70075 K_HELP
+70076 K_MENU
+70077 K_SELECT
+70078 K_STOP
+70079 K_AGAIN K_REDO
+7007A K_UNDO UNDO
+7007B K_CUT CUT
+7007C K_COPY COPY
+7007D K_PASTE PSTE
+7007E K_FIND
+7007F K_MUTE
+70080 K_VOLUME_UP K_VOL_UP VOLU
+70081 K_VOLUME_DOWN K_VOL_DN VOLD
+70082 LOCKING_CAPS LCAPS
+70083 LOCKING_NUM LNLCK
+70084 LOCKING_SCROLL LSLCK
+70085 KP_COMMA
+70086 KP_EQUAL_AS400
+70087 INTERNATIONAL_1 INT1 INT_RO
+70088 INTERNATIONAL_2 INT2 INT_KATAKANAHIRAGANA INT_KANA
+70089 INTERNATIONAL_3 INT3 INT_YEN
+7008A INTERNATIONAL_4 INT4 INT_HENKAN
+7008B INTERNATIONAL_5 INT5 INT_MUHENKAN
+7008C INTERNATIONAL_6 INT6 INT_KPJPCOMMA
+7008D INTERNATIONAL_7 INT7
+7008E INTERNATIONAL_8 INT8
+7008F INTERNATIONAL_9 INT9
+70090 LANGUAGE_1 LANG1 LANG_HANGEUL
+70091 LANGUAGE_2 LANG2 LANG_HANJA
+70092 LANGUAGE_3 LANG3 LANG_KATAKANA
+70093 LANGUAGE_4 LANG4 LANG_HIRAGANA
+70094 LANGUAGE_5 LANG5 LANG_ZENKAKUHANKAKU
+70095 LANGUAGE_6 LANG6
+70096 LANGUAGE_7 LANG7
+70097 LANGUAGE_8 LANG8
+70098 LANGUAGE_9 LANG9
+70099 ALT_ERASE
+7009A SYSREQ ATTENTION
+7009B K_CANCEL
+7009C CLEAR
+7009D PRIOR
+7009E RETURN2 RET2
+7009F SEPARATOR
+700A0 OUT
+700A1 OPER
+700A2 CLEAR_AGAIN
+700A3 CRSEL
+700A4 EXSEL
+700B4 CURU
+700B6 KP_LEFT_PARENTHESIS KP_LPAR
+700B7 KP_RIGHT_PARENTHESIS KP_RPAR
+700CD KSPC
+700D8 KP_CLEAR
+700E0 LEFT_CONTROL LCTRL LCTL
+700E1 LEFT_SHIFT LSHIFT LSHFT LSFT
+700E2 LEFT_ALT LALT
+700E3 LEFT_GUI LGUI LEFT_WIN LWIN LEFT_COMMAND LCMD LEFT_META LMETA
+700E4 RIGHT_CONTROL RCTRL RCTL
+700E5 RIGHT_SHIFT RSHIFT RSHFT RSFT
+700E6 RIGHT_ALT RALT
+700E7 RIGHT_GUI RGUI RIGHT_WIN RWIN RIGHT_COMMAND RCMD RIGHT_META RMETA
+700E8 K_PLAY_PAUSE K_PP
+700E9 K_STOP2
+700EA K_PREVIOUS K_PREV
+700EB K_NEXT
+700EC K_EJECT
+700ED K_VOLUME_UP2 K_VOL_UP2
+700EE K_VOLUME_DOWN2 K_VOL_DN2
+700EF K_MUTE2
+700F0 K_WWW
+700F1 K_BACK
+700F2 K_FORWARD
+700F3 K_STOP3
+700F4 K_FIND2
+700F5 K_SCROLL_UP
+700F6 K_SCROLL_DOWN
+700F7 K_EDIT
+700F8 K_SLEEP
+700F9 K_LOCK K_SCREENSAVER K_COFFEE
+700FA K_REFRESH
+700FB K_CALCULATOR K_CALC
+C0030 C_POWER C_PWR
+C0031 C_RESET
+C0032 C_SLEEP
+C0034 C_SLEEP_MODE
+C0040 C_MENU
+C0041 C_MENU_PICK C_MENU_SELECT
+C0042 C_MENU_UP
+C0043 C_MENU_DOWN
+C0044 C_MENU_LEFT
+C0045 C_MENU_RIGHT
+C0046 C_MENU_ESCAPE C_MENU_ESC
+C0047 C_MENU_INCREASE C_MENU_INC
+C0048 C_MENU_DECREASE C_MENU_DEC
+C0060 C_DATA_ON_SCREEN
+C0061 C_CAPTIONS C_SUBTITLES
+C0065 C_SNAPSHOT
+C0067 C_PIP
+C0069 C_RED_BUTTON C_RED
+C006A C_GREEN_BUTTON C_GREEN
+C006B C_BLUE_BUTTON C_BLUE
+C006C C_YELLOW_BUTTON C_YELLOW
+C006D C_ASPECT
+C006F C_BRIGHTNESS_INC C_BRI_INC C_BRI_UP
+C0070 C_BRIGHTNESS_DEC C_BRI_DEC C_BRI_DN
+C0072 C_BACKLIGHT_TOGGLE C_BKLT_TOG
+C0073 C_BRIGHTNESS_MINIMUM C_BRI_MIN
+C0074 C_BRIGHTNESS_MAXIMUM C_BRI_MAX
+C0075 C_BRIGHTNESS_AUTO C_BRI_AUTO
+C0082 C_MEDIA_STEP C_MODE_STEP
+C0083 C_RECALL_LAST C_CHAN_LAST
+C0088 C_MEDIA_COMPUTER
+C0089 C_MEDIA_TV
+C008A C_MEDIA_WWW
+C008B C_MEDIA_DVD
+C008C C_MEDIA_PHONE
+C008D C_MEDIA_GUIDE
+C008E C_MEDIA_VIDEOPHONE
+C008F C_MEDIA_GAMES
+C0090 C_MEDIA_MESSAGES
+C0091 C_MEDIA_CD
+C0092 C_MEDIA_VCR
+C0093 C_MEDIA_TUNER
+C0094 C_QUIT
+C0095 C_HELP
+C0096 C_MEDIA_TAPE
+C0097 C_MEDIA_CABLE
+C0098 C_MEDIA_SATELLITE
+C009A C_MEDIA_HOME
+C009C C_CHANNEL_INC C_CHAN_INC
+C009D C_CHANNEL_DEC C_CHAN_DEC
+C00A0 C_MEDIA_VCR_PLUS
+C00B0 C_PLAY
+C00B1 C_PAUSE
+C00B2 C_RECORD C_REC
+C00B3 C_FAST_FORWARD C_FF
+C00B4 C_REWIND C_RW
+C00B5 C_NEXT M_NEXT
+C00B6 C_PREVIOUS C_PREV M_PREV
+C00B7 C_STOP M_STOP
+C00B8 C_EJECT M_EJCT
+C00B9 C_RANDOM_PLAY C_SHUFFLE
+C00BC C_REPEAT
+C00BF C_SLOW_TRACKING C_SLOW2
+C00CC C_STOP_EJECT
+C00CD C_PLAY_PAUSE C_PP M_PLAY
+C00CF C_VOICE_COMMAND
+C00E2 C_MUTE M_MUTE
+C00E5 C_BASS_BOOST
+C00E9 C_VOLUME_UP C_VOL_UP M_VOLU
+C00EA C_VOLUME_DOWN C_VOL_DN M_VOLD
+C00F5 C_SLOW
+C0173 C_ALTERNATE_AUDIO_INCREMENT C_ALT_AUDIO_INC
+C0183 C_AL_CCC
+C0184 C_AL_WORD
+C0185 C_AL_TEXT_EDITOR
+C0186 C_AL_SPREADSHEET C_AL_SHEET
+C0187 C_AL_GRAPHICS_EDITOR
+C0188 C_AL_PRESENTATION
+C0189 C_AL_DATABASE C_AL_DB
+C018A C_AL_EMAIL C_AL_MAIL
+C018B C_AL_NEWS
+C018C C_AL_VOICEMAIL
+C018D C_AL_CONTACTS C_AL_ADDRESS_BOOK
+C018E C_AL_CALENDAR C_AL_CAL
+C018F C_AL_TASK_MANAGER
+C0190 C_AL_JOURNAL
+C0191 C_AL_FINANCE
+C0192 C_AL_CALCULATOR C_AL_CALC
+C0193 C_AL_AV_CAPTURE_PLAYBACK
+C0194 C_AL_MY_COMPUTER
+C0196 C_AL_WWW
+C0199 C_AL_NETWORK_CHAT C_AL_CHAT
+C019C C_AL_LOGOFF
+C019E C_AL_LOCK C_AL_SCREENSAVER C_AL_COFFEE
+C019F C_AL_CONTROL_PANEL
+C01A2 C_AL_SELECT_TASK
+C01A3 C_AL_NEXT_TASK
+C01A4 C_AL_PREVIOUS_TASK C_AL_PREV_TASK
+C01A6 C_AL_HELP
+C01A7 C_AL_DOCUMENTS C_AL_DOCS
+C01AB C_AL_SPELLCHECK C_AL_SPELL
+C01AE C_AL_KEYBOARD_LAYOUT
+C01B1 C_AL_SCREEN_SAVER
+C01B4 C_AL_FILE_BROWSER C_AL_FILES
+C01B6 C_AL_IMAGE_BROWSER C_AL_IMAGES
+C01B7 C_AL_AUDIO_BROWSER C_AL_AUDIO C_AL_MUSIC
+C01B8 C_AL_MOVIE_BROWSER C_AL_MOVIES
+C01BC C_AL_INSTANT_MESSAGING C_AL_IM
+C01BD C_AL_OEM_FEATURES C_AL_TIPS C_AL_TUTORIAL
+C0201 C_AC_NEW
+C0202 C_AC_OPEN
+C0203 C_AC_CLOSE
+C0204 C_AC_EXIT
+C0207 C_AC_SAVE
+C0208 C_AC_PRINT
+C0209 C_AC_PROPERTIES C_AC_PROPS
+C021A C_AC_UNDO
+C021B C_AC_COPY
+C021C C_AC_CUT
+C021D C_AC_PASTE
+C021F C_AC_FIND
+C0221 C_AC_SEARCH
+C0222 C_AC_GOTO
+C0223 C_AC_HOME
+C0224 C_AC_BACK
+C0225 C_AC_FORWARD
+C0226 C_AC_STOP
+C0227 C_AC_REFRESH
+C022A C_AC_BOOKMARKS C_AC_FAVORITES C_AC_FAVOURITES
+C022D C_AC_ZOOM_IN
+C022E C_AC_ZOOM_OUT
+C022F C_AC_ZOOM
+C0232 C_AC_VIEW_TOGGLE
+C0233 C_AC_SCROLL_UP
+C0234 C_AC_SCROLL_DOWN
+C023D C_AC_EDIT
+C025F C_AC_CANCEL
+C0269 C_AC_INSERT C_AC_INS
+C026A C_AC_DEL
+C0279 C_AC_REDO
+C0289 C_AC_REPLY
+C028B C_AC_FORWARD_MAIL
+C028C C_AC_SEND
+C029D C_AC_NEXT_KEYBOARD_LAYOUT_SELECT GLOBE
+C029F C_AC_DESKTOP_SHOW_ALL_WINDOWS
+C02A2 C_AC_DESKTOP_SHOW_ALL_APPLICATIONS
+C02C7 C_KEYBOARD_INPUT_ASSIST_PREVIOUS C_KBIA_PREV
+C02C8 C_KEYBOARD_INPUT_ASSIST_NEXT C_KBIA_NEXT
+C02C9 C_KEYBOARD_INPUT_ASSIST_PREVIOUS_GROUP C_KBIA_PREV_GRP
+C02CA C_KEYBOARD_INPUT_ASSIST_NEXT_GROUP C_KBIA_NEXT_GRP
+C02CB C_KEYBOARD_INPUT_ASSIST_ACCEPT C_KBIA_ACCEPT
+C02CC C_KEYBOARD_INPUT_ASSIST_CANCEL C_KBIA_CANCEL
+207001E EXCLAMATION EXCL BANG
+207001F AT_SIGN AT ATSN
+2070020 HASH POUND
+2070021 DOLLAR DLLR
+2070022 PERCENT PRCNT PRCT
+2070023 CARET CRRT
+2070024 AMPERSAND AMPS
+2070025 ASTERISK ASTRK STAR
+2070026 LEFT_PARENTHESIS LPAR LPRN
+2070027 RIGHT_PARENTHESIS RPAR RPRN
+207002D UNDERSCORE UNDER
+207002E PLUS
+207002F LEFT_BRACE LBRC LCUR
+2070030 RIGHT_BRACE RBRC RCUR
+2070031 PIPE
+2070032 TILDE2
+2070033 COLON COLN
+2070034 DOUBLE_QUOTES DQT
+2070035 TILDE TILD
+2070036 LESS_THAN LT LABT
+2070037 GREATER_THAN GT RABT
+2070038 QUESTION QMARK
+2070053 CLEAR2
+2070064 PIPE2
+</script>
+<script id="keyList" type="text/plain">
+# fav｜よく使う
+## 日本語と英語の切り替え
+LANG1
+LANG2
+LANG5
+## マウス
+mkp LCLK
+mkp RCLK
+mkp MCLK
+mkp MB4
+mkp MB5
+msc SCRL_UP
+msc SCRL_DOWN
+## 編集
+LC(C)
+LC(V)
+LC(X)
+LC(Z)
+LC(Y)
+LC(A)
+LC(S)
+LC(F)
+## 基本のキー
+ESC
+TAB
+ENTER
+SPACE
+BSPC
+DEL
+LEFT
+DOWN
+UP
+RIGHT
+HOME
+END
+## 音量・画面
+C_MUTE
+C_VOL_DN
+C_VOL_UP
+C_PP
+PSCRN
+LG(LS(S))
+## キーを使わない・下のレイヤーのまま
+trans
+none
+
+# ime｜日本語入力｜かな・英数は、Windows（Microsoft IME）と Mac の日本語入力で使えます。半角/全角は Windows 用で、「入力（US / JIS）」のタブで選んだ配列に合わせて、送るキーをキーボードが変えます。
+## 日本語と英語の切り替え
+LANG1｜日本語にする｜かな（日本語入力をオン）｜入力切替 入力の切り替え にほんご ひらがな ime on イメオン 日本語入力｜かな
+LANG2｜英語にする｜英数（日本語入力をオフ）｜入力切替 入力の切り替え えいご えいすう 英数字 半角 アルファベット ローマ字 ime off 英語入力｜英数
+LANG5｜日本語 ⇔ 英語｜半角/全角（押すたびに切り替え。Windows 用）｜入力切替 入力の切り替え トグル ime toggle 漢字 zenkaku hankaku 英語入力 日本語入力｜半角/全角
+GLOBE｜地球儀キー（Mac・iPad）｜入力の切り替えなど（Mac・iPad の設定で働きが決まる）｜入力切替 日本語 英語 キーボード 入力ソース globe fn｜地球儀
+LC(SPACE)｜入力の切り替え（Mac）｜Control + Space｜入力切替 日本語 英語 入力ソース
+LG(SPACE)｜入力言語の切り替え（Windows）｜Win + Space｜入力切替 日本語 英語 キーボードレイアウト
+## 日本語キーボードにあるキー
+INT4｜変換｜変換キー｜henkan
+INT5｜無変換｜無変換キー｜muhenkan
+INT2｜カタカナひらがな｜カタカナ/ひらがな/ローマ字キー｜kana ローマ字
+INT3｜¥｜円記号のキー（PC が日本語配列のとき）｜yen えん バックスラッシュ
+INT1｜ろ｜\ と _ のキー（PC が日本語配列のとき）｜ro バックスラッシュ アンダーバー
+## 打っている途中の文字の変換（F6〜F10）
+F6｜ひらがなに変換｜F6｜変換
+F7｜全角カタカナに変換｜F7｜変換 ぜんかく
+F8｜半角カタカナに変換｜F8｜変換 はんかく
+F9｜全角英数に変換｜F9｜変換 ぜんかく 英字
+F10｜半角英数に変換｜F10｜変換 はんかく 英字
+
+# mouse｜マウス
+## クリック
+mkp LCLK｜左クリック｜マウスの左ボタン｜クリック click 決定 MB1
+mkp RCLK｜右クリック｜マウスの右ボタン（メニュー）｜クリック click MB2
+mkp MCLK｜中クリック｜ホイールを押すのと同じ｜クリック click ホイールクリック ミドル middle MB3
+mkp MB4｜戻る（マウス）｜マウスの横のボタン（4）｜クリック back ブラウザ button4｜戻る
+mkp MB5｜進む（マウス）｜マウスの横のボタン（5）｜クリック forward ブラウザ button5｜進む
+## スクロール
+msc SCRL_UP｜上にスクロール｜押している間｜ホイール wheel 回す
+msc SCRL_DOWN｜下にスクロール｜押している間｜ホイール wheel 回す
+msc SCRL_LEFT｜左にスクロール｜押している間｜ホイール wheel チルト
+msc SCRL_RIGHT｜右にスクロール｜押している間｜ホイール wheel チルト
+## ポインタ（矢印）を動かす
+mmv 0 -1｜ポインタを上へ｜押している間｜カーソル マウス移動 MOVE_UP
+mmv 0 1｜ポインタを下へ｜押している間｜カーソル マウス移動 MOVE_DOWN
+mmv -1 0｜ポインタを左へ｜押している間｜カーソル マウス移動 MOVE_LEFT
+mmv 1 0｜ポインタを右へ｜押している間｜カーソル マウス移動 MOVE_RIGHT
+mmv -1 -1｜ポインタを左上へ｜押している間｜カーソル マウス移動 斜め
+mmv 1 -1｜ポインタを右上へ｜押している間｜カーソル マウス移動 斜め
+mmv -1 1｜ポインタを左下へ｜押している間｜カーソル マウス移動 斜め
+mmv 1 1｜ポインタを右下へ｜押している間｜カーソル マウス移動 斜め
+
+# char｜文字・数字
+## 英字｜s
+A
+B
+C
+D
+E
+F
+G
+H
+I
+J
+K
+L
+M
+N
+O
+P
+Q
+R
+S
+T
+U
+V
+W
+X
+Y
+Z
+## 数字｜s
+N1｜1
+N2｜2
+N3｜3
+N4｜4
+N5｜5
+N6｜6
+N7｜7
+N8｜8
+N9｜9
+N0｜0
+
+# sym｜記号｜PC を日本語配列（JIS）で使っているときは、「入力（US / JIS）」のタブを JIS にしておくと、ここに書いてある記号がそのまま出ます。
+## 記号｜s
+EXCL｜!｜びっくりマーク｜感嘆符 エクスクラメーション
+AT｜@｜アットマーク
+HASH｜#｜シャープ（ハッシュ）｜番号 いげた
+DLLR｜$｜ドル
+PRCNT｜%｜パーセント
+CARET｜^｜ハット（キャレット）
+AMPS｜&｜アンド
+STAR｜*｜アスタリスク（かける）｜こめ 米印
+LPAR｜(｜かっこ（開く）｜丸括弧
+RPAR｜)｜かっこ（閉じる）｜丸括弧
+MINUS｜-｜ハイフン（マイナス）｜ひく 伸ばし棒 長音
+UNDER｜_｜アンダーバー｜アンダースコア 下線
+EQUAL｜=｜イコール
+PLUS｜+｜プラス（たす）
+LBKT｜[｜角かっこ（開く）｜大括弧 かぎかっこ
+RBKT｜]｜角かっこ（閉じる）｜大括弧 かぎかっこ
+LBRC｜{｜波かっこ（開く）｜中括弧
+RBRC｜}｜波かっこ（閉じる）｜中括弧
+BSLH｜\｜バックスラッシュ｜円 ¥
+PIPE｜|｜縦棒（パイプ）
+SEMI｜;｜セミコロン
+COLON｜:｜コロン
+SQT｜'｜シングルクォート｜アポストロフィ 引用符
+DQT｜"｜ダブルクォート｜引用符
+GRAVE｜`｜バッククォート
+TILDE｜~｜チルダ（から）｜波線
+COMMA｜,｜カンマ（読点）｜、
+DOT｜.｜ピリオド（句点）｜ドット 。
+SLASH｜/｜スラッシュ｜・ 中黒
+LT｜<｜小なり｜不等号 山かっこ
+GT｜>｜大なり｜不等号 山かっこ
+QMARK｜?｜はてな（クエスチョン）｜疑問符
+## PC が日本語配列（JIS）のときの記号
+INT3
+LS(INT3)｜|（¥ のキー）｜Shift + ¥ のキー｜縦棒 パイプ
+INT1
+LS(INT1)｜_（ろ のキー）｜Shift + ろ のキー｜アンダーバー
+
+# edit｜移動・編集
+## 基本のキー
+ESC｜Esc｜エスケープ（取り消す）｜キャンセル
+TAB｜Tab｜次の項目へ
+LS(TAB)｜前の項目へ｜Shift + Tab
+ENTER｜Enter｜改行・決定｜エンター リターン
+SPACE｜Space｜空白・変換｜スペース
+BSPC｜BackSpace｜前の文字を消す｜バックスペース 削除｜BS
+DEL｜Delete｜次の文字を消す｜デリート 削除｜Del
+INS｜Insert｜上書きの切り替え｜インサート 挿入｜Ins
+CAPS｜CapsLock｜大文字の固定｜キャプスロック 英数｜Caps
+PSCRN｜PrintScreen｜画面を撮る｜スクリーンショット スクショ プリントスクリーン｜PrtSc
+K_APP｜メニュー｜右クリックメニューを開く｜アプリケーションキー コンテキスト｜メニュー
+PAUSE_BREAK｜Pause｜Pause / Break｜ポーズ
+SLCK｜ScrollLock｜スクロールロック｜｜ScrLk
+## 移動
+LEFT｜←｜左｜矢印 やじるし カーソル ひだり
+DOWN｜↓｜下｜矢印 やじるし カーソル した
+UP｜↑｜上｜矢印 やじるし カーソル うえ
+RIGHT｜→｜右｜矢印 やじるし カーソル みぎ
+HOME｜Home｜行の先頭へ｜ホーム
+END｜End｜行の末尾へ｜エンド
+PG_UP｜PageUp｜1画面上へ｜ページアップ｜PgUp
+PG_DN｜PageDown｜1画面下へ｜ページダウン｜PgDn
+LC(LEFT)｜前の単語へ｜Ctrl + ←｜移動
+LC(RIGHT)｜次の単語へ｜Ctrl + →｜移動
+LC(HOME)｜文書の先頭へ｜Ctrl + Home｜移動
+LC(END)｜文書の末尾へ｜Ctrl + End｜移動
+## 選びながら動く
+LS(LEFT)｜左へ選ぶ｜Shift + ←｜選択
+LS(RIGHT)｜右へ選ぶ｜Shift + →｜選択
+LS(UP)｜上へ選ぶ｜Shift + ↑｜選択
+LS(DOWN)｜下へ選ぶ｜Shift + ↓｜選択
+LC(LS(LEFT))｜前の単語まで選ぶ｜Ctrl + Shift + ←｜選択
+LC(LS(RIGHT))｜次の単語まで選ぶ｜Ctrl + Shift + →｜選択
+LS(HOME)｜行の先頭まで選ぶ｜Shift + Home｜選択
+LS(END)｜行の末尾まで選ぶ｜Shift + End｜選択
+## 単語ごとに消す
+LC(BSPC)｜前の単語を消す｜Ctrl + BackSpace｜削除
+LC(DEL)｜次の単語を消す｜Ctrl + Delete｜削除
+
+# mod｜修飾キー
+## 押している間
+LCTRL｜左Ctrl｜コントロール｜control
+LSHIFT｜左Shift｜シフト
+LALT｜左Alt｜オルト（Mac では Option）｜option オプション
+LGUI｜左Win｜Windows キー（Mac では Command）｜command コマンド cmd ウィンドウズ スタート
+RCTRL｜右Ctrl｜コントロール｜control
+RSHIFT｜右Shift｜シフト
+RALT｜右Alt｜オルト（Mac では Option）｜option オプション
+RGUI｜右Win｜Windows キー（Mac では Command）｜command コマンド cmd ウィンドウズ
+LC(LSHIFT)｜Ctrl + Shift｜2つ一緒に
+LC(LALT)｜Ctrl + Alt｜2つ一緒に
+LC(LGUI)｜Ctrl + Win｜2つ一緒に
+LS(LALT)｜Shift + Alt｜2つ一緒に
+LS(LGUI)｜Shift + Win｜2つ一緒に
+LC(LS(LALT))｜Ctrl + Shift + Alt｜3つ一緒に｜meh
+LC(LS(LA(LGUI)))｜Ctrl + Shift + Alt + Win｜4つ一緒に｜hyper ハイパー
+## 次に押すキー1回だけ（押しっぱなしにしなくてよい）
+sk LSHIFT｜次だけ Shift｜次の1キーを大文字・記号に｜ワンショット sticky スティッキー oneshot
+sk LCTRL｜次だけ Ctrl｜次の1キーに Ctrl をつける｜ワンショット sticky スティッキー oneshot コントロール
+sk LALT｜次だけ Alt｜次の1キーに Alt をつける｜ワンショット sticky スティッキー oneshot
+sk LGUI｜次だけ Win｜次の1キーに Win をつける｜ワンショット sticky スティッキー oneshot command
+## 押すたびに「押したまま」と「離す」を切り替え
+kt LSHIFT｜Shift を押したまま｜もう一度押すと離す｜トグル ロック toggle
+kt LCTRL｜Ctrl を押したまま｜もう一度押すと離す｜トグル ロック toggle コントロール
+kt LALT｜Alt を押したまま｜もう一度押すと離す｜トグル ロック toggle
+kt LGUI｜Win を押したまま｜もう一度押すと離す｜トグル ロック toggle command
+
+# fn｜F1〜F24｜F13〜F24 はふつうのキーボードにないキーです。ほかと重ならないので、アプリのショートカットに登録して使うのに向いています。
+## F1〜F12｜s
+F1
+F2
+F3
+F4
+F5
+F6
+F7
+F8
+F9
+F10
+F11
+F12
+## F13〜F24｜s
+F13
+F14
+F15
+F16
+F17
+F18
+F19
+F20
+F21
+F22
+F23
+F24
+
+# num｜テンキー
+## 数字｜s
+KP_N7｜7｜テンキーの 7｜｜テンキー7
+KP_N8｜8｜テンキーの 8｜｜テンキー8
+KP_N9｜9｜テンキーの 9｜｜テンキー9
+KP_N4｜4｜テンキーの 4｜｜テンキー4
+KP_N5｜5｜テンキーの 5｜｜テンキー5
+KP_N6｜6｜テンキーの 6｜｜テンキー6
+KP_N1｜1｜テンキーの 1｜｜テンキー1
+KP_N2｜2｜テンキーの 2｜｜テンキー2
+KP_N3｜3｜テンキーの 3｜｜テンキー3
+KP_N0｜0｜テンキーの 0｜｜テンキー0
+KP_DOT｜.｜テンキーの小数点｜ピリオド｜テンキー.
+## 計算｜s
+KP_PLUS｜+｜テンキーの +｜たす プラス｜テンキー+
+KP_MINUS｜-｜テンキーの -｜ひく マイナス｜テンキー-
+KP_MULTIPLY｜*｜テンキーの *｜かける アスタリスク｜テンキー*
+KP_DIVIDE｜/｜テンキーの /｜わる スラッシュ｜テンキー/
+KP_EQUAL｜=｜テンキーの =｜イコール｜テンキー=
+KP_COMMA｜,｜テンキーのカンマ｜｜テンキー,
+KP_LPAR｜(｜テンキーのかっこ｜｜テンキー(
+KP_RPAR｜)｜テンキーのかっこ｜｜テンキー)
+## そのほか
+KP_ENTER｜テンキーの Enter｜｜エンター｜テンキーEnter
+KP_NUM｜NumLock｜テンキーの数字と移動の切り替え｜ナムロック｜NumLk
+KP_CLEAR｜クリア｜テンキーの Clear｜｜Clear
+CLEAR2｜クリア（Mac）｜Shift + NumLock
+
+# short｜ショートカット
+## 編集
+LC(C)｜コピー｜Ctrl + C｜複写
+LC(V)｜貼り付け｜Ctrl + V｜ペースト paste はりつけ
+LC(X)｜切り取り｜Ctrl + X｜カット cut
+LC(Z)｜元に戻す｜Ctrl + Z｜取り消し アンドゥ undo
+LC(Y)｜やり直す｜Ctrl + Y｜リドゥ redo
+LC(LS(Z))｜やり直す｜Ctrl + Shift + Z｜リドゥ redo
+LC(LS(V))｜文字だけ貼り付け｜Ctrl + Shift + V｜書式なし ペースト はりつけ
+LC(A)｜すべて選ぶ｜Ctrl + A｜全選択 全部
+LC(S)｜保存｜Ctrl + S｜セーブ save 上書き
+LC(LS(S))｜名前を付けて保存｜Ctrl + Shift + S｜別名 セーブ
+LC(F)｜検索｜Ctrl + F｜探す find
+LC(H)｜置き換え｜Ctrl + H｜置換 replace
+LC(P)｜印刷｜Ctrl + P｜プリント print
+LC(N)｜新しく作る｜Ctrl + N｜新規 ウィンドウ new
+LC(O)｜開く｜Ctrl + O｜open ファイル
+LC(B)｜太字｜Ctrl + B｜bold
+LC(I)｜斜体｜Ctrl + I｜italic
+LC(U)｜下線｜Ctrl + U｜underline
+F2｜名前の変更｜F2｜リネーム rename セルの編集
+## ブラウザ・タブ
+LC(T)｜新しいタブ｜Ctrl + T｜tab
+LC(W)｜タブを閉じる｜Ctrl + W｜tab close
+LC(LS(T))｜閉じたタブを開き直す｜Ctrl + Shift + T｜tab 復元
+LC(TAB)｜次のタブ｜Ctrl + Tab｜右
+LC(LS(TAB))｜前のタブ｜Ctrl + Shift + Tab｜左
+LA(LEFT)｜前のページに戻る｜Alt + ←｜ブラウザ back
+LA(RIGHT)｜次のページに進む｜Alt + →｜ブラウザ forward
+F5｜更新（再読み込み）｜F5｜リロード reload refresh
+LC(F5)｜全部読み込み直す｜Ctrl + F5｜リロード 強制 キャッシュ
+LC(L)｜アドレス欄へ｜Ctrl + L｜url
+LC(LS(N))｜シークレットウィンドウ｜Ctrl + Shift + N（Chrome・Edge）｜新しいフォルダー
+LC(KP_PLUS)｜拡大｜Ctrl + テンキーの +｜ズーム zoom
+LC(KP_MINUS)｜縮小｜Ctrl + テンキーの -｜ズーム zoom
+LC(N0)｜元の大きさ｜Ctrl + 0｜ズーム zoom 100%
+F11｜全画面｜F11｜フルスクリーン
+F12｜開発者ツール｜F12｜デベロッパー
+## ウィンドウ・画面（Windows）
+LA(TAB)｜ウィンドウの切り替え｜Alt + Tab｜アプリ
+LA(F4)｜アプリを閉じる｜Alt + F4｜終了 ウィンドウ
+LG(D)｜デスクトップを表示｜Win + D
+LG(TAB)｜タスクビュー｜Win + Tab｜ウィンドウの一覧
+LG(LEFT)｜左半分に並べる｜Win + ←｜ウィンドウ スナップ
+LG(RIGHT)｜右半分に並べる｜Win + →｜ウィンドウ スナップ
+LG(UP)｜最大化｜Win + ↑｜ウィンドウ
+LG(DOWN)｜元の大きさ・最小化｜Win + ↓｜ウィンドウ
+LG(LS(LEFT))｜左の画面へ移す｜Win + Shift + ←｜ウィンドウ モニター ディスプレイ
+LG(LS(RIGHT))｜右の画面へ移す｜Win + Shift + →｜ウィンドウ モニター ディスプレイ
+LG(LC(D))｜新しい仮想デスクトップ｜Win + Ctrl + D
+LG(LC(LEFT))｜左の仮想デスクトップへ｜Win + Ctrl + ←
+LG(LC(RIGHT))｜右の仮想デスクトップへ｜Win + Ctrl + →
+LG(LC(F4))｜仮想デスクトップを閉じる｜Win + Ctrl + F4
+LG(P)｜画面の映し方｜Win + P｜プロジェクター 複製 拡張 モニター
+## Windows の機能
+LG(LS(S))｜画面を切り取る｜Win + Shift + S｜スクリーンショット スクショ キャプチャ
+LG(PSCRN)｜画面を画像で保存｜Win + PrintScreen｜スクリーンショット スクショ キャプチャ
+LA(PSCRN)｜今のウィンドウだけ撮る｜Alt + PrintScreen｜スクリーンショット スクショ キャプチャ
+LG(V)｜クリップボードの履歴｜Win + V｜貼り付け ペースト コピー
+LG(DOT)｜絵文字・記号｜Win + .｜えもじ emoji 顔文字
+LG(H)｜音声入力｜Win + H｜マイク
+LG(S)｜PC の中を検索｜Win + S｜探す
+LG(E)｜エクスプローラー｜Win + E｜ファイル フォルダー
+LG(I)｜設定｜Win + I｜せってい
+LG(R)｜ファイル名を指定して実行｜Win + R
+LG(L)｜画面をロック｜Win + L｜離席
+LG(X)｜管理用のメニュー｜Win + X｜スタートの右クリック
+LG(A)｜クイック設定｜Win + A｜wifi 音量 明るさ
+LG(N)｜通知とカレンダー｜Win + N
+LC(LS(ESC))｜タスクマネージャー｜Ctrl + Shift + Esc
+LC(LA(DEL))｜セキュリティの画面｜Ctrl + Alt + Delete
+## Mac
+LG(C)｜コピー（Mac）｜⌘ + C｜command コマンド
+LG(V)｜貼り付け（Mac）｜⌘ + V｜command コマンド ペースト
+LG(X)｜切り取り（Mac）｜⌘ + X｜command コマンド カット
+LG(Z)｜元に戻す（Mac）｜⌘ + Z｜command コマンド 取り消し undo
+LG(LS(Z))｜やり直す（Mac）｜⌘ + Shift + Z｜command コマンド redo
+LG(A)｜すべて選ぶ（Mac）｜⌘ + A｜command コマンド 全選択
+LG(S)｜保存（Mac）｜⌘ + S｜command コマンド
+LG(F)｜検索（Mac）｜⌘ + F｜command コマンド 探す
+LG(T)｜新しいタブ（Mac）｜⌘ + T｜command コマンド
+LG(W)｜タブを閉じる（Mac）｜⌘ + W｜command コマンド
+LG(Q)｜アプリを終了（Mac）｜⌘ + Q｜command コマンド 閉じる
+LG(TAB)｜アプリの切り替え（Mac）｜⌘ + Tab｜command コマンド
+LG(SPACE)｜Spotlight 検索（Mac）｜⌘ + Space｜command コマンド スポットライト
+LG(LS(N4))｜画面を切り取る（Mac）｜⌘ + Shift + 4｜スクリーンショット スクショ
+LG(LS(N5))｜画面の撮影メニュー（Mac）｜⌘ + Shift + 5｜スクリーンショット スクショ 録画
+LC(UP)｜Mission Control（Mac）｜Control + ↑｜ウィンドウの一覧
+LC(LG(Q))｜画面をロック（Mac）｜Control + ⌘ + Q
+LC(LG(SPACE))｜絵文字・記号（Mac）｜Control + ⌘ + Space｜えもじ emoji
+
+# media｜音量・再生・画面
+## 音量
+C_MUTE｜ミュート｜音を消す・戻す｜消音 音量
+C_VOL_DN｜音量を下げる｜｜おんりょう 音を小さく volume｜音量−
+C_VOL_UP｜音量を上げる｜｜おんりょう 音を大きく volume｜音量+
+C_BASS_BOOST｜低音を強める｜Bass Boost
+## 再生
+C_PP｜再生/一時停止｜押すたびに切り替え｜プレイ ポーズ 音楽 動画｜再生/停止
+C_PREV｜前の曲｜｜音楽 動画 戻す
+C_NEXT｜次の曲｜｜音楽 動画 送る スキップ
+C_STOP｜停止｜再生を止める｜音楽 動画
+C_PLAY｜再生｜再生だけ｜プレイ 音楽 動画
+C_PAUSE｜一時停止｜一時停止だけ｜ポーズ 音楽 動画
+C_RW｜巻き戻し｜｜早戻し rewind
+C_FF｜早送り｜｜fast forward
+C_REC｜録画・録音｜｜record
+C_EJECT｜ディスクの取り出し｜｜イジェクト
+C_STOP_EJECT｜停止して取り出し
+C_SHUFFLE｜シャッフル｜順番をばらばらに再生｜ランダム
+C_REPEAT｜くり返し再生｜｜リピート
+C_SLOW｜スロー再生
+C_SLOW2｜スロー再生（コマ送り）｜Slow Tracking
+## 画面の明るさ
+C_BRI_DN｜画面を暗く｜｜明るさ 輝度 brightness
+C_BRI_UP｜画面を明るく｜｜明るさ 輝度 brightness
+C_BRI_MIN｜いちばん暗く｜｜明るさ 輝度
+C_BRI_MAX｜いちばん明るく｜｜明るさ 輝度
+C_BRI_AUTO｜明るさを自動に｜｜輝度
+C_BKLT_TOG｜画面の照明のオン/オフ｜｜バックライト
+## 表示
+C_PIP｜小さい画面で表示｜ピクチャー・イン・ピクチャー
+C_ASPECT｜画面の縦横比
+C_SUBTITLES｜字幕
+C_ALT_AUDIO_INC｜音声の切り替え｜｜吹き替え 副音声
+
+# app｜アプリ・ブラウザ｜PC やアプリが対応しているものだけ動きます。押しても何も起きないときは、「ショートカット」の同じ働きのものを使ってください。
+## ブラウザ
+C_AC_BACK｜戻る｜前のページ｜ブラウザ back
+C_AC_FORWARD｜進む｜次のページ｜ブラウザ forward
+C_AC_REFRESH｜再読み込み｜｜更新 リロード reload
+C_AC_STOP｜読み込み中止
+C_AC_HOME｜ブラウザのホーム
+C_AC_SEARCH｜検索｜｜探す search
+C_AC_BOOKMARKS｜お気に入り｜｜ブックマーク favorites
+C_AL_WWW｜ブラウザを開く｜｜インターネット web｜ブラウザ
+## アプリを開く
+C_AL_CALC｜電卓｜｜計算機 calculator
+C_AL_MY_COMPUTER｜エクスプローラー｜PC の中を見る｜ファイル フォルダー マイコンピューター
+C_AL_FILES｜ファイル｜ファイルの一覧｜エクスプローラー
+C_AL_EMAIL｜メール｜｜mail
+C_AL_CCC｜音楽・動画のアプリ｜いつものプレーヤーを開く｜メディア
+C_AL_CAL｜カレンダー｜｜予定
+C_AL_CONTACTS｜連絡先｜｜住所録
+C_AL_TASK_MANAGER｜予定・作業の管理｜｜タスク todo
+C_AL_WORD｜文書作成｜｜ワープロ word
+C_AL_SHEET｜表計算｜｜excel
+C_AL_PRESENTATION｜発表資料｜｜プレゼン powerpoint
+C_AL_TEXT_EDITOR｜テキスト編集｜｜メモ帳 エディター
+C_AL_GRAPHICS_EDITOR｜画像編集｜｜ペイント
+C_AL_IMAGES｜写真｜｜画像 フォト
+C_AL_MUSIC｜音楽｜｜オーディオ
+C_AL_MOVIES｜動画｜｜映画 ビデオ
+C_AL_AV_CAPTURE_PLAYBACK｜録画と再生｜｜カメラ
+C_AL_CHAT｜チャット
+C_AL_IM｜メッセージ｜｜インスタントメッセージ
+C_AL_NEWS｜ニュース
+C_AL_VOICEMAIL｜留守番電話
+C_AL_DB｜データベース
+C_AL_FINANCE｜家計簿
+C_AL_JOURNAL｜日誌・記録
+C_AL_DOCS｜書類｜｜ドキュメント
+C_AL_HELP｜ヘルプ
+C_AL_TIPS｜使い方のヒント
+C_AL_SPELL｜スペルの確認
+C_AL_CONTROL_PANEL｜設定の画面｜｜コントロールパネル
+C_AL_KEYBOARD_LAYOUT｜キーボードの設定
+C_AL_SCREEN_SAVER｜スクリーンセーバー
+## アプリの操作
+C_AC_COPY｜コピー（専用キー）
+C_AC_CUT｜切り取り（専用キー）｜｜カット
+C_AC_PASTE｜貼り付け（専用キー）｜｜ペースト
+C_AC_UNDO｜元に戻す（専用キー）｜｜取り消し undo
+C_AC_REDO｜やり直す（専用キー）｜｜redo
+C_AC_FIND｜探す（専用キー）｜｜検索 find
+C_AC_GOTO｜指定の場所へ｜｜ジャンプ
+C_AC_NEW｜新しく作る（専用キー）｜｜新規
+C_AC_OPEN｜開く（専用キー）
+C_AC_CLOSE｜閉じる（専用キー）
+C_AC_SAVE｜保存（専用キー）
+C_AC_PRINT｜印刷（専用キー）
+C_AC_EXIT｜終了（専用キー）
+C_AC_PROPS｜プロパティ
+C_AC_EDIT｜編集
+C_AC_CANCEL｜キャンセル（専用キー）
+C_AC_INS｜挿入（専用キー）
+C_AC_DEL｜削除（専用キー）
+C_AC_ZOOM_IN｜拡大（専用キー）｜｜ズーム
+C_AC_ZOOM_OUT｜縮小（専用キー）｜｜ズーム
+C_AC_ZOOM｜ズーム
+C_AC_VIEW_TOGGLE｜表示の切り替え
+C_AC_SCROLL_UP｜上へスクロール（専用キー）
+C_AC_SCROLL_DOWN｜下へスクロール（専用キー）
+C_AC_REPLY｜メールに返信
+C_AC_FORWARD_MAIL｜メールを転送
+C_AC_SEND｜メールを送信
+## ウィンドウ・電源
+C_AL_NEXT_TASK｜次のアプリへ｜｜ウィンドウ 切り替え
+C_AL_PREV_TASK｜前のアプリへ｜｜ウィンドウ 切り替え
+C_AL_SELECT_TASK｜アプリを選ぶ｜｜ウィンドウ 切り替え
+C_AC_DESKTOP_SHOW_ALL_WINDOWS｜ウィンドウの一覧｜｜ミッションコントロール
+C_AC_DESKTOP_SHOW_ALL_APPLICATIONS｜アプリの一覧｜｜ランチパッド launchpad
+C_AL_LOCK｜画面をロック（専用キー）
+C_AL_LOGOFF｜サインアウト｜｜ログオフ
+C_SLEEP｜スリープ｜PC を休ませる｜電源
+C_SLEEP_MODE｜スリープの切り替え｜｜電源
+C_PWR｜電源｜｜パワー シャットダウン
+C_RESET｜リセット（PC）｜｜再起動
+
+# layer｜レイヤー
+# macro｜マクロ
+# bt｜Bluetooth・出力先
+## Bluetooth の接続先を選ぶ
+bt BT_SEL 0｜接続先 0｜登録してある 1 台目｜ブルートゥース プロファイル ペアリング pc スマホ 切り替え
+bt BT_SEL 1｜接続先 1｜2 台目｜ブルートゥース プロファイル ペアリング pc スマホ 切り替え
+bt BT_SEL 2｜接続先 2｜3 台目｜ブルートゥース プロファイル ペアリング pc スマホ 切り替え
+bt BT_SEL 3｜接続先 3｜4 台目｜ブルートゥース プロファイル ペアリング pc スマホ 切り替え
+bt BT_SEL 4｜接続先 4｜5 台目｜ブルートゥース プロファイル ペアリング pc スマホ 切り替え
+bt BT_NXT｜次の接続先｜順番に切り替え｜ブルートゥース プロファイル
+bt BT_PRV｜前の接続先｜逆の順番に切り替え｜ブルートゥース プロファイル
+## キー入力を送る先
+out OUT_TOG｜USB ⇔ Bluetooth｜送る先を切り替え｜ブルートゥース 有線 無線 出力
+out OUT_USB｜USB で送る｜両方つながっているとき USB を使う｜有線 出力
+out OUT_BLE｜Bluetooth で送る｜両方つながっているとき Bluetooth を使う｜ブルートゥース 無線 出力
+out OUT_NONE｜どこにも送らない｜キー入力を止める｜出力 停止
+## 登録の削除・切断
+bt BT_CLR｜今の接続先の登録を消す｜ペアリングをやり直すとき｜ブルートゥース 削除 解除
+bt BT_CLR_ALL｜全部の登録を消す｜5 台分すべて｜ブルートゥース ペアリング 削除 解除
+bt BT_DISC 0｜接続先 0 を切断｜登録は残る｜ブルートゥース
+bt BT_DISC 1｜接続先 1 を切断｜登録は残る｜ブルートゥース
+bt BT_DISC 2｜接続先 2 を切断｜登録は残る｜ブルートゥース
+bt BT_DISC 3｜接続先 3 を切断｜登録は残る｜ブルートゥース
+bt BT_DISC 4｜接続先 4 を切断｜登録は残る｜ブルートゥース
+
+# kbd｜キーボードの機能
+## 割り当てなし
+trans｜下のレイヤーと同じ｜▽ このレイヤーでは決めない｜透過 trans transparent
+none｜なし｜押しても何も起きない｜無効 空 何もしない
+## 入力を助ける機能
+caps_word｜1単語だけ大文字｜スペースなどを押すまで英字が大文字｜caps word キャップスワード
+key_repeat｜直前のキーをもう一度｜直前に打ったキーをくり返す｜リピート 繰り返し
+gresc｜Esc と ` を兼ねる｜Shift か Win と一緒なら `｜エスケープ grave
+## キーボード本体
+sys_reset｜再起動｜電源を入れ直すのと同じ（設定は残る）｜リセット
+bootloader｜書き込みモード｜ファームを書き込むとき｜ブートローダー uf2
+soft_off｜電源を切る｜もう一度入れるにはキーを押す｜オフ
+
+# etc｜その他のキー｜ふつうのキーボードにはないキーです。対応している OS やアプリでだけ動きます（何も起きないことも多いです）。
+## 外国のキーボードのキー
+NUBS｜\ <（ISO）｜左 Shift の右にあるキー｜バックスラッシュ 不等号｜\(ISO)
+NUHS｜# ~（ISO）｜Enter の左にあるキー｜バックスラッシュ｜#(ISO)
+PIPE2｜|（ISO）｜Shift + 左のキー
+TILDE2｜~（ISO）｜Shift + 左のキー
+LANG3｜カタカナ（LANG3）｜｜｜LANG3
+LANG4｜ひらがな（LANG4）｜｜｜LANG4
+LANG6｜言語キー 6｜｜｜LANG6
+LANG7｜言語キー 7｜｜｜LANG7
+LANG8｜言語キー 8｜｜｜LANG8
+LANG9｜言語キー 9｜｜｜LANG9
+INT6｜国際キー 6｜テンキーのカンマ（日本の一部の機種）｜｜INT6
+INT7｜国際キー 7｜｜｜INT7
+INT8｜国際キー 8｜｜｜INT8
+INT9｜国際キー 9｜｜｜INT9
+## 昔のコンピューターのキー
+K_EXEC｜実行｜Execute
+K_HELP｜ヘルプ（キー）｜Help
+K_MENU｜メニュー（キー）｜Menu
+K_SELECT｜選択（キー）｜Select
+K_STOP｜停止（キー）｜Stop
+K_AGAIN｜くり返し（キー）｜Again / Redo
+K_UNDO｜元に戻す（キー）｜Undo
+K_CUT｜切り取り（キー）｜Cut
+K_COPY｜コピー（キー）｜Copy
+K_PASTE｜貼り付け（キー）｜Paste
+K_FIND｜検索（キー）｜Find
+K_MUTE｜ミュート（キー）｜Mute
+K_VOL_UP｜音量+（キー）｜Volume Up
+K_VOL_DN｜音量−（キー）｜Volume Down
+K_PWR｜電源（キー）｜Power
+LCAPS｜CapsLock（固定式）｜Locking Caps Lock
+LNLCK｜NumLock（固定式）｜Locking Num Lock
+LSLCK｜ScrollLock（固定式）｜Locking Scroll Lock
+SYSREQ｜SysReq｜System Request
+K_CANCEL｜キャンセル（キー）｜Cancel
+CLEAR｜クリア（キー）｜Clear
+ALT_ERASE｜消去（Alt Erase）
+PRIOR｜前へ（Prior）
+RET2｜Return（2つ目）
+SEPARATOR｜区切り（Separator）
+OUT｜Out
+OPER｜Oper
+CLEAR_AGAIN｜Clear / Again
+CRSEL｜CrSel / Props
+EXSEL｜ExSel
+CURU｜通貨の単位
+KSPC｜テンキーの Space
+KP_EQUAL_AS400｜テンキーの =（AS/400）
+## Linux だけで使えるキー
+K_PP｜再生/一時停止（Linux）
+K_STOP2｜停止（Linux）
+K_PREV｜前の曲（Linux）
+K_NEXT｜次の曲（Linux）
+K_EJECT｜取り出し（Linux）
+K_VOL_UP2｜音量+（Linux）
+K_VOL_DN2｜音量−（Linux）
+K_MUTE2｜ミュート（Linux）
+K_WWW｜ブラウザ（Linux）
+K_BACK｜戻る（Linux）
+K_FORWARD｜進む（Linux）
+K_STOP3｜中止（Linux）
+K_FIND2｜検索（Linux）
+K_SCROLL_UP｜上へスクロール（Linux）
+K_SCROLL_DOWN｜下へスクロール（Linux）
+K_EDIT｜編集（Linux）
+K_SLEEP｜スリープ（Linux）
+K_LOCK｜画面をロック（Linux）
+K_REFRESH｜再読み込み（Linux）
+K_CALC｜電卓（Linux）
+## テレビ・リモコン
+C_MENU｜メニュー（リモコン）
+C_MENU_PICK｜決定（リモコン）
+C_MENU_UP｜上（リモコン）
+C_MENU_DOWN｜下（リモコン）
+C_MENU_LEFT｜左（リモコン）
+C_MENU_RIGHT｜右（リモコン）
+C_MENU_ESC｜戻る（リモコン）
+C_MENU_INC｜値を増やす（リモコン）
+C_MENU_DEC｜値を減らす（リモコン）
+C_CHAN_INC｜次のチャンネル
+C_CHAN_DEC｜前のチャンネル
+C_CHAN_LAST｜直前のチャンネルへ
+C_RED｜赤ボタン
+C_GREEN｜緑ボタン
+C_BLUE｜青ボタン
+C_YELLOW｜黄ボタン
+C_DATA_ON_SCREEN｜情報を表示
+C_SNAPSHOT｜画面を撮る（リモコン）
+C_VOICE_COMMAND｜音声で操作｜｜マイク
+C_QUIT｜終了（リモコン）
+C_HELP｜ヘルプ（リモコン）
+C_MEDIA_STEP｜入力元を順に切り替え
+C_MEDIA_COMPUTER｜入力元：コンピューター
+C_MEDIA_TV｜入力元：テレビ
+C_MEDIA_WWW｜入力元：インターネット
+C_MEDIA_DVD｜入力元：DVD
+C_MEDIA_PHONE｜入力元：電話
+C_MEDIA_GUIDE｜入力元：番組表
+C_MEDIA_VIDEOPHONE｜入力元：テレビ電話
+C_MEDIA_GAMES｜入力元：ゲーム
+C_MEDIA_MESSAGES｜入力元：メッセージ
+C_MEDIA_CD｜入力元：CD
+C_MEDIA_VCR｜入力元：ビデオ
+C_MEDIA_TUNER｜入力元：チューナー
+C_MEDIA_TAPE｜入力元：テープ
+C_MEDIA_CABLE｜入力元：ケーブルテレビ
+C_MEDIA_SATELLITE｜入力元：衛星放送
+C_MEDIA_HOME｜入力元：ホーム
+C_MEDIA_VCR_PLUS｜番組の予約
+## 画面のキーボードの候補（スマホ・タブレット）
+C_KBIA_PREV｜前の候補
+C_KBIA_NEXT｜次の候補
+C_KBIA_PREV_GRP｜前の候補のまとまり
+C_KBIA_NEXT_GRP｜次の候補のまとまり
+C_KBIA_ACCEPT｜候補を決定
+C_KBIA_CANCEL｜候補を閉じる
+</script>
 <script>
 /* =========================================================================
    キーボードの情報（このファームの構成）
@@ -668,17 +1754,6 @@ const LAYER_NAMES = ['ベース', 'FUNCTION', 'NUM', 'ARROW', 'MOUSE', 'SCROLL',
 const KEY_POS = [[0,0],[100,0],[200,0],[300,0],[400,0],[800,0],[900,0],[1000,0],[1100,0],[1200,0],[0,100],[100,100],[200,100],[300,100],[400,100],[500,100],[700,100],[800,100],[900,100],[1000,100],[1100,100],[1200,100],[0,200],[100,200],[200,200],[300,200],[400,200],[500,200],[700,200],[800,200],[900,200],[1000,200],[1100,200],[1200,200],[0,300],[100,300],[200,300],[300,300],[400,300],[500,300],[700,300],[800,300],[1200,300]];
 let KEY_LABEL = ["Q","W","E","R","T","Y","U","I","O","P","A\nWin","S","D","F\nL4","G","Ctrl+Y","PrtSc","H","J","K\nL5","L",";","Z\nCtrl","X","C","V","B","Ctrl+Z","Esc","N","M",",",".","/","Tab","ミュート","Win","Alt","Space\nL2","Del\nShift","BS\nShift","Enter\nL1","F4"];
 
-// コンボの出力で選べるキー（[表示, ページ, 番号]）
-const KEYS = [];
-'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((c, i) => KEYS.push([c, 7, 0x04 + i]));
-'1234567890'.split('').forEach((c, i) => KEYS.push([c, 7, 0x1E + i]));
-[['Enter',0x28],['Esc',0x29],['BackSpace',0x2A],['Tab',0x2B],['Space',0x2C],['- （マイナス）',0x2D],['= （イコール）',0x2E],['[',0x2F],[']',0x30],['\\ （バックスラッシュ）',0x31],[';',0x33],["' （クォート）",0x34],['` （バッククォート）',0x35],[',',0x36],['.',0x37],['/',0x38],['CapsLock',0x39]].forEach(([n, c]) => KEYS.push([n, 7, c]));
-for (let i = 1; i <= 12; i++) KEYS.push(['F' + i, 7, 0x39 + i]);
-[['PrintScreen',0x46],['Insert',0x49],['Home',0x4A],['PageUp',0x4B],['Delete',0x4C],['End',0x4D],['PageDown',0x4E],['→',0x4F],['←',0x50],['↓',0x51],['↑',0x52],
- ['かな（LANG1）',0x90],['英数（LANG2）',0x91],['変換（INT4）',0x8A],['無変換（INT5）',0x8B],['カタカナひらがな（INT2）',0x88],['ろ（INT1）',0x87],['¥（INT3）',0x89],
- ['左Ctrl',0xE0],['左Shift',0xE1],['左Alt',0xE2],['左Win',0xE3],['右Ctrl',0xE4],['右Shift',0xE5],['右Alt',0xE6],['右Win',0xE7]].forEach(([n, c]) => KEYS.push([n, 7, c]));
-[['音量を上げる',0xE9],['音量を下げる',0xEA],['ミュート',0xE2],['再生/一時停止',0xCD],['次の曲',0xB5],['前の曲',0xB6]].forEach(([n, c]) => KEYS.push([n, 0x0C, c]));
-const MOD = { ctrl: 0x01, shift: 0x02, alt: 0x04, gui: 0x08 };
 // 図に使う物理配置（キーマップを読めたら、キーボードから読んだものに置き換わる）
 let comboLayerIds = null; // キーマップから読んだレイヤーの番号
 let KEY_LAYOUT = KEY_POS.map(([x, y]) => ({ x, y, width: 100, height: 100, r: 0, rx: 0, ry: 0 }));
@@ -691,7 +1766,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // 通信の記録は画面には出さず、ブラウザの開発者ツール（F12 → Console）に出す
 const logLines = [];
 function log(msg, cls) { const line = `[${new Date().toLocaleTimeString()}] ${msg}`; logLines.push(line); if (logLines.length > 300) logLines.shift(); (cls === 'ng' ? console.warn : console.log)(line); }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1600); }
+function toast(msg, ms = 1600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms); }
 
 class Link {
   constructor(device) {
@@ -757,6 +1832,347 @@ class Link {
 
 let link = null;
 const state = { values: {}, combos: [], comboMax: 16, txpwr: null, name: '', proto: 0 };
+
+/* =========================================================================
+   選べるキーの一覧と、キーを選ぶ画面（キーマップ・エンコーダー・コンボ・マクロで共通）
+   ========================================================================= */
+// 割り当ては { dev, p1, p2 } で表す。dev はキーボードの中での動作の名前（コンボとマクロの命令もこの名前を使う）
+const BIND = (dev, p1 = 0, p2 = 0) => ({ dev, p1: p1 >>> 0, p2: p2 >>> 0 });
+const BEHS = [ // [キーマップでの名前, キーボードの中での名前, ZMK Studio での表示名]
+  ['kp', 'key_press', 'Key Press'], ['mkp', 'mouse_key_press', 'Mouse Key Press'], ['msc', 'mouse_scroll', 'mouse_scroll'], ['mmv', 'mouse_move', 'mouse_move'],
+  ['mo', 'momentary_layer', 'Momentary Layer'], ['tog', 'toggle_layer', 'Toggle Layer'], ['to', 'to_layer', 'To Layer'], ['sl', 'sticky_layer', 'Sticky Layer'],
+  ['sk', 'sticky_key', 'Sticky Key'], ['kt', 'key_toggle', 'Key Toggle'], ['mt', 'mod_tap', 'Mod-Tap'], ['lt', 'layer_tap', 'Layer-Tap'],
+  ['bt', 'bluetooth', 'Bluetooth'], ['out', 'outputs', 'Output Selection'], ['caps_word', 'caps_word', 'Caps Word'], ['key_repeat', 'key_repeat', 'Key Repeat'],
+  ['gresc', 'grave_escape', 'Grave/Escape'], ['trans', 'transparent', 'Transparent'], ['none', 'none', 'None'], ['sys_reset', 'sysreset', 'Reset'],
+  ['bootloader', 'bootload', 'Bootloader'], ['studio_unlock', 'studio_unlock', 'Studio Unlock'], ['soft_off', 'z_so_off', 'z_so_off'], ['nkmacro', 'nkmacro', 'マクロ'],
+];
+const DEV_OF_ZMK = Object.fromEntries(BEHS.map(([z, dev]) => [z, dev]));
+const DEV_OF_NAME = { ...Object.fromEntries(BEHS.map(([, dev, name]) => [name, dev])), 'Mouse Button Press': 'mouse_key_press', 'Soft Off': 'z_so_off' };
+const ZMK_OF_DEV = Object.fromEntries(BEHS.map(([z, dev]) => [dev, z]));
+const ZMK_CONST = { LCLK: 1, MB1: 1, RCLK: 2, MB2: 2, MCLK: 4, MB3: 4, MB4: 8, MB5: 16, BT_CLR: 0, BT_NXT: 1, BT_PRV: 2, BT_SEL: 3, BT_CLR_ALL: 4, BT_DISC: 5, OUT_TOG: 0, OUT_USB: 1, OUT_BLE: 2, OUT_NONE: 3 };
+
+// ---- マウスの移動・スクロールの値（ZMK の MOVE_X / MOVE_Y と同じ詰め方） ----
+const PTR_DIRS = { mouse_move: [['上', 0, -1], ['下', 0, 1], ['左', -1, 0], ['右', 1, 0], ['左上', -1, -1], ['右上', 1, -1], ['左下', -1, 1], ['右下', 1, 1]],
+                   mouse_scroll: [['上', 0, 1], ['下', 0, -1], ['左', -1, 0], ['右', 1, 0]] };
+const PTR_ZMK = { SCRL_UP: [0, 1], SCRL_DOWN: [0, -1], SCRL_LEFT: [-1, 0], SCRL_RIGHT: [1, 0], MOVE_UP: [0, -1], MOVE_DOWN: [0, 1], MOVE_LEFT: [-1, 0], MOVE_RIGHT: [1, 0] };
+const isPtr = dev => dev === 'mouse_move' || dev === 'mouse_scroll';
+const ptrVal = (x, y) => ((((x & 0xFFFF) << 16) | (y & 0xFFFF)) >>> 0);
+const ptrDec = v => ({ x: ((v >>> 16) << 16) >> 16, y: ((v & 0xFFFF) << 16) >> 16 });
+const ptrAmount = v => { const { x, y } = ptrDec(v); return Math.max(Math.abs(x), Math.abs(y)); };
+const ptrDir = (dev, v) => { const { x, y } = ptrDec(v); return PTR_DIRS[dev].find(([, dx, dy]) => dx === Math.sign(x) && dy === Math.sign(y)); };
+const ptrWith = (v, amount) => { const { x, y } = ptrDec(v); return ptrVal(Math.sign(x) * amount, Math.sign(y) * amount); };
+/* 量の意味は置く場所で変わる。
+   キー・コンボ：押している間の速さ（スクロールは 1 秒に何段か）。ZMK の既定は移動 600・スクロール 10 だが、
+     スクロールは 16ms ごとに「量 × 0.016 段」ずつ足して 1 段になったら動くので、10 だと 0.1 秒より短く押したときに動かない → 25（0.05 秒で 1 段）
+   エンコーダー：1 目盛りで 20ms だけ押した扱いになる（16ms の 1 回分だけ動く）ので、スクロールは 63 以上でないと動かない → 80（ファームの既定と同じ）
+   マクロ：動かす量そのもの（段・ドット） */
+const PTR_AMOUNT = {
+  mouse_move: { key: [600, 1, 5000, '速さ。大きいほど速く動きます（ふつうは 600）'], enc: [12000, 1200, 30000, '量。12000 で、1 目盛りに 10 ドットくらい'], macro: [100, 1, 5000, 'ドット。PC のポインタの設定で、実際に動く距離は変わります'] },
+  mouse_scroll: { key: [25, 1, 500, '速さ（1 秒に何段か）。小さすぎると、短く押したときに動きません'], enc: [80, 63, 600, '量。80 で 1 目盛りに 1 段、160 で 2 段（63 より小さいと動きません）'], macro: [1, 1, 200, '段'] },
+};
+const ptrSpec = (dev, scope) => PTR_AMOUNT[dev][scope === 'enc' || scope === 'macro' ? scope : 'key'];
+// 向きと量を決める欄
+function ptrFields(box, b, scope, onSet) {
+  const [def, min, max, note] = ptrSpec(b.dev, scope), cur = ptrDir(b.dev, b.p1);
+  const dir = document.createElement('select');
+  PTR_DIRS[b.dev].forEach((d, i) => dir.append(Object.assign(document.createElement('option'), { value: i, textContent: d[0], selected: d === cur })));
+  const amt = Object.assign(document.createElement('input'), { type: 'number', min, max, value: ptrAmount(b.p1) || def, style: 'width:90px' });
+  const commit = () => { const [, dx, dy] = PTR_DIRS[b.dev][Number(dir.value)], a = Math.max(min, Math.min(max, Math.round(Number(amt.value)) || def)); onSet(BIND(b.dev, ptrVal(dx * a, dy * a))); };
+  dir.onchange = commit; amt.onchange = commit;
+  box.append(dir, amt, Object.assign(document.createElement('span'), { textContent: note, style: 'color:var(--mut);font-size:12.5px' }));
+}
+
+// ---- キーの名前（番号と ZMK の名前は id="keyNames" のところ） ----
+const KEY_USAGE = {}, USAGE_ZMK = {}; // ZMK の名前 → キーの値（修飾キー・ページ・番号）、その逆
+$('keyNames').textContent.trim().split('\n').forEach(line => {
+  const [v, ...names] = line.trim().split(' '); const u = parseInt(v, 16);
+  USAGE_ZMK[u] = names; names.forEach(n => { KEY_USAGE[n] = u; });
+});
+const KEY_SHORT = {}; // キーの値 → キーの図に出す短い名前（id="keyList" から作る）
+const SHIFTED = { 0x1E: '!', 0x1F: '@', 0x20: '#', 0x21: '$', 0x22: '%', 0x23: '^', 0x24: '&', 0x25: '*', 0x26: '(', 0x27: ')', 0x2D: '_', 0x2E: '+', 0x2F: '{', 0x30: '}', 0x31: '|', 0x33: ':', 0x34: '"', 0x35: '~', 0x36: '<', 0x37: '>', 0x38: '?' };
+const MOD_BITS = [[0x01, 'Ctrl'], [0x02, 'Shift'], [0x04, 'Alt'], [0x08, 'Win'], [0x10, '右Ctrl'], [0x20, '右Shift'], [0x40, '右Alt'], [0x80, '右Win']];
+const MOD_SHOW = [[0x88, 'Win'], [0x11, 'Ctrl'], [0x44, 'Alt'], [0x22, 'Shift']]; // 名前に出す順番
+const MOD_FN = { LC: 0x01, LS: 0x02, LA: 0x04, LG: 0x08, RC: 0x10, RS: 0x20, RA: 0x40, RG: 0x80 };
+const LANG5 = 0x00070094, ALT_GRAVE = 0x04070035; // 半角/全角、Alt + `
+// ZMK の書き方（A、LC(LS(T)) など）→ キーの値。わからなければ null
+function zmkUsage(t) {
+  const m = (t ?? '').match(/^([LR][CSAG])\((.*)\)$/);
+  if (m) { const u = zmkUsage(m[2]); return u === null ? null : (u | (MOD_FN[m[1]] << 24)) >>> 0; }
+  return KEY_USAGE[t] ?? null;
+}
+function usageName(u) {
+  u >>>= 0;
+  if (KEY_SHORT[u] !== undefined) return KEY_SHORT[u];
+  const mods = u >>> 24, base = u & 0xFFFFFF;
+  if (mods === 0x20 && SHIFTED[base & 0xFFFF] && base >>> 16 === 7) return SHIFTED[base & 0xFFFF]; // 右 Shift + 1 も !
+  return [...MOD_SHOW.filter(([bits]) => mods & bits).map(([, n]) => n), KEY_SHORT[base] ?? `0x${(base >>> 16).toString(16)}:${(base & 0xFFFF).toString(16)}`].join('+');
+}
+// 「半角/全角」で実際に割り当てる値。版数 8 からはキーボードが PC の配列に合わせて送るキーを変える（src/jis.c）。
+// 古いファームでは、US 配列のときだけ Alt + ` で代わりができる（JIS は半角/全角の番号が記号に置き換えられてしまう）
+const toggleUsage = () => !link || state.proto >= 8 ? LANG5 : state.values['host.jis'] ? null : ALT_GRAVE;
+
+// ZMK のキーマップの書き方（['kp', 'LC(C)'] など）→ 割り当て。わからなければ null
+function zmkBind([z, a, c]) {
+  const dev = DEV_OF_ZMK[z]; if (!dev) return null;
+  const u = t => zmkUsage(t), ok = (...v) => v.some(x => x === null || x === undefined || Number.isNaN(x)) ? null : BIND(dev, ...v);
+  switch (z) {
+    case 'kp': case 'sk': case 'kt': return ok(u(a));
+    case 'mt': return ok(u(a), u(c));
+    case 'lt': return ok(Number(a), u(c));
+    case 'mo': case 'tog': case 'to': case 'sl': case 'nkmacro': return ok(Number(a));
+    case 'mkp': case 'out': return ok(ZMK_CONST[a]);
+    case 'bt': return ok(ZMK_CONST[a], Number(c ?? 0));
+    case 'msc': case 'mmv': { const d = PTR_ZMK[a] ?? [Number(a), Number(c)]; return ok(ptrVal(...d)); } // 向きだけ（量は置くときに決める）
+    default: return BIND(dev);
+  }
+}
+
+// ---- 割り当ての表示（キーの図・コンボの一覧・マクロの手順・印刷で共通） ----
+const MB_NAMES = ['左クリック', '右クリック', '中クリック', '戻る', '進む'], MB_BUTTON = ['左ボタン', '右ボタン', '中ボタン', '横のボタン（戻る）', '横のボタン（進む）'];
+const buttonNames = (v, names) => names.filter((_, i) => v & (1 << i)).join('+') || 'マウスのボタン';
+const layerLabel = id => km.keymap ? km.layerName(id) : (!link && preview.map?.layers[id]?.name) || LAYER_NAMES[id] || `レイヤー${id}`;
+const layerText = id => { const n = layerLabel(id); return n.startsWith('レイヤー') ? n : `${n} レイヤー`; };
+// { main: 大きい字, sub: 小さい字, cls, text: 文章の中で使う言い方 }。知らない動作は null
+function bindLabel({ dev, p1, p2 }) {
+  const L = layerLabel, T = layerText, U = usageName, lb = (main, sub, text, cls) => ({ main, sub: sub ?? '', text: text ?? main, cls });
+  switch (dev) {
+    case 'key_press': return p1 === ALT_GRAVE && !state.values['host.jis'] ? lb('半角/全角', 'Alt+`', '半角/全角（Alt+`）') : lb(U(p1));
+    case 'mouse_key_press': { const n = buttonNames(p1, MB_NAMES); return lb(n, 'マウス', p1 > 4 ? `マウスの${n}` : n); }
+    case 'mouse_move': case 'mouse_scroll': {
+      const d = ptrDir(dev, p1)?.[0] ?? '?', arrow = { '上': '↑', '下': '↓', '左': '←', '右': '→', '左上': '↖', '右上': '↗', '左下': '↙', '右下': '↘' }[d] ?? '?';
+      return dev === 'mouse_move' ? lb('マウス' + arrow, String(ptrAmount(p1)), `ポインタを${d}へ動かす`) : lb('スクロール' + arrow, String(ptrAmount(p1)), `${d}にスクロール`);
+    }
+    case 'mod_tap': return lb(U(p2), `長押し ${U(p1)}`, `${U(p2)}（長押しで ${U(p1)}）`);
+    case 'layer_tap': return lb(U(p2), `長押し ${L(p1)}`, `${U(p2)}（長押しで ${T(p1)}）`);
+    case 'momentary_layer': return lb(L(p1), '押す間', `${T(p1)}（押している間）`);
+    case 'toggle_layer': return lb(L(p1), 'オン/オフ', `${T(p1)}のオン/オフ`);
+    case 'to_layer': return lb(L(p1), '移動', `${T(p1)}へ移動`);
+    case 'sticky_layer': return lb(L(p1), '次の1回', `${T(p1)}（次の1キーだけ）`);
+    case 'sticky_key': return lb(U(p1), '次の1回', `次のキーだけ ${U(p1)}`);
+    case 'key_toggle': return lb(U(p1), '押したまま', `${U(p1)} を押したまま／離す`);
+    case 'bluetooth': return [lb('BT 消去', '', '今の Bluetooth の接続先の登録を消す'), lb('BT 次', '', '次の Bluetooth の接続先'), lb('BT 前', '', '前の Bluetooth の接続先'), lb(`BT ${p2}`, '', `Bluetooth の接続先 ${p2}`),
+      lb('BT 全消去', '', 'Bluetooth の登録を全部消す'), lb(`BT ${p2} 切断`, '', `Bluetooth の接続先 ${p2} を切断`)][p1] ?? lb('BT ?');
+    case 'outputs': return [lb('USB⇔BT', '', '送る先を USB と Bluetooth で切り替え'), lb('USB', '出力先', 'USB で送る'), lb('BT', '出力先', 'Bluetooth で送る'), lb('出力なし', '', 'どこにも送らない')][p1] ?? lb('出力先 ?');
+    case 'caps_word': return lb('CapsWord', '', '1単語だけ大文字（Caps Word）');
+    case 'key_repeat': return lb('リピート', '', '直前のキーをもう一度');
+    case 'grave_escape': return lb('Esc / `');
+    case 'transparent': return lb('▽', '', '下のレイヤーと同じ', 'trans');
+    case 'none': return lb('—', '', 'なし（何もしない）', 'trans');
+    case 'sysreset': return lb('再起動', '', 'キーボードの再起動');
+    case 'bootload': return lb('書込モード', '', 'キーボードを書き込みモードにする');
+    case 'studio_unlock': return lb('Studio解除', '', 'ZMK Studio のロック解除');
+    case 'z_so_off': return lb('電源オフ', '', 'キーボードの電源を切る');
+    case 'nkmacro': return lb(mac.nameOf(p1), 'マクロ', `マクロ「${mac.nameOf(p1)}」`);
+  }
+  return null;
+}
+
+// ---- 一覧（id="keyList" の文字を読んで作る） ----
+const norm = t => t.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); // 全角・カタカナの違いを気にせず探す
+const pickItem = (b, t, d = '', w = '', z = '') => {
+  const names = b.dev === 'key_press' ? USAGE_ZMK[b.p1] ?? [] : [];
+  return { b, t, d, z, find: [t, z, ...names, ...names.map(n => n.replace(/^[CKM]_(A[CL]_)?/, ''))].map(norm), hay: norm([t, d, w, z, ...names, b.dev === 'key_press' ? usageName(b.p1) : ''].join(' ')) };
+};
+const PICK_CATS = [], PICK_ITEMS = [];
+(() => {
+  const own = z => /^([A-Z]|F\d\d?)$/.test(z); // 英字と F1〜F24 は、ZMK の名前をそのまま出す
+  const parse = z => { const t = z.split(' '); return zmkBind(DEV_OF_ZMK[t[0]] ? t : ['kp', t[0]]); };
+  const lines = $('keyList').textContent.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    if (/^#+ /.test(l)) return { head: l.startsWith('## ') ? 2 : 1, f: l.replace(/^#+ /, '').split('｜') };
+    const f = l.split('｜'), b = parse(f[0]); if (!b) console.warn(`キーの一覧：「${f[0]}」がわかりません`);
+    return { f, b };
+  }).filter(l => l.head || l.b);
+  // 短い名前：名前だけで書いた行（LC(C) などの組み合わせでない行）から
+  Object.keys(KEY_USAGE).filter(own).forEach(n => { KEY_SHORT[KEY_USAGE[n]] = n; });
+  lines.forEach(({ f: [z, t, , , s], b }) => { if (b?.dev === 'key_press' && t && KEY_USAGE[z] !== undefined) KEY_SHORT[b.p1] ??= s || t; });
+  const defs = {};
+  lines.filter(l => l.b && (l.f[1] || own(l.f[0]))).forEach(l => { const [z, t, d, w] = l.f; l.it = pickItem(l.b, t || z, d, w, z); defs[z] ??= l.it; PICK_ITEMS.push(l.it); });
+  lines.forEach(l => {
+    if (l.head === 1) PICK_CATS.push({ id: l.f[0], name: l.f[1], note: l.f[2] ?? '', groups: [] });
+    else if (l.head === 2) PICK_CATS.at(-1).groups.push({ title: l.f[0], small: l.f[1] === 's', items: [] });
+    else if (l.it ?? defs[l.f[0]]) PICK_CATS.at(-1).groups.at(-1).items.push(l.it ?? defs[l.f[0]]); // 割り当てだけの行は、ほかの場所に書いたものを出す
+  });
+})();
+// レイヤーとマクロは、つないでいるキーボードの内容から作る
+const LAYER_WAYS = [['momentary_layer', '押している間だけ', '押している間だけ切り替え', 'momentary'], ['toggle_layer', '押すたびにオンとオフ', 'オン/オフ', 'toggle トグル'],
+  ['to_layer', '移動（ほかのレイヤーへ移動するまでそのまま）', '移動', 'to 固定'], ['sticky_layer', '次に押すキー1回だけ', '次の1キーだけ', 'sticky ワンショット oneshot']];
+function layerGroups() {
+  const layers = layerChoices();
+  return LAYER_WAYS.map(([dev, title, d, w]) => ({ title, items: layers.filter((l, i) => i > 0 || dev === 'to_layer').map(l => pickItem(BIND(dev, l.id), l.name, d, `レイヤー layer ${w}`, `${ZMK_OF_DEV[dev]} ${l.id}`)) }));
+}
+function macroGroups() {
+  return [{ title: 'マクロ（中身は「マクロ」のタブで作ります）', items: mac.list.map(m => pickItem(BIND('nkmacro', m.n), mac.nameOf(m.n), m.steps.length ? mac.summary(m) : '（空）', 'マクロ macro', `nkmacro ${m.n}`)) }];
+}
+// 「ctrl+shift+k」のような書き方を、そのままキーの組み合わせとして出す
+const CHORD = { ctrl: 1, control: 1, こんとろーる: 1, shift: 2, しふと: 2, alt: 4, option: 4, おぷしょん: 4, win: 8, cmd: 8, command: 8, こまんど: 8, gui: 8, '⌘': 8 };
+function chordItem(q) {
+  const m = q.match(new RegExp(`^((?:(?:${Object.keys(CHORD).join('|')})\\s*[+\\s]\\s*)+)(\\S+)$`)); if (!m) return null;
+  const mods = m[1].split(/[+\s]+/).filter(Boolean).reduce((a, t) => a | CHORD[t], 0);
+  const base = CHAR_KEY[m[2]] ?? KEY_USAGE[m[2].toUpperCase()] ?? Number(Object.entries(KEY_SHORT).find(([u, n]) => norm(n) === m[2])?.[0] ?? NaN);
+  return Number.isNaN(base) ? null : pickItem(BIND('key_press', (base | (mods << 24)) >>> 0), usageName((base | (mods << 24)) >>> 0), 'キーの組み合わせ');
+}
+const SEARCH_MAX = 60;
+function searchItems(q, pool) {
+  const nq = norm(q).trim(), terms = nq.split(/\s+/);
+  let hits = pool.filter(it => terms.every(t => it.hay.includes(t)));
+  if (!hits.length && /^[\w ]{2,}$/.test(nq)) { // ZMK の名前は、文字の順番が合っていれば出す（vup → C_VOL_UP）
+    const re = new RegExp([...nq.replace(/\s+/g, '')].join('.*')); hits = pool.filter(it => it.find.slice(1).some(n => re.test(n)));
+  }
+  const score = it => it.find.includes(nq) ? 0 : it.find.some(n => n.startsWith(nq)) ? 1 : it.find.some(n => n.includes(nq)) ? 2 : 3;
+  hits = hits.map((it, i) => [score(it), i, it]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  const chord = chordItem(nq);
+  if (chord) hits = [chord, ...hits.filter(it => it.b.dev !== 'key_press' || it.b.p1 !== chord.b.p1 || it.t !== chord.t)];
+  return hits;
+}
+
+/* キーを選ぶ画面。show() に渡すもの：
+     scope  … 置く場所（key = キー、enc = エンコーダー、combo、macro、view = 見るだけ）
+     title  … 「いま選んでいるもの」の左に出すことば
+     value  … いまの割り当て（まだ決まっていなければ null）、text … その言い方を変えたいとき
+     onPick … 選んだときに呼ぶ（割り当てを渡す） */
+class KeyPicker {
+  constructor(box) {
+    this.box = box; this.cat = 'fav'; this.q = ''; this.ctx = null; this.sig = '';
+    box.classList.add('pk');
+    box.innerHTML = `<div class="pk-now"><span class="pk-lbl"></span><b class="pk-cur"></b><span class="pk-mods chips"><span class="pk-lbl">一緒に押す</span></span></div>
+      <div class="pk-find"><input type="search" placeholder="名前で探す（例：クリック、日本語、音量、コピー、LCLK）" aria-label="キーを名前で探す" autocomplete="off"></div>
+      <div class="pk-cats"></div><div class="pk-note"></div><div class="pk-list"></div><div class="pk-info"></div>`;
+    const q = s => box.querySelector(s);
+    this.el = { title: q('.pk-now .pk-lbl'), cur: q('.pk-cur'), mods: q('.pk-mods'), find: q('.pk-find input'), cats: q('.pk-cats'), note: q('.pk-note'), list: q('.pk-list'), info: q('.pk-info') };
+    MOD_BITS.forEach(([bit, name]) => {
+      const l = document.createElement('label'), c = Object.assign(document.createElement('input'), { type: 'checkbox' }); c.dataset.bit = bit;
+      if (bit > 0x08) l.className = 'pk-right'; l.append(c, name); this.el.mods.append(l);
+    });
+    const right = Object.assign(document.createElement('button'), { type: 'button', textContent: '右側のキー…', title: '右 Ctrl・右 Shift・右 Alt・右 Win' });
+    right.onclick = () => this.box.classList.toggle('pk-showright'); this.el.mods.append(right);
+    this.el.mods.onchange = () => {
+      const m = [...this.el.mods.querySelectorAll('input')].reduce((a, c) => c.checked ? a | Number(c.dataset.bit) : a, 0);
+      this.ctx.onPick(BIND('key_press', ((this.ctx.value.p1 & 0xFFFFFF) | (m << 24)) >>> 0));
+    };
+    this.el.find.oninput = () => { this.q = this.el.find.value; this.render(); };
+    this.el.find.onkeydown = e => {
+      if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中の Enter では選ばない
+      if (e.key === 'Enter' && this.q.trim()) { e.preventDefault(); const t = [...this.el.list.querySelectorAll('.pk-t')].find(x => x.getAttribute('aria-disabled') !== 'true'); if (t) this.pick(t._it); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); this.el.list.querySelector('.pk-t')?.focus(); }
+      if (e.key === 'Escape' && this.q) { e.preventDefault(); this.q = this.el.find.value = ''; this.render(); } // 探すことばを消すだけ（コンボの画面は閉じない）
+    };
+    const tileOf = e => e.target.closest('.pk-t');
+    this.el.list.onclick = e => { const t = tileOf(e); if (t) this.pick(t._it); };
+    ['mouseover', 'focusin'].forEach(ev => this.el.list.addEventListener(ev, e => { const t = tileOf(e); if (t) this.info(t._it); }));
+    this.el.list.onkeydown = e => this.move(e);
+  }
+  show(ctx) {
+    const first = !this.ctx; this.ctx = ctx;
+    if (first || !this.catUsable(this.cat)) this.cat = 'fav';
+    this.render();
+  }
+  reset() { this.q = this.el.find.value = ''; this.cat = 'fav'; this.box.classList.remove('pk-showright'); }
+  // その場所で使えるか（true = 使える、文字 = 使えない理由、false = 出さない）
+  usable(it) {
+    const { dev, p1 } = it.b, scope = this.ctx.scope;
+    if (!km.hasDev(dev)) return false;
+    if (scope === 'macro') {
+      if (!MACRO_DEVS.includes(dev)) return false;
+      if (!mac.kinds.includes(dev)) return 'マクロで使うには、右手に新しいファームを書き込んでください（「ファーム」のタブ）';
+    }
+    if (scope === 'combo' && dev === 'transparent') return false;
+    if (dev === 'key_press' && p1 === LANG5 && toggleUsage() === null) return 'PC の配列が JIS のときは、右手に新しいファームを書き込むと使えます（「ファーム」のタブ）';
+    return true;
+  }
+  catUsable(id) { return this.groupsOf(id).some(g => g.items.length); }
+  groupsOf(id) {
+    const gs = id === 'layer' ? layerGroups() : id === 'macro' ? macroGroups() : PICK_CATS.find(c => c.id === id).groups;
+    return gs.map(g => ({ ...g, items: g.items.filter(it => this.usable(it) !== false) })).filter(g => g.items.length);
+  }
+  // 一覧の項目 → 実際に割り当てる値
+  resolve(it) {
+    const { dev, p1, p2 } = it.b, v = this.ctx.value;
+    if (isPtr(dev)) return BIND(dev, ptrWith(p1, v?.dev === dev ? ptrAmount(v.p1) : ptrSpec(dev, this.ctx.scope)[0])); // 向きだけ変えるときは量を引き継ぐ
+    return BIND(dev, dev === 'key_press' && p1 === LANG5 ? toggleUsage() ?? p1 : p1, p2);
+  }
+  isOn(it) {
+    const v = this.ctx.value; if (!v || v.dev !== it.b.dev) return false;
+    const r = this.resolve(it); return isPtr(v.dev) ? ptrDir(v.dev, v.p1) === ptrDir(v.dev, r.p1) : r.p1 === v.p1 && r.p2 === v.p2;
+  }
+  pick(it) {
+    const ok = this.usable(it); if (ok !== true) { toast(ok || 'ここでは使えません', 4000); return; }
+    this.ctx.onPick(this.resolve(it));
+  }
+  render() {
+    const c = this.ctx, q = this.q.trim();
+    const sig = JSON.stringify([c.scope, this.cat, q, state.proto, state.values['host.jis'], mac.kinds, layerChoices(), mac.list.map(m => [m.name, m.steps.length])]);
+    if (sig !== this.sig) { this.sig = sig; this.drawCats(q); this.drawList(q); }
+    this.el.list.querySelectorAll('.pk-t').forEach(t => t.classList.toggle('on', this.isOn(t._it)));
+    // いまの割り当てと、一緒に押すキー
+    const v = c.value, isKey = v?.dev === 'key_press' && v.p1 && c.scope !== 'view', mods = v ? v.p1 >>> 24 : 0;
+    this.el.title.textContent = c.title; this.el.cur.textContent = v ? (c.text || (bindLabel(v)?.text ?? `${v.dev} ${v.p1} ${v.p2}`)) : '（一覧から選んでください）';
+    this.el.cur.classList.toggle('none', !v); this.el.mods.hidden = !isKey; this.el.title.parentElement.hidden = c.scope === 'view';
+    if (isKey) { this.el.mods.querySelectorAll('input').forEach(x => { x.checked = !!(mods & Number(x.dataset.bit)); }); if (mods & 0xF0) this.box.classList.add('pk-showright'); }
+  }
+  drawCats(q) {
+    this.el.cats.innerHTML = '';
+    PICK_CATS.filter(c => this.catUsable(c.id)).forEach(c => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c.name }); b.classList.toggle('on', !q && c.id === this.cat);
+      b.onclick = () => { this.cat = c.id; this.q = this.el.find.value = ''; this.el.list.scrollTop = 0; this.render(); }; this.el.cats.append(b);
+    });
+  }
+  drawList(q) {
+    const box = this.el.list; box.innerHTML = ''; this.el.info.textContent = '';
+    let groups, note;
+    if (q) {
+      const hits = searchItems(q, [...PICK_ITEMS, ...layerGroups().flatMap(g => g.items), ...macroGroups()[0].items]).filter(it => this.usable(it) !== false);
+      groups = hits.length ? [{ title: `見つかったもの（${hits.length}）`, items: hits.slice(0, SEARCH_MAX) }] : [];
+      note = !hits.length ? '見つかりませんでした。別のことば（例：クリック、音量、半角）か、ZMK の名前（例：LANG1、C_VOL_UP）で探してください。' : hits.length > SEARCH_MAX ? `多いので、はじめの ${SEARCH_MAX} 個だけ出しています。ことばを足すと絞り込めます。` : '';
+    } else { groups = this.groupsOf(this.cat); note = PICK_CATS.find(c => c.id === this.cat).note; }
+    if (this.ctx.scope === 'macro' && link && mac.kinds.length === 1 && !q) note = [note, 'うすい色のもの（マウスやレイヤーなど）をマクロで使うには、右手に新しいファームを書き込んでください。'].filter(Boolean).join(' ');
+    this.el.note.textContent = note; this.el.note.hidden = !note;
+    groups.forEach(g => {
+      box.append(Object.assign(document.createElement('h4'), { textContent: g.title }));
+      const grid = document.createElement('div'); grid.className = 'pk-grid' + (g.small ? ' small' : '');
+      g.items.forEach(it => {
+        const t = document.createElement('button'); t.type = 'button'; t.className = 'pk-t'; t._it = it;
+        t.append(Object.assign(document.createElement('b'), { textContent: it.t }));
+        const d = this.desc(it); if (d && !g.small) t.append(Object.assign(document.createElement('small'), { textContent: d }));
+        t.title = d ? `${it.t}：${d}` : it.t;
+        if (this.usable(it) !== true) t.setAttribute('aria-disabled', 'true');
+        grid.append(t);
+      });
+      box.append(grid);
+    });
+  }
+  // 説明。マウスの移動・スクロールは、置く場所で働きが変わる
+  desc(it) {
+    if (!isPtr(it.b.dev)) return it.d;
+    const s = this.ctx.scope, scr = it.b.dev === 'mouse_scroll';
+    return s === 'macro' ? (scr ? '何段動かすかを決められます' : '動かす距離を決められます') : s === 'enc' ? (scr ? '1目盛りで 1 段' : '1目盛りで少しずつ') : it.d;
+  }
+  info(it) { const z = it.z && !it.z.includes(' ') && it.b.dev === 'key_press' ? `kp ${it.z}` : it.z; this.el.info.textContent = `${it.t}${this.desc(it) ? `：${this.desc(it)}` : ''}${z ? `　（ZMK の書き方：&${z}）` : ''}`; }
+  // 矢印キーで移動する
+  move(e) {
+    const tiles = [...this.el.list.querySelectorAll('.pk-t')], i = tiles.indexOf(document.activeElement); if (i < 0) return;
+    const r = tiles[i].getBoundingClientRect(); let to;
+    if (e.key === 'ArrowRight') to = tiles[i + 1]; else if (e.key === 'ArrowLeft') to = tiles[i - 1];
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const down = e.key === 'ArrowDown', rows = tiles.map(t => [t, t.getBoundingClientRect()]).filter(([, q]) => down ? q.top > r.top + 5 : q.top < r.top - 5);
+      const y = rows.length ? (down ? Math.min : Math.max)(...rows.map(([, q]) => q.top)) : null;
+      to = rows.filter(([, q]) => Math.abs(q.top - y) < 5).sort((a, b) => Math.abs(a[1].left - r.left) - Math.abs(b[1].left - r.left))[0]?.[0] ?? (down ? null : this.el.find);
+    } else return;
+    e.preventDefault(); to?.focus();
+  }
+}
+// キー1つだけを選ぶ小さい欄（長押しの修飾キーなど、上の画面とは別に決める値に使う）
+function usageSelect(box, value, onSet) {
+  const s = document.createElement('select'), seen = new Set();
+  const add = (title, items) => {
+    const g = document.createElement('optgroup'); g.label = title;
+    items.filter(it => it.b.dev === 'key_press' && !seen.has(it.b.p1)).forEach(it => { seen.add(it.b.p1); g.append(Object.assign(document.createElement('option'), { value: it.b.p1, textContent: it.t })); });
+    if (g.children.length) s.append(g);
+  };
+  add('修飾キー', PICK_CATS.find(c => c.id === 'mod').groups[0].items);
+  PICK_CATS.filter(c => !['fav', 'mod'].includes(c.id)).forEach(c => add(c.name, c.groups.flatMap(g => g.items)));
+  if (!seen.has(value)) s.prepend(Object.assign(document.createElement('option'), { value, textContent: usageName(value) }));
+  s.value = value; s.onchange = () => onSet(Number(s.value)); box.append(s);
+}
 
 /* =========================================================================
    接続
@@ -949,18 +2365,7 @@ async function loadCombos() {
   }
   renderCombos();
 }
-function keyName(page, id) { const k = KEYS.find(k => k[1] === page && k[2] === id); return k ? k[0] : `キー(0x${page.toString(16)}:${id.toString(16)})`; }
-function describeOutput(c) {
-  if (c.beh === 'key_press') {
-    const mods = (c.p1 >>> 24) & 0xFF, page = (c.p1 >>> 16) & 0xFF, id = c.p1 & 0xFFFF;
-    const names = []; if (mods & 0x11) names.push('Ctrl'); if (mods & 0x22) names.push('Shift'); if (mods & 0x44) names.push('Alt'); if (mods & 0x88) names.push('Win');
-    return [...names, keyName(page, id)].join(' + ');
-  }
-  if (c.beh === 'momentary_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤー（押している間）`;
-  if (c.beh === 'toggle_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤーの切り替え`;
-  if (c.beh === 'to_layer') return `${LAYER_NAMES[c.p1] ?? c.p1} レイヤーへ移動`;
-  return `${c.beh} ${c.p1} ${c.p2}`;
-}
+const describeOutput = c => bindLabel({ dev: c.beh, p1: c.p1, p2: c.p2 })?.text ?? `${c.beh} ${c.p1} ${c.p2}`;
 function keyLabelShort(pos) { return (KEY_LABEL[pos] || String(pos)).split('\n')[0]; }
 function renderCombos() {
   const tb = $('comboList'); tb.innerHTML = '';
@@ -969,7 +2374,9 @@ function renderCombos() {
   used.forEach(c => {
     const tr = document.createElement('tr');
     const layers = c.mask ? LAYER_NAMES.filter((_, i) => c.mask & (1 << i)).join('・') : 'すべて';
-    tr.innerHTML = `<td class="n">${c.idx + 1}</td><td><b>${c.keys.map(keyLabelShort).join(' + ')}</b> → ${describeOutput(c)}<div style="font-size:12px;color:var(--mut)">${c.timeout} ms ／ レイヤー: ${layers}</div></td><td class="act"><button>編集</button></td>`;
+    tr.innerHTML = `<td class="n">${c.idx + 1}</td><td><b></b> → <span></span><div style="font-size:12px;color:var(--mut)"></div></td><td class="act"><button>編集</button></td>`;
+    tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = describeOutput(c);
+    tr.querySelector('div').textContent = `${c.timeout} ms ／ レイヤー: ${layers}`;
     tr.querySelector('button').onclick = () => openCombo(c.idx);
     tb.append(tr);
   });
@@ -977,18 +2384,18 @@ function renderCombos() {
 }
 
 // 編集ダイアログ
-let editIdx = -1, selKeys = [];
-(() => {
-  const outKey = $('outKey');
-  let group = null;
-  KEYS.forEach(([n, page, id], i) => {
-    const g = page === 0x0C ? 'メディア' : (id >= 0xE0 ? '修飾キー' : (id >= 0x87 && id <= 0x91 ? '日本語キー' : (id >= 0x3A && id <= 0x45 ? 'ファンクション' : (id >= 0x46 ? 'ナビゲーション' : '文字・記号'))));
-    if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; outKey.append(group); }
-    const o = document.createElement('option'); o.value = i; o.textContent = n; group.append(o);
-  });
-  rebuildComboLayerControls();
-  $('outType').onchange = showOutRows;
-})();
+let editIdx = -1, selKeys = [], comboOut = null; // comboOut … 出すもの（まだ選んでいなければ null）
+const comboPicker = new KeyPicker($('comboPick'));
+rebuildComboLayerControls();
+function showComboOut() {
+  const set = b => { comboOut = b; showComboOut(); }, ptr = comboOut && isPtr(comboOut.dev);
+  comboPicker.show({ scope: 'combo', title: '出すもの', value: comboOut, onPick: set });
+  $('outAmtRow').hidden = !ptr; $('outAmt').innerHTML = ''; if (ptr) ptrFields($('outAmt'), comboOut, 'combo', set);
+  $('rawBeh').value = comboOut?.dev ?? ''; ['p1', 'p2'].forEach((k, i) => { $('rawP' + (i + 1)).value = comboOut ? '0x' + comboOut[k].toString(16) : ''; });
+}
+['rawBeh', 'rawP1', 'rawP2'].forEach(id => { $(id).onchange = () => {
+  const beh = $('rawBeh').value.trim(); comboOut = beh ? BIND(beh, Number($('rawP1').value || 0), Number($('rawP2').value || 0)) : null; showComboOut();
+}; });
 function drawSel() {
   drawKeyboard($('kbd'), KEY_LAYOUT, 720, pos => { const [main, sub] = (KEY_LABEL[pos] ?? String(pos)).split('\n'); return { main, sub }; }, pos => {
     const i = selKeys.indexOf(pos);
@@ -999,15 +2406,8 @@ function drawSel() {
 // コンボの画面のレイヤーの選択肢（キーマップを読めたら実際のレイヤーに合わせる）
 function rebuildComboLayerControls() {
   const ids = comboLayerIds ?? LAYER_NAMES.map((_, i) => i);
-  const ol = $('outLayer'), cur = ol.value; ol.innerHTML = '';
-  ids.forEach(i => { const o = document.createElement('option'); o.value = i; o.textContent = `${i}: ${LAYER_NAMES[i] ?? 'レイヤー' + i}`; ol.append(o); });
-  if (cur !== '') ol.value = cur;
   const cl = $('cLayers'), checked = [...cl.querySelectorAll('input:checked')].map(c => c.value); cl.innerHTML = '';
   ids.forEach(i => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}">`; l.append(LAYER_NAMES[i] ?? 'レイヤー' + i); if (checked.includes(String(i))) l.querySelector('input').checked = true; cl.append(l); });
-}
-function showOutRows() {
-  const t = $('outType').value;
-  $('outKeyRow').hidden = t !== 'key'; $('outLayerRow').hidden = !['mo', 'tog', 'to'].includes(t); $('outRawRow').hidden = t !== 'raw';
 }
 function openCombo(idx) {
   editIdx = idx;
@@ -1015,44 +2415,20 @@ function openCombo(idx) {
   const isNew = !c || !c.used;
   $('comboDlgTitle').textContent = isNew ? 'コンボを追加' : `コンボ ${idx + 1} の編集`;
   $('cDelete').hidden = isNew;
-  selKeys = isNew ? [] : [...c.keys]; drawSel();
+  selKeys = isNew ? [] : [...c.keys];
   $('cTimeout').value = isNew ? 50 : c.timeout;
   $('cSlow').value = isNew ? 0 : c.slow;
   $('cIdle').value = isNew ? -1 : c.idle;
   document.querySelectorAll('#cLayers input').forEach(cb => cb.checked = !isNew && !!(c.mask & (1 << Number(cb.value))));
-  ['mCtrl', 'mShift', 'mAlt', 'mGui'].forEach(id => $(id).checked = false);
-  $('rawBeh').value = ''; $('rawP1').value = ''; $('rawP2').value = '';
-  let type = 'key';
-  if (!isNew) {
-    if (c.beh === 'key_press') {
-      const mods = (c.p1 >>> 24) & 0xFF, page = (c.p1 >>> 16) & 0xFF, id = c.p1 & 0xFFFF;
-      const ki = KEYS.findIndex(k => k[1] === page && k[2] === id);
-      if (ki >= 0) { $('outKey').value = ki; $('mCtrl').checked = !!(mods & 0x11); $('mShift').checked = !!(mods & 0x22); $('mAlt').checked = !!(mods & 0x44); $('mGui').checked = !!(mods & 0x88); }
-      else { type = 'raw'; }
-    } else if (c.beh === 'momentary_layer') type = 'mo';
-    else if (c.beh === 'toggle_layer') type = 'tog';
-    else if (c.beh === 'to_layer') type = 'to';
-    else type = 'raw';
-    if (['mo', 'tog', 'to'].includes(type)) $('outLayer').value = c.p1;
-    if (type === 'raw') { $('rawBeh').value = c.beh; $('rawP1').value = '0x' + c.p1.toString(16); $('rawP2').value = '0x' + c.p2.toString(16); }
-  } else { $('outKey').value = KEYS.findIndex(k => k[0] === 'Esc'); }
-  $('outType').value = type; showOutRows();
-  $('comboDlg').showModal();
+  comboOut = isNew ? null : BIND(c.beh, c.p1, c.p2);
+  comboPicker.reset(); showComboOut();
+  $('comboDlg').showModal(); drawSel(); // 図の大きさは、開いてからでないと決められない
 }
 async function saveCombo() {
   if (selKeys.length < 1) { toast('キーを選んでください'); return; }
-  const t = $('outType').value;
-  let beh, p1 = 0, p2 = 0;
-  if (t === 'key') {
-    const [, page, id] = KEYS[Number($('outKey').value)];
-    const mods = ($('mCtrl').checked ? MOD.ctrl : 0) | ($('mShift').checked ? MOD.shift : 0) | ($('mAlt').checked ? MOD.alt : 0) | ($('mGui').checked ? MOD.gui : 0);
-    beh = 'key_press'; p1 = ((mods << 24) | (page << 16) | id) >>> 0;
-  } else if (t === 'raw') {
-    beh = $('rawBeh').value.trim(); p1 = Number($('rawP1').value || 0) >>> 0; p2 = Number($('rawP2').value || 0) >>> 0;
-    if (!/^[A-Za-z0-9_]{1,19}$/.test(beh)) { toast('動作名を確認してください'); return; }
-  } else {
-    beh = { mo: 'momentary_layer', tog: 'toggle_layer', to: 'to_layer' }[t]; p1 = Number($('outLayer').value);
-  }
+  if (!comboOut) { toast('出すものを一覧から選んでください'); return; }
+  const { dev: beh, p1, p2 } = comboOut;
+  if (!/^[A-Za-z0-9_]{1,19}$/.test(beh)) { toast('動作名を確認してください'); return; }
   const mask = [...document.querySelectorAll('#cLayers input')].reduce((m, cb) => cb.checked ? m | (1 << Number(cb.value)) : m, 0);
   const timeout = Math.max(10, Math.min(2000, Number($('cTimeout').value) || 50));
   const idle = Math.max(-1, Math.min(2000, Number($('cIdle').value)));
@@ -1081,7 +2457,8 @@ $('backup').onclick = () => {
   const data = { app: 'nakano-keyboard-settings', version: 1, keyboard: state.name, saved: new Date().toISOString(), settings: state.values, txpwr: state.txpwr,
                  combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })),
                  holdTaps: ht.items.map(it => ({ name: it.name, ...it.now })),
-                 macros: mac.available ? mac.list.filter(m => m.steps.length || m.name).map(({ n, tap, wait, name, steps }) => ({ n, tap, wait, name, steps })) : undefined };
+                 macros: mac.available ? mac.list.filter(m => m.steps.length || m.name).map(({ n, tap, wait, name, steps }) => ({ n, tap, wait, name, steps })) : undefined,
+                 macroKinds: mac.available ? mac.kinds : undefined }; // 手順の種類の番号が何を表すか（ファームの版で増えるため）
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   a.download = `${state.name}-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -1096,18 +2473,23 @@ $('restoreFile').onchange = async e => {
   if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
   for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
   for (const h of d.holdTaps || []) { const it = ht.items.find(x => x.name === h.name); if (it) await link.cmd(`ht set ${it.i} ${h.term} ${h.quick} ${h.idle} ${h.flavor}`); }
+  const lost = []; // 戻せなかったマクロ
   if (mac.available && d.macros) {
     for (let n = 1; n <= mac.info.slots; n++) await link.cmd(`mac clear ${n}`);
     for (const m of d.macros) {
       if (m.n < 1 || m.n > mac.info.slots) continue;
       const nb = utf8.enc(m.name || ''); const hex = nb.length ? [...nb].map(b => b.toString(16).padStart(2, '0')).join('') : '-';
-      await link.cmd('mac begin');
-      for (let i = 0; i < m.steps.length; i += 8) await link.cmd(`mac put ${i} ${m.steps.slice(i, i + 8).map(s => `${s.t}:${(s.v >>> 0).toString(16)}`).join(' ')}`);
-      await link.cmd(`mac commit ${m.n} ${m.tap} ${m.wait} ${m.steps.length} ${hex}`);
+      // 種類の番号を、つないでいるキーボードの番号に合わせる（そのキーボードにないものを使うマクロは戻せない）
+      const steps = m.steps.map(s => { const k = mac.kinds.indexOf((d.macroKinds ?? ['key_press'])[s.t >> 4]); return k < 0 ? null : { t: (k << 4) | (s.t & 15), v: s.v }; });
+      if (steps.includes(null)) { lost.push(m.name || `マクロ${m.n}`); continue; }
+      await mac.writeSteps(steps);
+      const r = await link.cmd(`mac commit ${m.n} ${m.tap} ${m.wait} ${steps.length} ${hex}`);
+      if (!r?.startsWith('ok')) lost.push(m.name || `マクロ${m.n}`);
     }
   }
   for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
   await loadAll(); toast('戻しました');
+  if (lost.length) alert(`次のマクロは、キーボードのファームが古いため戻せませんでした：${lost.join('、')}\n「ファーム」のタブの新しいファームを右手に書き込んでから、もう一度戻してください。`);
 };
 $('defaults').onclick = async () => {
   if (!confirm('トラックボール・エンコーダー（上下・回数）・入力・電池・節電の設定を既定に戻しますか？')) return;
@@ -1157,52 +2539,6 @@ const tbq = {
 $('tbqStart').onclick = () => tbq.timer ? tbq.stop() : tbq.start();
 
 /* =========================================================================
-   キーの名前（HID の用途番号 → 表示）
-   ========================================================================= */
-const KB_NAMES = {};
-'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((c, i) => KB_NAMES[0x04 + i] = c);
-'1234567890'.split('').forEach((c, i) => KB_NAMES[0x1E + i] = c);
-Object.assign(KB_NAMES, {
-  0x28: 'Enter', 0x29: 'Esc', 0x2A: 'BS', 0x2B: 'Tab', 0x2C: 'Space', 0x2D: '-', 0x2E: '=', 0x2F: '[', 0x30: ']', 0x31: '\\', 0x32: '#(非US)', 0x33: ';', 0x34: "'", 0x35: '`',
-  0x36: ',', 0x37: '.', 0x38: '/', 0x39: 'Caps', 0x46: 'PrtSc', 0x47: 'ScrLk', 0x48: 'Pause', 0x49: 'Ins', 0x4A: 'Home', 0x4B: 'PgUp', 0x4C: 'Del', 0x4D: 'End', 0x4E: 'PgDn',
-  0x4F: '→', 0x50: '←', 0x51: '↓', 0x52: '↑', 0x53: 'NumLk', 0x54: 'テンキー/', 0x55: 'テンキー*', 0x56: 'テンキー-', 0x57: 'テンキー+', 0x58: 'テンキーEnter',
-  0x62: 'テンキー0', 0x63: 'テンキー.', 0x64: '\\(ISO)', 0x65: 'メニュー', 0x67: 'テンキー=', 0x85: 'テンキー,',
-  0x87: 'ろ', 0x88: 'カタカナひらがな', 0x89: '¥', 0x8A: '変換', 0x8B: '無変換', 0x90: 'かな', 0x91: '英数',
-  0xE0: '左Ctrl', 0xE1: '左Shift', 0xE2: '左Alt', 0xE3: '左Win', 0xE4: '右Ctrl', 0xE5: '右Shift', 0xE6: '右Alt', 0xE7: '右Win',
-});
-for (let i = 1; i <= 12; i++) KB_NAMES[0x39 + i] = 'F' + i;
-for (let i = 13; i <= 24; i++) KB_NAMES[0x68 + i - 13] = 'F' + i;
-for (let i = 1; i <= 9; i++) KB_NAMES[0x58 + i] = 'テンキー' + i;
-const CONSUMER_NAMES = { 0xE2: 'ミュート', 0xE9: '音量+', 0xEA: '音量−', 0xCD: '再生/停止', 0xB5: '次の曲', 0xB6: '前の曲', 0xB7: '停止', 0x6F: '画面を明るく', 0x70: '画面を暗く',
-  0x192: '電卓', 0x194: 'エクスプローラー', 0x196: 'ブラウザ', 0x18A: 'メール', 0x223: 'ブラウザのホーム', 0x224: '戻る', 0x225: '進む', 0x226: '読み込み中止', 0x227: '再読み込み', 0x221: '検索', 0x22A: 'お気に入り' };
-const SHIFTED = { 0x1E: '!', 0x1F: '@', 0x20: '#', 0x21: '$', 0x22: '%', 0x23: '^', 0x24: '&', 0x25: '*', 0x26: '(', 0x27: ')', 0x2D: '_', 0x2E: '+', 0x2F: '{', 0x30: '}', 0x31: '|', 0x33: ':', 0x34: '"', 0x35: '~', 0x36: '<', 0x37: '>', 0x38: '?' };
-const MOD_BITS = [[0x01, '左Ctrl', 'Ctrl'], [0x02, '左Shift', 'Shift'], [0x04, '左Alt', 'Alt'], [0x08, '左Win', 'Win'], [0x10, '右Ctrl', 'Ctrl'], [0x20, '右Shift', 'Shift'], [0x40, '右Alt', 'Alt'], [0x80, '右Win', 'Win']];
-function usageName(u) {
-  const mods = (u >>> 24) & 0xFF, page = (u >>> 16) & 0xFF, id = u & 0xFFFF;
-  let base = page === 7 ? KB_NAMES[id] : page === 0x0C ? CONSUMER_NAMES[id] : undefined;
-  if (base === undefined) base = `0x${page.toString(16)}:${id.toString(16)}`;
-  if (page === 7 && (mods === 0x02 || mods === 0x20) && SHIFTED[id]) return SHIFTED[id];
-  const names = []; MOD_BITS.forEach(([b, , n]) => { if ((mods & b) && !names.includes(n)) names.push(n); });
-  return [...names, base].join('+');
-}
-// 選べるキーの一覧（[グループ, 表示, 用途番号]）
-const USAGE_CHOICES = [];
-(() => {
-  const add = (g, page, id, name) => USAGE_CHOICES.push([g, name, ((page << 16) | id) >>> 0]);
-  for (let i = 0x04; i <= 0x1D; i++) add('文字', 7, i, KB_NAMES[i]);
-  for (let i = 0x1E; i <= 0x27; i++) add('数字', 7, i, KB_NAMES[i]);
-  [0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38].forEach(i => add('記号', 7, i, `${KB_NAMES[i]}（Shiftで ${SHIFTED[i]}）`));
-  [0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x4C, 0x39].forEach(i => add('基本', 7, i, KB_NAMES[i]));
-  [0x4F, 0x50, 0x51, 0x52, 0x4A, 0x4D, 0x4B, 0x4E, 0x49, 0x46, 0x47, 0x48, 0x65].forEach(i => add('移動・その他', 7, i, KB_NAMES[i]));
-  for (let i = 0x3A; i <= 0x45; i++) add('ファンクション', 7, i, KB_NAMES[i]);
-  for (let i = 0x68; i <= 0x73; i++) add('ファンクション', 7, i, KB_NAMES[i]);
-  [0x90, 0x91, 0x8A, 0x8B, 0x88, 0x87, 0x89].forEach(i => add('日本語キー', 7, i, KB_NAMES[i]));
-  for (let i = 0xE0; i <= 0xE7; i++) add('修飾キー', 7, i, KB_NAMES[i]);
-  [0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x67, 0x85].forEach(i => add('テンキー', 7, i, KB_NAMES[i]));
-  Object.entries(CONSUMER_NAMES).forEach(([id, n]) => add('メディア・アプリ', 0x0C, Number(id), n));
-})();
-
-/* =========================================================================
    キーマップ（ZMK Studio の公式クライアントで、設定用 HID の上で通信する）
    ========================================================================= */
 const BEH_JA = { 'Key Press': 'キー', 'Momentary Layer': 'レイヤー（押している間）', 'Layer-Tap': 'タップでキー／長押しでレイヤー', 'Mod-Tap': 'タップでキー／長押しで修飾キー',
@@ -1240,30 +2576,17 @@ const BEH_DESC = {
 };
 // このキーボードでは使わない・キーには置けないもの（一覧に出さない）
 const BEH_HIDDEN = n => n.startsWith('nakano 内部用') || ['External Power', 'enc_key_press'].includes(n);
-// ZMK Studio が受け付けない（値の説明がない）マウスの動作。キーへの割り当ては設定用の命令で書く
-const PTR_KIND = { 'mouse_move': 'move', 'mouse_scroll': 'scroll' };
-const PTR_DIRS = { move: [['上', 0, -1], ['下', 0, 1], ['左', -1, 0], ['右', 1, 0], ['左上', -1, -1], ['右上', 1, -1], ['左下', -1, 1], ['右下', 1, 1]],
-                   scroll: [['上', 0, 1], ['下', 0, -1], ['左', -1, 0], ['右', 1, 0]] };
-const PTR_DEF = { move: 600, scroll: 10 };
-const ptrVal = (x, y) => ((((x & 0xFFFF) << 16) | (y & 0xFFFF)) >>> 0);
-const ptrDec = v => ({ x: ((v >>> 16) << 16) >> 16, y: ((v & 0xFFFF) << 16) >> 16 });
-function ptrLabel(kind, v) {
-  const { x, y } = ptrDec(v); const sx = Math.sign(x), sy = Math.sign(y);
-  const d = PTR_DIRS[kind].find(([, dx, dy]) => dx === sx && dy === sy);
-  const arrow = { '上': '↑', '下': '↓', '左': '←', '右': '→', '左上': '↖', '右上': '↗', '左下': '↙', '右下': '↘' }[d?.[0]] ?? '?';
-  return { main: (kind === 'move' ? 'マウス' : 'スクロール') + arrow, sub: String(Math.max(Math.abs(x), Math.abs(y))) };
-}
 const WORD_JA = { 'Key': 'キー', 'Layer': 'レイヤー', 'Hold': '長押し', 'Tap': 'タップ', 'Modifier': '修飾キー', 'Command': '操作', 'Profile': 'プロファイル', 'Button': 'ボタン',
   'Next Profile': '次のプロファイル', 'Previous Profile': '前のプロファイル', 'Clear All Profiles': '全プロファイルを消去', 'Clear Selected Profile': '選択中のプロファイルを消去',
   'Select Profile': 'プロファイルを選ぶ', 'Disconnect Profile': 'プロファイルを切断', 'Toggle Outputs': '切り替え', 'USB Output': 'USB', 'BLE Output': 'Bluetooth',
   'Enable': 'オン', 'Disable': 'オフ', 'Toggle': '切り替え' };
 const ja = w => WORD_JA[w] ?? w;
-// キーの図に出す短い名前
-const SHORT_JA = { 'Next Profile': 'BT 次', 'Previous Profile': 'BT 前', 'Clear All Profiles': 'BT 全消去', 'Clear Selected Profile': 'BT 消去', 'Select Profile': 'BT', 'Disconnect Profile': 'BT 切断',
-  'Toggle Outputs': 'USB⇔BT', 'USB Output': 'USB', 'BLE Output': 'BT' };
-const BEH_SHORT = { 'Grave/Escape': 'Esc / `', 'Caps Word': 'CapsWord', 'Key Repeat': 'リピート', 'Reset': '再起動', 'Bootloader': '書込モード', 'Studio Unlock': 'Studio解除', 'Bluetooth': 'BT', 'Output Selection': '出力先', 'Soft Off': '電源オフ' };
-
 const km = {
+  // キーボードにある動作（読み込む前は null）、割り当ての動作の名前、その番号
+  devs: null,
+  hasDev(dev) { return this.devs ? this.devs.has(dev) : dev !== 'z_so_off'; },
+  devOf(b) { return DEV_OF_NAME[(this.allBehaviors ?? this.behaviors)[b?.behaviorId]?.displayName] ?? null; },
+  idOf(dev) { return Number(Object.values(this.behaviors).find(d => DEV_OF_NAME[d.displayName] === dev)?.id ?? -1); },
   conn: null, ac: null, behaviors: {}, behaviorOrder: [], keymap: null, layouts: null, layer: 0, sel: -1, unsaved: false, locked: false, loading: false,
   setMsg(msg, retry) { $('kmMain').hidden = true; $('kmNotReady').hidden = false; $('kmNotReadyMsg').innerHTML = msg; $('kmRetry').hidden = !retry; },
   connect() {
@@ -1294,7 +2617,7 @@ const km = {
     if (state.proto < PROTOCOL_STUDIO) { this.setMsg('キーボードのファームが古いため、キーマップの編集は使えません。新しいファームを書き込んでください。'); return; }
     await this.load();
   },
-  stop() { this.ac?.abort(); this.conn = null; this.keymap = null; },
+  stop() { this.ac?.abort(); this.conn = null; this.keymap = null; this.devs = null; },
   async load() {
     if (this.loading || !link) return;
     this.loading = true;
@@ -1313,6 +2636,7 @@ const km = {
       // 設定モジュールの内部用の behavior（左右の設定の同期）は選べないようにする
       this.allBehaviors = { ...this.behaviors };
       for (const [id, d] of Object.entries(this.behaviors)) if (BEH_HIDDEN(d.displayName || '')) delete this.behaviors[id];
+      this.devs = new Set(Object.values(this.behaviors).map(d => DEV_OF_NAME[d.displayName]).filter(Boolean));
       this.behaviorOrder = Object.values(this.behaviors).sort((a, b) => {
         const pa = prio.indexOf(a.displayName), pb = prio.indexOf(b.displayName);
         return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb) || a.displayName.localeCompare(b.displayName);
@@ -1342,22 +2666,14 @@ const km = {
   label(b) {
     const d = this.behaviors[b.behaviorId];
     if (!d) return { main: '?', sub: '' };
+    const known = bindLabel({ dev: this.devOf(b), p1: b.param1, p2: b.param2 }); if (known) return known;
+    // 一覧にない動作（キーマップに自分で足したものなど）は、キーボードから読んだ値の説明をもとに出す
     const n = d.displayName;
-    if (n === 'Transparent') return { main: '▽', sub: '', cls: 'trans' };
-    if (n === 'None') return { main: '—', sub: '', cls: 'trans' };
-    if (n === 'Key Press') return { main: usageName(b.param1), sub: '' };
-    if (PTR_KIND[n]) return ptrLabel(PTR_KIND[n], b.param1);
-    if (n === 'マクロ') return { main: mac.nameOf(b.param1), sub: 'マクロ' };
     const set = this.paramSet(d, b.param1);
-    const fmt = (desc, v) => !desc ? '' : desc.hidUsage ? usageName(v) : desc.layerId ? this.layerName(v) : desc.constant !== undefined ? (SHORT_JA[desc.name] ?? ja(desc.name)) : desc.range ? String(v) : '';
+    const fmt = (desc, v) => !desc ? '' : desc.hidUsage ? usageName(v) : desc.layerId ? this.layerName(v) : desc.constant !== undefined ? ja(desc.name) : desc.range ? String(v) : '';
     const p1 = fmt(set?.p1, b.param1), p2 = fmt(set?.p2, b.param2);
-    if (n === 'Layer-Tap') return { main: p2, sub: `長押し ${p1}` };
-    if (n === 'Mod-Tap') return { main: p2, sub: `長押し ${p1}` };
-    if (n === 'Momentary Layer') return { main: p1, sub: '押す間' };
-    if (n === 'Toggle Layer') return { main: p1, sub: 'オン/オフ' };
-    if (n === 'To Layer') return { main: p1, sub: '移動' };
-    const short = BEH_SHORT[n] ?? BEH_JA[n] ?? n;
-    return { main: [p1, p2].filter(Boolean).join(' ') || short, sub: (p1 || p2) && !SHORT_JA[set?.p1?.name] ? short : '' };
+    const short = BEH_JA[n] ?? n;
+    return { main: [p1, p2].filter(Boolean).join(' ') || short, sub: p1 || p2 ? short : '' };
   },
   // 動作の値の組（metadata）のうち、param1 に合うもの
   paramSet(d, p1) {
@@ -1430,48 +2746,61 @@ const km = {
   },
   renderEditor() {
     const ed = $('kmEdit');
-    if (this.sel === -1 || this.sel === undefined) { ed.hidden = true; return; }
-    ed.hidden = false;
-    const b = this.selBinding();
-    $('kmEditTitle').textContent = typeof this.sel === 'string' ? `エンコーダー（ホイール）を${this.sel === 'enc0' ? '上' : '下'}に回したとき` : `キー ${this.sel} の動作`;
+    ed.hidden = $('kmPick').hidden = this.sel === -1 || this.sel === undefined; if (ed.hidden) return;
+    const isEnc = typeof this.sel === 'string', scope = isEnc ? 'enc' : 'key';
+    const b = this.selBinding(), d = this.behaviors[b.behaviorId], dev = this.devOf(b), tapHold = dev === 'mod_tap' || dev === 'layer_tap';
+    $('kmEditTitle').textContent = isEnc ? `エンコーダー（ホイール）を${this.sel === 'enc0' ? '上' : '下'}に回したとき` : `キー ${this.sel} の動作`;
     const bs = $('kmBeh'); bs.innerHTML = '';
     this.behaviorOrder.forEach(d => { const o = document.createElement('option'); o.value = d.id; o.textContent = BEH_JA[d.displayName] ?? d.displayName; bs.append(o); });
     bs.value = b.behaviorId;
-    bs.onchange = () => this.setBinding({ behaviorId: Number(bs.value), ...this.defaultParams(this.behaviors[Number(bs.value)]) });
-    const d = this.behaviors[b.behaviorId];
+    bs.onchange = () => this.setBinding(this.convert(b, Number(bs.value)));
     $('kmBehHelp').textContent = (d && BEH_DESC[d.displayName]) || '';
-    if (d && PTR_KIND[d.displayName]) { this.renderPointer(PTR_KIND[d.displayName], b); return; }
-    if (d?.displayName === 'マクロ') {
-      $('kmP2Row').hidden = true; $('kmP1Row').hidden = false; $('kmP1Name').textContent = 'マクロ'; $('kmP1').innerHTML = '';
-      mac.renderParam($('kmP1'), b.param1, v => this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: 0 }));
-      return;
+    // 動作ごとの欄（キーとマウスのボタンは、下の一覧だけで決まるので出さない）
+    const row = name => { $('kmP1Row').hidden = false; $('kmP1Name').textContent = name; return $('kmP1'); };
+    const p1 = v => this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: b.param2 });
+    $('kmP1Row').hidden = $('kmP2Row').hidden = true; $('kmP1').innerHTML = $('kmP2').innerHTML = '';
+    if (isPtr(dev)) ptrFields(row('向きと量'), BIND(dev, b.param1), scope, v => p1(v.p1));
+    else if (dev === 'nkmacro') mac.renderParam(row('マクロ'), b.param1, p1);
+    else if (tapHold) {
+      this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), (d.metadata || []).flatMap(s => s.param1 || []), b.param1, p1); $('kmP1Name').textContent = '長押しで';
+      const stop = Object.assign(document.createElement('button'), { textContent: '長押しをやめる', title: 'タップのキーだけの、ふつうのキーにします' });
+      stop.onclick = () => this.setBinding({ behaviorId: this.idOf('key_press'), param1: b.param2, param2: 0 }); $('kmP1').append(stop);
+    } else if (d && dev !== 'key_press' && dev !== 'mouse_key_press') {
+      const set = this.paramSet(d, b.param1);
+      this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), (d.metadata || []).flatMap(s => s.param1 || []), b.param1, v => {
+        const ns = this.paramSet(d, v); // param1 によって param2 の種類が変わることがある
+        const keep = ns?.p2 && set?.p2 && JSON.stringify(Object.keys(ns.p2)) === JSON.stringify(Object.keys(set.p2));
+        this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: keep ? b.param2 : this.firstValue(ns?.p2) });
+      });
+      this.renderParam($('kmP2Row'), $('kmP2Name'), $('kmP2'), set?.p2 ? (set.set.param2 || []) : [], b.param2, v => this.setBinding({ behaviorId: b.behaviorId, param1: b.param1, param2: v }));
     }
-    const set = d ? this.paramSet(d, b.param1) : null;
-    const p1descs = d ? (d.metadata || []).flatMap(s => s.param1 || []) : [];
-    this.renderParam($('kmP1Row'), $('kmP1Name'), $('kmP1'), p1descs, b.param1, v => {
-      const ns = this.paramSet(d, v); // param1 によって param2 の種類が変わることがある
-      const keep = ns?.p2 && set?.p2 && JSON.stringify(Object.keys(ns.p2)) === JSON.stringify(Object.keys(set.p2));
-      this.setBinding({ behaviorId: b.behaviorId, param1: v, param2: keep ? b.param2 : this.firstValue(ns?.p2) });
-    });
-    this.renderParam($('kmP2Row'), $('kmP2Name'), $('kmP2'), set?.p2 ? (set.set.param2 || []) : [], b.param2, v => this.setBinding({ behaviorId: b.behaviorId, param1: b.param1, param2: v }));
+    // 割り当てるものの一覧。長押しのあるキーでは、タップのキーを選ぶ
+    const value = tapHold ? BIND('key_press', b.param2) : BIND(dev ?? '', b.param1, b.param2);
+    kmPicker.show({ scope, title: tapHold ? 'タップで' : 'いまの割り当て', value, text: dev ? '' : this.label(b).main, onPick: v => this.pick(v) });
   },
-  // マウスの動かす向きと速さ（ZMK の MOVE_X / MOVE_Y と同じ詰め方）
-  renderPointer(kind, b) {
-    $('kmP2Row').hidden = true; $('kmP1Row').hidden = false; $('kmP1Name').textContent = '向きと量';
-    const box = $('kmP1'); box.innerHTML = '';
-    const { x, y } = ptrDec(b.param1); const sx = Math.sign(x), sy = Math.sign(y);
-    const dir = document.createElement('select');
-    PTR_DIRS[kind].forEach(([n, dx, dy], i) => dir.append(Object.assign(document.createElement('option'), { value: i, textContent: n, selected: dx === sx && dy === sy })));
-    const amt = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: kind === 'move' ? 2000 : 100, value: Math.max(Math.abs(x), Math.abs(y)) || PTR_DEF[kind], style: 'width:80px' });
-    const commit = () => { const [, dx, dy] = PTR_DIRS[kind][Number(dir.value)]; const a = Math.max(1, Math.min(Number(amt.max), Number(amt.value) || PTR_DEF[kind])); this.setBinding({ behaviorId: b.behaviorId, param1: ptrVal(dx * a, dy * a), param2: 0 }); };
-    dir.onchange = commit; amt.onchange = commit;
-    box.append(dir, amt, Object.assign(document.createElement('span'), { textContent: kind === 'move' ? '（速さ。ZMK の既定は 600）' : '（量。ZMK の既定は 10）', style: 'color:var(--mut);font-size:12.5px' }));
+  // 一覧で選んだものを割り当てる
+  pick(v) {
+    const b = this.selBinding(), tapHold = ['mod_tap', 'layer_tap'].includes(this.devOf(b));
+    if (tapHold && v.dev === 'key_press') return this.setBinding({ ...b, param2: v.p1 });
+    const id = this.idOf(v.dev); if (id < 0) { toast('このキーボードにはない動作です'); return; }
+    if (tapHold) toast('キーではないものを選んだので、長押しの動作はなくなりました', 3000);
+    return this.setBinding({ behaviorId: id, param1: v.p1, param2: v.p2 });
   },
-  firstValue(desc) { if (!desc) return 0; if (desc.constant !== undefined) return desc.constant; if (desc.range) return desc.range.min; if (desc.layerId) return this.keymap.layers[0].id; if (desc.hidUsage) return 0x00070004; return 0; },
+  // 「動作」を変えたとき。キーとレイヤーは、できるだけ今のものを引き継ぐ
+  convert(b, id) {
+    const from = this.devOf(b), to = this.devOf({ behaviorId: id }), p = this.defaultParams(this.behaviors[id]), LAYERS = [...LAYER_WAYS.map(w => w[0]), 'layer_tap'];
+    const key = { key_press: b.param1, key_toggle: b.param1, mod_tap: b.param2, layer_tap: b.param2 }[from];
+    if (key && to === 'key_press') p.param1 = key; else if (key && (to === 'mod_tap' || to === 'layer_tap')) p.param2 = key;
+    if (LAYERS.includes(from) && LAYERS.includes(to)) p.param1 = b.param1;
+    return { behaviorId: id, ...p };
+  },
+  firstValue(desc) { if (!desc) return 0; if (desc.constant !== undefined) return desc.constant; if (desc.range) return desc.range.min; if (desc.layerId) return (this.keymap.layers[1] ?? this.keymap.layers[0]).id; if (desc.hidUsage) return KEY_USAGE.A; return 0; },
   defaultParams(d) {
-    const k = PTR_KIND[d?.displayName];
-    if (k) return { param1: k === 'move' ? ptrVal(0, -PTR_DEF.move) : ptrVal(0, PTR_DEF.scroll), param2: 0 };
-    const s = d?.metadata?.[0]; return { param1: this.firstValue(s?.param1?.[0]), param2: this.firstValue(s?.param2?.[0]) };
+    const dev = DEV_OF_NAME[d?.displayName];
+    if (isPtr(dev)) { const [, dx, dy] = PTR_DIRS[dev][0], a = ptrSpec(dev, typeof this.sel === 'string' ? 'enc' : 'key')[0]; return { param1: ptrVal(dx * a, dy * a), param2: 0 }; }
+    const s = d?.metadata?.[0], p = { param1: this.firstValue(s?.param1?.[0]), param2: this.firstValue(s?.param2?.[0]) };
+    if (dev === 'mod_tap') p.param1 = KEY_USAGE.LCTRL; if (dev === 'sticky_key' || dev === 'key_toggle') p.param1 = KEY_USAGE.LSHIFT;
+    return p;
   },
   renderParam(row, nameEl, box, descs, value, onSet) {
     box.innerHTML = '';
@@ -1481,7 +2810,7 @@ const km = {
     nameEl.textContent = ja(real[0].name) || '値';
     const consts = real.filter(x => x.constant !== undefined);
     const hid = real.find(x => x.hidUsage), lay = real.find(x => x.layerId), rng = real.find(x => x.range);
-    if (hid) return this.usagePicker(box, value, onSet);
+    if (hid) return usageSelect(box, value, onSet);
     if (lay) {
       const s = document.createElement('select');
       this.keymap.layers.forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name || `レイヤー${l.id}`; s.append(o); });
@@ -1507,38 +2836,11 @@ const km = {
       box.append(Object.assign(document.createElement('span'), { textContent: `（${rng.range.min}〜${rng.range.max}）`, style: 'color:var(--mut);font-size:12.5px' }));
     }
   },
-  usagePicker(box, value, onSet) {
-    const mods = (value >>> 24) & 0xFF, base = (value & 0x00FFFFFF) >>> 0;
-    const filter = Object.assign(document.createElement('input'), { type: 'text', placeholder: '絞り込み', className: 'km-filter' });
-    const sel = document.createElement('select');
-    const fill = q => {
-      sel.innerHTML = ''; let g = null;
-      const items = USAGE_CHOICES.filter(([gr, n]) => !q || n.toLowerCase().includes(q.toLowerCase()) || gr.includes(q));
-      if (!USAGE_CHOICES.some(c => c[2] === base)) items.unshift(['今の値', usageName(base), base]);
-      items.forEach(([gr, n, u]) => {
-        if (!g || g.label !== gr) { g = document.createElement('optgroup'); g.label = gr; sel.append(g); }
-        g.append(Object.assign(document.createElement('option'), { value: u, textContent: n }));
-      });
-      sel.value = base;
-    };
-    fill('');
-    filter.oninput = () => fill(filter.value.trim());
-    const chips = document.createElement('div'); chips.className = 'chips';
-    MOD_BITS.forEach(([bit, name]) => {
-      const l = document.createElement('label'); const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!(mods & bit) });
-      c.dataset.bit = bit; l.append(c, name); chips.append(l);
-    });
-    const commit = () => {
-      const m = [...chips.querySelectorAll('input')].reduce((a, c) => c.checked ? a | Number(c.dataset.bit) : a, 0);
-      if (sel.value === '') return;
-      onSet(((m << 24) | Number(sel.value)) >>> 0);
-    };
-    sel.onchange = commit; chips.onchange = commit;
-    const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:flex-start';
-    const line = document.createElement('div'); line.className = 'ctl'; line.append(sel, filter);
-    wrap.append(line, chips,
-      Object.assign(document.createElement('div'), { textContent: '修飾キーにチェックすると「そのキーと一緒に押す」になります（例：左Shift + 1 で !）。', style: 'font-size:12px;color:var(--mut)' }));
-    box.append(wrap);
+  // ZMK Studio は、マウスの移動・スクロールと、番号が 0x68〜0xDF のキー（F13〜F24、かな・英数・変換・無変換など）の割り当てを
+  // 受け付けない（ZMK の src/behavior.c の validate_hid_usage が、ふつうのキーは 0x67 までと見るため）。その分は設定用の命令で直接書く
+  needsDirect(b) {
+    const dev = this.devOf(b), ng = u => ((u >>> 16) & 0xFF) === 7 && (u & 0xFFFF) > 0x67 && ((u & 0xFFFF) < 0xE0 || (u & 0xFFFF) > 0xE7);
+    return isPtr(dev) || ({ key_press: [b.param1], key_toggle: [b.param1], sticky_key: [b.param1], mod_tap: [b.param1, b.param2], layer_tap: [b.param2] }[dev] ?? []).some(ng);
   },
   async setBinding(nb) {
     const binding = { behaviorId: nb.behaviorId, param1: nb.param1 >>> 0, param2: nb.param2 >>> 0 };
@@ -1552,20 +2854,20 @@ const km = {
       this.enc[layer.id] = { src: 'u', b };
       toast('エンコーダーの設定を保存しました'); this.render(); return;
     }
-    const pos = this.sel;
-    // マウスの動作は ZMK Studio が受け付けないので、設定用の命令で書く（保存は「保存する」で同じように）
-    if (PTR_KIND[this.behaviors[binding.behaviorId]?.displayName]) {
-      const r = await link.cmd(`kmset ${layer.id} ${pos} ${binding.behaviorId} ${binding.param1} ${binding.param2}`);
-      if (!r || !r.startsWith('ok kmset')) { toast('変更できませんでした'); this.renderEditor(); return; }
-      layer.bindings[pos] = binding;
-      try { this.unsaved = !!(await this.call({ keymap: { checkUnsavedChanges: true } })).keymap.checkUnsavedChanges; } catch { this.unsaved = true; }
-      this.render(); syncLayerNames(); return;
-    }
+    const pos = this.sel; let direct = this.needsDirect(binding);
     try {
-      const r = await this.call({ keymap: { setLayerBinding: { layerId: layer.id, keyPosition: pos, binding } } });
-      const code = r.keymap?.setLayerBinding;
-      if (code !== 0) { toast(['', '場所が正しくありません', 'その動作は使えません', '値が正しくありません'][code] ?? '変更できませんでした'); this.renderEditor(); return; }
+      if (!direct) {
+        const code = (await this.call({ keymap: { setLayerBinding: { layerId: layer.id, keyPosition: pos, binding } } })).keymap?.setLayerBinding;
+        if (code === 3) direct = true; // 値が受け付けられなかったときも、直接書く
+        else if (code !== 0) { toast(['', '場所が正しくありません', 'その動作は使えません'][code] ?? '変更できませんでした'); this.renderEditor(); return; }
+      }
+      if (direct) { // 保存は「保存する」で同じように
+        if (state.proto < 6) { toast('これを割り当てるには、右手に新しいファームを書き込んでください（「ファーム」のタブ）', 4000); this.renderEditor(); return; }
+        const r = await link.cmd(`kmset ${layer.id} ${pos} ${binding.behaviorId} ${binding.param1} ${binding.param2}`);
+        if (!r || !r.startsWith('ok kmset')) { toast('変更できませんでした'); this.renderEditor(); return; }
+      }
       layer.bindings[pos] = binding; this.unsaved = true;
+      if (direct) { try { this.unsaved = !!(await this.call({ keymap: { checkUnsavedChanges: true } })).keymap.checkUnsavedChanges; } catch {} }
       this.render(); syncLayerNames();
     } catch (e) { toast(e.locked ? 'ロックされています' : '変更できませんでした'); }
   },
@@ -1589,6 +2891,7 @@ const km = {
     } catch { toast('できませんでした'); return null; }
   },
 };
+const kmPicker = new KeyPicker($('kmPick'));
 $('kmRetry').onclick = () => km.load();
 $('kmEncClear').onclick = async () => {
   const id = km.keymap.layers[km.layer].id;
@@ -1630,7 +2933,8 @@ function drawKeyboard(el, keys, maxWidth, labelFor, onClick, selected) {
   el.innerHTML = '';
   if (!keys.length) return;
   const maxX = Math.max(...keys.map(k => k.x + k.width)), maxY = Math.max(...keys.map(k => k.y + k.height));
-  const U = Math.min(60, Math.floor((Math.min(maxWidth, el.parentElement.clientWidth || maxWidth) - 4) / (maxX / 100)));
+  const box = el.parentElement, pad = getComputedStyle(box), inner = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight); // 枠の内側の幅に収める
+  const U = Math.min(60, Math.floor((Math.min(maxWidth, inner > 0 ? inner : maxWidth) - 4) / (maxX / 100)));
   const G = 4;
   el.style.width = (maxX / 100 * U) + 'px'; el.style.height = (maxY / 100 * U) + 'px';
   keys.forEach((k, pos) => {
@@ -1642,7 +2946,7 @@ function drawKeyboard(el, keys, maxWidth, labelFor, onClick, selected) {
     d.innerHTML = `<span class="pos">${pos}</span><span class="main"></span><span class="sub"></span>`;
     d.querySelector('.main').textContent = lb.main; d.querySelector('.sub').textContent = lb.sub || '';
     if ((lb.main || '').length > 7) d.querySelector('.main').style.fontSize = '10px';
-    d.title = [lb.main, lb.sub].filter(Boolean).join(' / ');
+    d.title = lb.text ?? [lb.main, lb.sub].filter(Boolean).join(' / ');
     if (selected.includes(pos)) d.classList.add('sel');
     d.onclick = () => onClick(pos);
     el.append(d);
@@ -1905,17 +3209,27 @@ const CHAR_KEY = (() => {
   return m;
 })();
 const KEY_CHAR = Object.fromEntries(Object.entries(CHAR_KEY).filter(([c]) => c !== '\n' && c !== '\t').map(([c, v]) => [v, c]));
-const MAC_TYPE_NAME = { 1: 'タップ', 2: '押したまま', 3: '離す', 4: '待つ' };
+// マクロの手順 { t: 種類, v: 値 }。種類 = 動かし方（1 タップ・2 押したまま・3 離す・4 待つ）＋ 16 × 動かすもの（mac.kinds の番号。0 = キー）
+// 値の詰め方はファームの src/macro_rt.c と同じ（&bt は下位 16 ビットが 1 つ目・上位が 2 つ目、マウスの移動・スクロールは動かす量）
+const MACRO_DEVS = ['key_press', 'mouse_key_press', 'mouse_scroll', 'mouse_move', 'to_layer', 'toggle_layer', 'sticky_layer', 'sticky_key', 'key_toggle', 'bluetooth', 'outputs', 'caps_word']; // この画面で選べるもの
+const macHoldable = dev => dev === 'key_press' || dev === 'mouse_key_press'; // 「押したまま」「離す」があるもの
+const macBlank = s => s.t < 4 && !s.v; // まだ選んでいない手順（キーの値は 0 にならない）
 const utf8 = { enc: s => new TextEncoder().encode(s), dec: b => new TextDecoder().decode(b) };
 
 const mac = {
-  info: { slots: 8, steps: 32, nameMax: 16, waitMax: 10000 }, list: [], edit: null, sel: -1, available: false,
+  info: { slots: 8, steps: 32, nameMax: 16, waitMax: 10000 }, kinds: ['key_press'], list: [], edit: null, sel: -1, available: false,
   nameOf(n) { const m = this.list.find(x => x.n === n); return m?.name || `マクロ${n}`; },
+  bindOf(s) { const dev = this.kinds[s.t >> 4] ?? '不明な動作'; return dev === 'bluetooth' ? BIND(dev, s.v & 0xFFFF, s.v >>> 16) : BIND(dev, s.v); },
+  stepOf(b, act) { return { t: (this.kinds.indexOf(b.dev) << 4) | act, v: (b.dev === 'bluetooth' ? (b.p2 << 16) | b.p1 : b.p1) >>> 0 }; },
   stepText(s) {
-    if (s.t === 4) return `${s.v} ms 待つ`;
-    const k = usageName(s.v);
+    const act = s.t & 15; if (act === 4) return `${s.v} ms 待つ`;
+    if (macBlank(s)) return '（一覧から選んでください）';
+    const b = this.bindOf(s), k = bindLabel(b)?.text ?? b.dev;
+    if (b.dev === 'mouse_scroll') return `${ptrDir(b.dev, b.p1)?.[0] ?? ''}に ${ptrAmount(b.p1)} 段スクロール`;
+    if (b.dev === 'mouse_move') return `ポインタを${ptrDir(b.dev, b.p1)?.[0] ?? ''}へ ${ptrAmount(b.p1)}`;
     if (s.t === 1 && KEY_CHAR[s.v] !== undefined) return KEY_CHAR[s.v] === ' ' ? 'Space' : `「${KEY_CHAR[s.v]}」`;
-    return s.t === 1 ? k : s.t === 2 ? `${k} を押したまま` : `${k} を離す`;
+    if (act === 1) return k;
+    const n = b.dev === 'mouse_key_press' ? buttonNames(b.p1, MB_BUTTON) : k; return act === 2 ? `${n} を押したまま` : `${n} を離す`;
   },
   summary(m) {
     if (!m.steps.length) return '（空）';
@@ -1957,9 +3271,29 @@ const mac = {
     const m = r && r.match(/^ok mac info (\d+) (\d+) (\d+) (\d+)$/);
     if (!m) { this.showNone('キーボードがマクロに対応していません（キーマップに nkmacro がありません）。'); return; }
     this.info = { slots: Number(m[1]), steps: Number(m[2]), nameMax: Number(m[3]), waitMax: Number(m[4]) };
-    $('macNone').hidden = true; this.available = true;
+    $('macNone').hidden = true; this.available = true; await this.loadKinds();
     for (let n = 1; n <= this.info.slots; n++) { const s = await this.loadSlot(n); if (s) this.list.push(s); }
     this.renderList();
+  },
+  // 手順を書き込む（1 行はキーボードが受け取れる長さに収める）
+  async writeSteps(steps) {
+    let ok = (await link.cmd('mac begin'))?.startsWith('ok'), line = '';
+    for (let i = 0; ok && i <= steps.length; i++) {
+      const tok = i < steps.length ? ` ${steps[i].t}:${(steps[i].v >>> 0).toString(16)}` : '';
+      if (line && (!tok || line.length + tok.length > 100)) { ok = (await link.cmd(line))?.startsWith('ok'); line = ''; }
+      if (tok) line = (line || `mac put ${i}`) + tok;
+    }
+    return ok;
+  },
+  // 手順で使える動作の一覧（版数 8 から。それより前のファームはキーだけ）
+  async loadKinds() {
+    this.kinds = ['key_press']; if (state.proto < 8) return;
+    const names = [];
+    for (let start = 0, guard = 0; start !== null && guard < 5; guard++) {
+      const r = await link.cmd(`mac kinds ${start}`, 2000, true); if (!r?.startsWith('ok mac kinds')) return;
+      start = null; r.slice(12).trim().split(' ').filter(Boolean).forEach(t => { if (t.startsWith('+')) start = Number(t.slice(1)); else names.push(t); });
+    }
+    if (names[0] === 'key_press') this.kinds = names;
   },
   showNone(msg) { $('macNone').hidden = false; $('macNone').textContent = msg; $('macList').innerHTML = ''; this.fillTestSel(); },
   renderList() {
@@ -1994,7 +3328,7 @@ const mac = {
     const box = $('macSteps'); box.innerHTML = '';
     if (!e.steps.length) box.append(Object.assign(document.createElement('span'), { textContent: '手順がありません。下のボタンか「文字を追加」で足してください。', style: 'color:var(--mut);font-size:13px' }));
     e.steps.forEach((s, i) => {
-      const d = document.createElement('span'); d.className = 'st' + (i === this.sel ? ' sel' : '');
+      const d = document.createElement('span'); d.className = 'st' + (i === this.sel ? ' sel' : '') + (macBlank(s) ? ' blank' : '');
       d.innerHTML = `<span class="n">${i + 1}</span><span></span><button title="前へ">←</button><button title="後ろへ">→</button><button title="消す">×</button>`;
       d.children[1].textContent = this.stepText(s);
       const [bl, br, bx] = d.querySelectorAll('button');
@@ -2009,17 +3343,24 @@ const mac = {
     $('macCount').textContent = `${e.steps.length} / ${this.info.steps} 手順`; $('macCount').style.color = over ? 'var(--ng)' : '';
     $('macAddKey').disabled = $('macAddWait').disabled = e.steps.length >= this.info.steps;
     // 選んでいる手順の編集
-    const se = $('macStepEdit'), s = e.steps[this.sel];
-    se.hidden = !s; if (!s) return;
+    const s = e.steps[this.sel], wait = s && (s.t & 15) === 4;
+    $('macStepEdit').hidden = !s; $('macPick').hidden = !s || wait; if (!s) return;
+    const b = this.bindOf(s), st = $('macStepType'), val = $('macStepVal'); st.innerHTML = val.innerHTML = '';
     $('macStepTitle').textContent = `手順 ${this.sel + 1}`;
-    $('macStepType').value = s.t;
-    const val = $('macStepVal'); val.innerHTML = '';
-    if (s.t === 4) {
+    [...(macHoldable(b.dev) ? [[1, 'タップ（押して離す）'], [2, '押したままにする'], [3, '離す']] : [[1, '実行する']]), [4, '待つ']]
+      .forEach(([v, t]) => st.append(Object.assign(document.createElement('option'), { value: v, textContent: t })));
+    st.value = s.t & 15;
+    if (wait) {
       const n = Object.assign(document.createElement('input'), { type: 'number', min: 0, max: this.info.waitMax, step: 10, value: s.v, style: 'width:100px' });
       n.onchange = () => { s.v = Math.max(0, Math.min(this.info.waitMax, Math.round(Number(n.value) || 0))); this.renderEdit(); };
       val.append(n, Object.assign(document.createElement('span'), { textContent: ` ミリ秒（1000 で 1 秒、最大 ${this.info.waitMax / 1000} 秒）`, style: 'color:var(--mut);font-size:12.5px' }));
-    } else km.usagePicker(val, s.v, v => { s.v = v >>> 0; this.renderEdit(); });
+      return;
+    }
+    const set = nb => { Object.assign(s, this.stepOf(nb, macHoldable(nb.dev) ? s.t & 15 : 1)); this.renderEdit(); };
+    if (isPtr(b.dev)) ptrFields(val, b, 'macro', set);
+    macPicker.show({ scope: 'macro', title: `手順 ${this.sel + 1}`, value: macBlank(s) ? null : b, text: macBlank(s) ? '' : this.stepText(s), onPick: set });
   },
+  add(step) { const e = this.edit; if (!e) return; e.steps.push(step); this.sel = e.steps.length - 1; this.renderEdit(); },
   addText() {
     const e = this.edit, text = $('macText').value; if (!e || !text) return;
     const bad = [...new Set([...text].filter(c => CHAR_KEY[c] === undefined))];
@@ -2035,15 +3376,12 @@ const mac = {
     const name = $('macName').value.trim(), nb = utf8.enc(name);
     if (nb.length > this.info.nameMax) { toast('名前が長すぎます'); return; }
     if (e.steps.length > this.info.steps) { toast('手順が多すぎます'); return; }
-    const held = new Set();
-    e.steps.forEach(s => { if (s.t === 2) held.add(s.v); if (s.t === 3) held.delete(s.v); });
-    if (held.size && !confirm(`「押したまま」にして「離す」がないキーがあります（${[...held].map(usageName).join('、')}）。このまま保存すると、マクロのあともそのキーが押されたままになります。保存しますか？`)) return;
+    if (e.steps.some(macBlank)) { e.steps = e.steps.filter(s => !macBlank(s)); this.sel = -1; this.renderEdit(); if (!confirm('まだ選んでいない手順は取り除きます。このまま保存しますか？')) return; }
+    const held = new Map();
+    e.steps.forEach(s => { const k = `${s.t >> 4}:${s.v}`; if ((s.t & 15) === 2) held.set(k, s); if ((s.t & 15) === 3) held.delete(k); });
+    if (held.size && !confirm(`「押したまま」にして「離す」がないものがあります（${[...held.values()].map(s => this.stepText(s).replace(' を押したまま', '')).join('、')}）。このまま保存すると、マクロのあとも押されたままになります。保存しますか？`)) return;
     const hex = nb.length ? [...nb].map(b => b.toString(16).padStart(2, '0')).join('') : '-';
-    let ok = (await link.cmd('mac begin'))?.startsWith('ok');
-    for (let i = 0; ok && i < e.steps.length; i += 8) {
-      const toks = e.steps.slice(i, i + 8).map(s => `${s.t}:${(s.v >>> 0).toString(16)}`).join(' ');
-      ok = (await link.cmd(`mac put ${i} ${toks}`))?.startsWith('ok');
-    }
+    const ok = await this.writeSteps(e.steps);
     const r = ok ? await link.cmd(`mac commit ${e.n} ${$('macTap').value} ${$('macWait').value} ${e.steps.length} ${hex}`) : null;
     if (!r || !r.startsWith('ok mac')) { toast('保存できませんでした'); return; }
     const fresh = await this.loadSlot(e.n);
@@ -2082,13 +3420,14 @@ const mac = {
 };
 $('macName').oninput = () => mac.renderEdit();
 $('macTap').oninput = $('macWait').oninput = () => mac.renderEdit();
+const macPicker = new KeyPicker($('macPick'));
 $('macStepType').onchange = () => {
   const s = mac.edit?.steps[mac.sel]; if (!s) return;
-  const t = Number($('macStepType').value);
-  if ((t === 4) !== (s.t === 4)) s.v = t === 4 ? 100 : CHAR_KEY.a;
-  s.t = t; mac.renderEdit();
+  const t = Number($('macStepType').value), was = s.t & 15;
+  if (t === 4) Object.assign(s, { t: 4, v: 100 }); else if (was === 4) Object.assign(s, { t, v: 0 }); else s.t = (s.t & ~15) | t;
+  mac.renderEdit();
 };
-$('macAddKey').onclick = () => { const e = mac.edit; if (!e) return; e.steps.push({ t: 1, v: CHAR_KEY.a }); mac.sel = e.steps.length - 1; mac.renderEdit(); };
+$('macAddKey').onclick = () => { mac.add({ t: 1, v: 0 }); $('macPick').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
 $('macAddWait').onclick = () => { const e = mac.edit; if (!e) return; e.steps.push({ t: 4, v: 100 }); mac.sel = e.steps.length - 1; mac.renderEdit(); };
 $('macAddText').onclick = () => mac.addText();
 $('macText').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); mac.addText(); } };
@@ -2104,35 +3443,7 @@ $('macTest').onclick = () => mac.test();
 const PREVIEW_DEFAULTS = { 'tb.cpi': 600, 'tb.speed': 100, 'tb.accel': 0, 'tb.am_on': 1, 'tb.am_ms': 800, 'tb.scroll_div': 16, 'tb.scroll_inv': 0, 'tb.smart': 1, 'tb.awake': 0,
   'tb.squal_min': 0, 'tb.jitter': 0, 'enc.mode': 0, 'enc.inv': 0, 'enc.taps': 1, 'host.jis': 0, 'pwr.sleep_min': 0, 'bat.mode': 0, 'bat.min_mv': 1950, 'bat.max_mv': 2350,
   'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10 };
-// ZMK のキーの名前 → 表示（キーマップのファイルを読んで図にするときだけ使う）
-const ZMK_KEY = (() => {
-  const m = {};
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(c => m[c] = c);
-  for (let i = 0; i <= 9; i++) { m['N' + i] = String(i); m['NUMBER_' + i] = String(i); }
-  for (let i = 1; i <= 24; i++) m['F' + i] = 'F' + i;
-  const a = (names, v) => names.split(' ').forEach(n => m[n] = v);
-  a('SPACE SPC', 'Space'); a('ENTER RET RETURN', 'Enter'); a('ESC ESCAPE', 'Esc'); a('BSPC BACKSPACE', 'BS'); a('TAB', 'Tab'); a('DEL DELETE', 'Del');
-  a('LSHIFT LSHFT LEFT_SHIFT', '左Shift'); a('RSHIFT RSHFT RIGHT_SHIFT', '右Shift'); a('LCTRL LEFT_CONTROL', '左Ctrl'); a('RCTRL RIGHT_CONTROL', '右Ctrl');
-  a('LALT LEFT_ALT', '左Alt'); a('RALT RIGHT_ALT', '右Alt'); a('LGUI LEFT_GUI LWIN LEFT_WIN LCMD LEFT_COMMAND', '左Win'); a('RGUI RIGHT_GUI RWIN RIGHT_WIN', '右Win');
-  a('LEFT LEFT_ARROW', '←'); a('RIGHT RIGHT_ARROW', '→'); a('UP UP_ARROW', '↑'); a('DOWN DOWN_ARROW', '↓'); a('HOME', 'Home'); a('END', 'End');
-  a('PG_UP PAGE_UP', 'PgUp'); a('PG_DN PAGE_DOWN', 'PgDn'); a('INS INSERT', 'Ins'); a('PSCRN PRINTSCREEN', 'PrtSc'); a('CAPS CAPSLOCK', 'Caps');
-  a('SEMI SEMICOLON', ';'); a('SQT APOS SINGLE_QUOTE APOSTROPHE', "'"); a('DQT DOUBLE_QUOTES', '"'); a('COMMA', ','); a('DOT PERIOD', '.'); a('FSLH SLASH', '/');
-  a('BSLH BACKSLASH', '\\'); a('PIPE', '|'); a('MINUS', '-'); a('UNDER UNDERSCORE', '_'); a('EQUAL', '='); a('PLUS', '+'); a('ASTRK ASTERISK STAR', '*');
-  a('LBKT LEFT_BRACKET', '['); a('RBKT RIGHT_BRACKET', ']'); a('LBRC LEFT_BRACE', '{'); a('RBRC RIGHT_BRACE', '}'); a('LPAR LEFT_PARENTHESIS', '('); a('RPAR RIGHT_PARENTHESIS', ')');
-  a('LT LESS_THAN', '<'); a('GT GREATER_THAN', '>'); a('GRAVE', '`'); a('TILDE', '~'); a('EXCL EXCLAMATION', '!'); a('AT AT_SIGN', '@'); a('POUND HASH', '#');
-  a('DLLR DOLLAR', '$'); a('PRCNT PERCENT', '%'); a('CARET', '^'); a('AMPS AMPERSAND', '&'); a('QMARK QUESTION', '?'); a('COLON', ':');
-  a('LANG1', 'かな'); a('LANG2', '英数'); a('INT1', 'ろ'); a('INT2', 'カタカナひらがな'); a('INT3', '¥'); a('INT4', '変換'); a('INT5', '無変換');
-  a('C_MUTE', 'ミュート'); a('C_VOL_UP C_VOLUME_UP', '音量+'); a('C_VOL_DN C_VOLUME_DOWN', '音量−'); a('C_PP C_PLAY_PAUSE', '再生/停止'); a('C_NEXT', '次の曲'); a('C_PREV', '前の曲');
-  a('KP_PLUS', 'テンキー+'); a('KP_MINUS', 'テンキー-');
-  a('SCRL_UP', 'スクロール↑'); a('SCRL_DOWN', 'スクロール↓'); a('SCRL_LEFT', 'スクロール←'); a('SCRL_RIGHT', 'スクロール→');
-  a('MB1 LCLK', '左クリック'); a('MB2 RCLK', '右クリック'); a('MB3 MCLK', '中クリック'); a('MB4', '戻る'); a('MB5', '進む');
-  return m;
-})();
-function zmkKeyLabel(t) {
-  const fm = t.match(/^(LC|LS|LA|LG|RC|RS|RA|RG)\((.*)\)$/);
-  if (fm) { const inner = zmkKeyLabel(fm[2]); return fm[1].endsWith('S') && inner.length === 1 ? ({ '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+', '[': '{', ']': '}', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?', '\\': '|', '`': '~' }[inner] ?? `Shift+${inner}`) : `${{ LC: 'Ctrl', LS: 'Shift', LA: 'Alt', LG: 'Win', RC: 'Ctrl', RS: 'Shift', RA: 'Alt', RG: 'Win' }[fm[1]]}+${inner}`; }
-  return ZMK_KEY[t] ?? t;
-}
+const viewPicker = new KeyPicker($('kmpPick'));
 const preview = {
   map: null, layer: 0,
   // キーマップのファイル（埋め込んだもの）から、レイヤー・コンボ・長押しの既定を読む
@@ -2151,27 +3462,8 @@ const preview = {
     return { layers, combos, mt: htOver('mt'), lt: htOver('lt'), encPairs };
   },
   label(b) {
-    if (!b) return { main: '' };
-    const [beh, ...a] = b, k = zmkKeyLabel;
-    const lname = n => this.map?.layers[Number(n)]?.name ?? LAYER_NAMES[Number(n)] ?? `レイヤー${n}`;
-    switch (beh) {
-      case 'kp': return { main: k(a[0]) };
-      case 'mt': return { main: k(a[1]), sub: `長押し ${k(a[0])}` };
-      case 'lt': return { main: k(a[1]), sub: `長押し ${lname(a[0])}` };
-      case 'mo': return { main: lname(a[0]), sub: '押す間' };
-      case 'tog': return { main: lname(a[0]), sub: 'オン/オフ' };
-      case 'to': return { main: lname(a[0]), sub: '移動' };
-      case 'trans': return { main: '▽', cls: 'trans' };
-      case 'none': return { main: '—', cls: 'trans' };
-      case 'bt': return { main: a[0] === 'BT_SEL' ? `BT ${a[1]}` : a[0] === 'BT_CLR' ? 'BT 消去' : a[0] === 'BT_NXT' ? 'BT 次' : a[0] === 'BT_PRV' ? 'BT 前' : a.join(' ') };
-      case 'mkp': return { main: k(a[0]) };
-      case 'msc': return { main: k(a[0]) };
-      case 'nkmacro': return { main: `マクロ${a[0]}`, sub: 'マクロ' };
-      case 'studio_unlock': return { main: 'Studio 解除' };
-      case 'sys_reset': return { main: '再起動' };
-      case 'bootloader': return { main: '書込モード' };
-      default: return { main: [beh, ...a.map(k)].join(' ') };
-    }
+    const v = b && zmkBind(b), lb = v && bindLabel(v); if (!lb) return { main: (b ?? []).join(' ') };
+    return isPtr(v.dev) ? { ...lb, sub: '' } : lb; // マウスの量は、キーマップのファイルの定義しだいなので出さない
   },
   render() {
     const m = this.map;
@@ -2200,7 +3492,7 @@ const preview = {
     list.forEach((c, i) => {
       const tr = document.createElement('tr'); const out = this.label(c.b);
       tr.innerHTML = `<td class="n">${i + 1}</td><td><b></b> → <span></span><div style="font-size:12px;color:var(--mut)">キーマップの既定</div></td><td class="act"><button>編集</button></td>`;
-      tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = [out.main, out.sub].filter(Boolean).join(' / ');
+      tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = out.text ?? out.main;
       tb.append(tr);
     });
   },
@@ -2217,11 +3509,11 @@ const preview = {
     ht.render();
   },
   macros() {
-    mac.list = []; for (let n = 1; n <= mac.info.slots; n++) mac.list.push({ n, tap: 30, wait: 15, count: 0, name: '', steps: [] });
+    mac.kinds = [...MACRO_DEVS]; mac.list = []; for (let n = 1; n <= mac.info.slots; n++) mac.list.push({ n, tap: 30, wait: 15, count: 0, name: '', steps: [] });
     $('macNone').hidden = true; mac.renderList();
     // 例として編集欄も見せる
-    mac.edit = { n: 1, tap: 30, wait: 15, name: '', steps: [{ t: 2, v: (7 << 16 | 0xE0) >>> 0 }, { t: 1, v: CHAR_KEY.c }, { t: 3, v: (7 << 16 | 0xE0) >>> 0 }, { t: 4, v: 100 }, ...[...'hello'].map(c => ({ t: 1, v: CHAR_KEY[c] }))] };
-    $('macEdit').hidden = false; $('macEditTitle').textContent = 'マクロの編集（例：Ctrl+C のあと 0.1 秒待って hello と打つ）';
+    mac.edit = { n: 1, tap: 30, wait: 15, name: '', steps: [mac.stepOf(BIND('key_press', KEY_USAGE.LANG2), 1), mac.stepOf(BIND('mouse_key_press', 1), 1), { t: 4, v: 100 }, ...[...'hello'].map(c => ({ t: 1, v: CHAR_KEY[c] }))] };
+    $('macEdit').hidden = false; $('macEditTitle').textContent = 'マクロの編集（例：英語入力にして、左クリックして、0.1 秒待って hello と打つ）';
     $('macName').value = '例'; $('macTap').value = 30; $('macWait').value = 15; mac.sel = -1; mac.renderEdit();
   },
   show() {
@@ -2231,6 +3523,7 @@ const preview = {
     try { this.map = fw?.keymap ? this.parse(fw.keymap) : null; } catch (e) { this.map = null; log(`キーマップの表示に失敗: ${e.message}`, 'ng'); }
     state.values = { ...PREVIEW_DEFAULTS }; bindAll(); showBatLinear();
     this.render(); this.combos(); this.holdTaps(); this.macros();
+    viewPicker.show({ scope: 'view', title: '', value: null, onPick: () => toast('割り当てるには、キーボードに接続してください', 2500) });
     $('btName').value = 'keyboard'; $('btNameBytes').textContent = '';
     document.querySelectorAll('#txSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === 'default')); $('txNow').textContent = '–';
     this.lock(true);
@@ -2239,7 +3532,7 @@ const preview = {
   lock(on) {
     document.body.classList.toggle('preview', on);
     document.querySelectorAll('#app input, #app select, #app button, #app textarea').forEach(el => {
-      if (on) { if (el.closest('#tab-fw') || el.closest('#kmpLayers') || el.id === 'kmpPrint') return; if (!el.disabled) { el.dataset.pv = 1; el.disabled = true; } }
+      if (on) { if (el.closest('#tab-fw') || el.closest('#kmpLayers') || el.closest('#kmpPick') || el.id === 'kmpPrint') return; if (!el.disabled) { el.dataset.pv = 1; el.disabled = true; } }
       else if (el.dataset.pv) { delete el.dataset.pv; el.disabled = false; }
     });
   },
@@ -2260,14 +3553,14 @@ function printKeymap() {
       label: pos => { const b = l.bindings[pos]; return trans(b) ? { main: '▽', cls: 'trans' } : km.label(b); },
       enc: state.proto >= 6 ? [0, 1].map(dir => { const e = km.enc[l.id], b = e?.b?.[dir]; return e?.src === 'n' || trans(b) ? '▽' : km.label(b).main; }) : null,
     }));
-    combos = state.combos.filter(c => c.used).map(c => [c.keys.map(keyLabelShort).join(' + '), describeOutput(c).replace(/<[^>]*>/g, '')]);
+    combos = state.combos.filter(c => c.used).map(c => [c.keys.map(keyLabelShort).join(' + '), describeOutput(c)]);
     macros = mac.list.filter(m => m.steps.length).map(m => [`${m.n}: ${m.name || 'マクロ' + m.n}`, mac.summary(m)]);
   } else {
     keys = KEY_LAYOUT; const m = preview.map;
     layers = m ? m.layers.map((l, i) => ({ name: l.name, label: pos => preview.label(l.b[pos]),
       enc: i === 0 && m.encPairs?.length ? [preview.label(m.encPairs[0]).main, preview.label(m.encPairs[1]).main] : ['▽', '▽'] }))
       : [{ name: LAYER_NAMES[0], label: pos => { const [main, sub] = (KEY_LABEL[pos] || '').split('\n'); return { main, sub }; }, enc: null }];
-    combos = (m?.combos ?? []).map(c => { const o = preview.label(c.b); return [c.keys.map(keyLabelShort).join(' + '), [o.main, o.sub].filter(Boolean).join(' / ')]; });
+    combos = (m?.combos ?? []).map(c => { const o = preview.label(c.b); return [c.keys.map(keyLabelShort).join(' + '), o.text ?? o.main]; });
   }
   const area = $('printArea');
   const who = link ? state.name : 'ファームの既定のキーマップ';
@@ -2299,6 +3592,7 @@ if (navigator.hid) {
   navigator.hid.addEventListener('disconnect', e => { if (link && e.device === link.device) { km.stop(); tbq.stop(); link = null; setConnected(false); toast('キーボードとの接続が切れました'); } });
   navigator.hid.addEventListener('connect', () => setTimeout(autoConnect, 500));
 }
+new ResizeObserver(() => document.documentElement.style.setProperty('--hd', `${document.querySelector('header').offsetHeight}px`)).observe(document.querySelector('header'));
 setConnected(false);
 autoConnect();
 </script>

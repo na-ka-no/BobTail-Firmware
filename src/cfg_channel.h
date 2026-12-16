@@ -25,7 +25,8 @@
  *   list [<先頭>]               ok list <キー>...（入りきらないときは最後に +<続きの番号>）
  *   encb get|set|clear ...      エンコーダーのレイヤーごとの動作（enc_behavior.h）
  *   mac ...                     マクロ（macro_rt.h）
- *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない behavior 用）
+ *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない割り当て用。マウスの移動・スクロール、
+ *                               F13〜F24 やかな・英数など番号が 0x68〜0xDF のキー）
  *   tunnel                      ok tunnel ...（キーマップの通信の通り道の数。読み込みに失敗したときの原因調べ用。studio_tunnel.h）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）

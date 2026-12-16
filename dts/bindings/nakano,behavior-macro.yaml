@@ -15,3 +15,9 @@ properties:
     type: phandle
     required: true
     description: "何もしない behavior（&none）。最初の手順が「待つ」のときに使う"
+  behaviors:
+    type: phandles
+    required: false
+    description: |
+      マクロの手順で使える、キー以外の動作（15 個まで）。並び順（1 番目 = 1）がマクロの中身と一緒に
+      保存されるので、あとから足すときは最後に足す。値がない・1 つの behavior と、&bt を書ける。

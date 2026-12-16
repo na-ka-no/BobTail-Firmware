@@ -358,7 +358,8 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
 #if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS)
     if (!strncmp(cmd, "kmset ", 6)) {
         /* キーの割り当てを直接書く。ZMK Studio は「値の説明（metadata）」のない behavior
-         * （Mouse Move・Mouse Scroll・External Power）を受け付けないので、その分だけここから書く。
+         * （Mouse Move・Mouse Scroll・External Power）と、番号が 0x68〜0xDF のキー（F13〜F24、かな・英数など。
+         * ZMK の behavior.c の validate_hid_usage）を受け付けないので、その分だけここから書く。
          * 保存は ZMK Studio の「保存」と同じ（ZMK の keymap の変更として扱われる） */
         unsigned long layer, pos, id, p1, p2;
         if (sscanf(cmd + 6, "%lu %lu %lu %lu %lu", &layer, &pos, &id, &p1, &p2) != 5) {

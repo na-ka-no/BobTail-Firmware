@@ -8,6 +8,12 @@
  * 設定 host.jis = 1 のとき、US 配列で出るはずの文字が JIS 配列の PC でも出るように、
  * 送るキー番号と Shift の有無を置き換える。文字・数字・矢印などは変えない。
  *
+ * もう1つ、「半角/全角」キー（LANG5。日本語入力のオンとオフを1つのキーで切り替える）を、
+ * PC の配列に合わせて Windows で効くキーに置き換える（host.jis がどちらでも）：
+ *   JIS … 半角/全角キーの番号（0x35）をそのまま送る
+ *   US  … Alt + `（0x35）。英語配列の Windows で日本語入力をオン・オフするキー
+ * （PC 用の日本語キーボードの半角/全角キーは、LANG5 ではなく 0x35 を送っている。QMK の JP_ZKHK も同じ）
+ *
  * ZMK のどのリスナーより先に動く必要があるので、このファイルはアプリ本体（app）に組み込む
  * （CMakeLists.txt の target_sources(app ...)）。
  *
@@ -29,6 +35,8 @@
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
 #define SHIFT_MASK (MOD_LSFT | MOD_RSFT)
+#define KEY_LANG5 0x94 /* ZMK の LANG5（LANG_ZENKAKUHANKAKU） */
+#define KEY_GRAVE 0x35 /* US の `。日本語キーボードでは半角/全角キー */
 
 /* 押したときの置き換えを、離すときにも同じように使うための記録（キー番号ごと） */
 struct jis_pressed {
@@ -40,6 +48,9 @@ struct jis_pressed {
 
 static struct jis_pressed pressed[256];
 
+/* 半角/全角キーを押したとき、Alt を足したか（途中で配列の設定が変わっても、離すときに食い違わないように） */
+static bool toggle_alt;
+
 static int jis_listener(const zmk_event_t *eh) {
     struct zmk_keycode_state_changed *ev = as_zmk_keycode_state_changed(eh);
     if (ev == NULL || ev->usage_page != HID_USAGE_KEY || ev->keycode > 0xFF) {
@@ -47,6 +58,18 @@ static int jis_listener(const zmk_event_t *eh) {
     }
 
     uint8_t code = (uint8_t)ev->keycode;
+
+    if (code == KEY_LANG5) {
+        if (ev->state) {
+            toggle_alt = !nakano_setting_get(NS_HOST_JIS);
+        }
+        ev->keycode = KEY_GRAVE;
+        if (toggle_alt) {
+            ev->implicit_modifiers |= MOD_LALT;
+        }
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
     struct jis_pressed *p = &pressed[code];
 
     if (ev->state) {

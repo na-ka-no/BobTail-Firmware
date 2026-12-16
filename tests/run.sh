@@ -8,12 +8,12 @@
 # 中身:
 #   tests/combo … ZMK 本体のコンボの試験（zmk/app/tests/combo、MIT）を、compatible を
 #                 nakano,combos に変えただけのもの。ZMK 本体のコンボと同じ結果になることを確かめる
-#   tests/jis   … JIS 変換（host.jis=1）の試験。host.jis=0 なら何も変えないことも確かめる
+#   tests/jis   … JIS 変換（host.jis=1）の試験。host.jis=0 なら何も変えないこと、半角/全角キーの置き換えも確かめる
 #   tests/enc   … エンコーダー（nakano,behavior-sensor-rotate-runtime）の試験
 #   tests/hold-tap … ZMK 本体の hold-tap の試験（zmk/app/tests/hold-tap、MIT）を、compatible を
 #                 nakano,behavior-hold-tap に変えただけのもの（&mt / &lt も置き換え）
 #   tests/hold-tap-runtime … 長押し時間を実行中に変えると判定が変わることの試験
-#   tests/macro … マクロ（nakano,behavior-macro）の試験。キーの順番（run）と待ち時間（timing）
+#   tests/macro … マクロ（nakano,behavior-macro）の試験。キーの順番（run）、待ち時間（timing）、マウスやレイヤー（mouse）
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 : "${ZMK_APP:?ZMK_APP に zmk/app のパスを入れてください}"

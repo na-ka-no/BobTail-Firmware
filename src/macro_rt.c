@@ -5,12 +5,17 @@
  * こちらは中身をキーボードのフラッシュに保存し、設定アプリから書き換える。
  * キーマップでは &nkmacro <番号>（1 から）で割り当てる。押したときに最後まで流す（離したときは何もしない）。
  *
- * 1つのマクロは「手順」の並び。手順の種類：
- *   1 = キーを押して離す（タップ）  値 = &kp と同じキーの値（修飾キー込み）
- *   2 = キーを押したままにする      値 = 同上
- *   3 = キーを離す                  値 = 同上
- *   4 = 待つ                        値 = ミリ秒
- * キーは ZMK 本体の &kp（key_press）を ZMK 本体の「behavior の順番待ち」（behavior_queue）で順に動かす。
+ * 1つのマクロは「手順」の並び。手順は「種類（1 バイト）＋ 値（32 ビット）」で、種類の下 4 ビットが動かし方：
+ *   1 = 押して離す（タップ）   2 = 押したままにする   3 = 離す   4 = 待つ（値はミリ秒）
+ * 種類の上 4 ビットは、何を動かすか（版数 8 から）：
+ *   0 = キー（&kp）。値は &kp と同じキーの値（修飾キー込み）
+ *   1 から先 = nkmacro ノードの behaviors に書いた順（マウスのボタン、スクロール、レイヤーなど）。
+ *     値はその behavior の値。値が 2 つある &bt は、下位 16 ビットが 1 つ目、上位 16 ビットが 2 つ目。
+ *     マウスの移動（&mmv）とスクロール（&msc）だけは、押している時間に関係なく、値の分だけ 1 回動かす
+ *     （値は ZMK の MOVE_X / MOVE_Y と同じ詰め方で、ここでは速さではなく動かす量）。
+ * 版数 7 までの手順は上 4 ビットが 0（キー）なので、保存してあるマクロはそのまま使える。
+ *
+ * 手順は、ZMK 本体の「behavior の順番待ち」（behavior_queue）で順に動かす。
  * ZMK 本体のマクロも同じ仕組みで動いている。
  *
  * SPDX-License-Identifier: MIT
@@ -23,6 +28,7 @@
 #include <string.h>
 
 #include <zephyr/device.h>
+#include <zephyr/input/input.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
@@ -45,6 +51,7 @@ LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #define WAIT_MAX 10000 /* 1回の「待つ」の上限（ミリ秒） */
 #define TIME_MAX 1000  /* キーを押している時間・手順の間隔の上限（ミリ秒） */
 
+/* 動かし方（手順の種類の下 4 ビット） */
 enum {
     STEP_NONE = 0,
     STEP_TAP = 1,
@@ -52,6 +59,8 @@ enum {
     STEP_RELEASE = 3,
     STEP_WAIT = 4,
 };
+#define STEP_ACT(type) ((type) & 0x0F)
+#define STEP_KIND(type) ((type) >> 4) /* 何を動かすか（kinds の番号） */
 
 struct mstep {
     uint8_t type;
@@ -82,24 +91,71 @@ static void slot_init(struct mslot *m) {
     m->wait_ms = DEF_WAIT_MS;
 }
 
+/* ---- 手順で動かせるもの ---- */
+
+/* nkmacro に書いた key-press・none・behaviors（使っていない behavior はビルドで省かれるので、参照しておく） */
+#define SELF_NAME DEVICE_DT_NAME(DT_DRV_INST(0))
+#define NONE_NAME DEVICE_DT_NAME(DT_INST_PHANDLE(0, none))
+
+struct mkind {
+    const char *dev;         /* behavior の名前 */
+    bool two_params;         /* 値が 2 つある（&bt） */
+    bool relative;           /* マウスの移動・スクロール（値の分だけ 1 回動かす） */
+    uint16_t x_code, y_code; /* 横・縦の動きとして送る番号（relative のとき） */
+};
+
+#define KIND(node)                                                                                 \
+    {                                                                                              \
+        .dev = DEVICE_DT_NAME(node),                                                               \
+        .two_params = DT_NODE_HAS_COMPAT(node, zmk_behavior_bluetooth),                            \
+        .relative = DT_NODE_HAS_COMPAT(node, zmk_behavior_input_two_axis),                         \
+        .x_code = DT_PROP_OR(node, x_input_code, 0),                                               \
+        .y_code = DT_PROP_OR(node, y_input_code, 0),                                               \
+    },
+#define KIND_AT(node, prop, idx) KIND(DT_PHANDLE_BY_IDX(node, prop, idx))
+
+static const struct mkind kinds[] = {
+    KIND(DT_INST_PHANDLE(0, key_press)) /* 0 番はキー */
+#if DT_INST_NODE_HAS_PROP(0, behaviors)
+    DT_INST_FOREACH_PROP_ELEM(0, behaviors, KIND_AT)
+#endif
+};
+BUILD_ASSERT(ARRAY_SIZE(kinds) <= 16, "nkmacro の behaviors は 15 個まで（種類の上 4 ビットに入る数）");
+
 static bool step_valid(const struct mstep *s) {
-    switch (s->type) {
-    case STEP_TAP:
-    case STEP_PRESS:
-    case STEP_RELEASE:
-        return s->val != 0;
-    case STEP_WAIT:
-        return s->val <= WAIT_MAX;
-    default:
+    int act = STEP_ACT(s->type), kind = STEP_KIND(s->type);
+    if (act == STEP_WAIT) {
+        return kind == 0 && s->val <= WAIT_MAX;
+    }
+    if (act < STEP_TAP || act > STEP_RELEASE || kind >= ARRAY_SIZE(kinds)) {
         return false;
     }
+    if (kinds[kind].relative) {
+        return act == STEP_TAP && s->val != 0;
+    }
+    return kind != 0 || s->val != 0;
 }
 
 /* ---- 実行 ---- */
 
-/* nkmacro に書いた key-press = <&kp>; none = <&none>;（使っていない behavior はビルドで省かれるので、参照しておく） */
-#define KP_NAME DEVICE_DT_NAME(DT_INST_PHANDLE(0, key_press))
-#define NONE_NAME DEVICE_DT_NAME(DT_INST_PHANDLE(0, none))
+/* マウスの移動・スクロールは、順番待ちに自分（nkmacro）を REL_BASE + 動作の番号 で入れ、順番が来たら送る */
+#define REL_BASE 0x10000
+
+static void send_relative(uint32_t kind, uint32_t val) {
+#if IS_ENABLED(CONFIG_INPUT)
+    if (kind >= ARRAY_SIZE(kinds) || !kinds[kind].relative) {
+        return;
+    }
+    const struct device *dev = zmk_behavior_get_binding(kinds[kind].dev);
+    int16_t x = (int16_t)(val >> 16), y = (int16_t)(val & 0xFFFF);
+    if (x) {
+        input_report_rel(dev, kinds[kind].x_code, x, y == 0, K_NO_WAIT);
+    }
+    if (y) {
+        input_report_rel(dev, kinds[kind].y_code, y, true, K_NO_WAIT);
+    }
+#endif
+}
 
 /* i 番目の手順のすぐ後に続く「待つ」の合計 */
 static uint32_t waits_after(const struct mslot *m, int i) {
@@ -110,14 +166,24 @@ static uint32_t waits_after(const struct mslot *m, int i) {
     return w;
 }
 
-static int queue(const struct zmk_behavior_binding_event *ev, const char *dev, uint32_t val,
-                 bool press, uint32_t wait) {
-    struct zmk_behavior_binding b = {.behavior_dev = dev, .param1 = val};
+static int queue(const struct zmk_behavior_binding_event *ev, const char *dev, uint32_t p1,
+                 uint32_t p2, bool press, uint32_t wait) {
+    struct zmk_behavior_binding b = {.behavior_dev = dev, .param1 = p1, .param2 = p2};
     int err = zmk_behavior_queue_add(ev, b, press, wait);
     if (err) {
         LOG_ERR("macro: behavior queue full (%d), rest dropped", err);
     }
     return err;
+}
+
+/* 手順 1 つ分を押す・離す */
+static int queue_step(const struct zmk_behavior_binding_event *ev, const struct mstep *s,
+                      bool press, uint32_t wait) {
+    const struct mkind *k = &kinds[STEP_KIND(s->type)];
+    if (k->two_params) {
+        return queue(ev, k->dev, s->val & 0xFFFF, s->val >> 16, press, wait);
+    }
+    return queue(ev, k->dev, s->val, 0, press, wait);
 }
 
 static int run_slot(int n, struct zmk_behavior_binding_event event) {
@@ -134,25 +200,29 @@ static int run_slot(int n, struct zmk_behavior_binding_event event) {
     for (; i < m->count && m->steps[i].type == STEP_WAIT; i++) {
         lead += m->steps[i].val;
     }
-    if (lead && queue(&event, NONE_NAME, 0, true, lead)) {
+    if (lead && queue(&event, NONE_NAME, 0, 0, true, lead)) {
         return -ENOMEM;
     }
     for (; i < m->count; i++) {
         const struct mstep *s = &m->steps[i];
         uint32_t after = m->wait_ms + waits_after(m, i);
         int err = 0;
-        switch (s->type) {
+        switch (STEP_ACT(s->type)) {
         case STEP_TAP:
-            err = queue(&event, KP_NAME, s->val, true, m->tap_ms);
+            if (kinds[STEP_KIND(s->type)].relative) {
+                err = queue(&event, SELF_NAME, REL_BASE + STEP_KIND(s->type), s->val, true, after);
+                break;
+            }
+            err = queue_step(&event, s, true, m->tap_ms);
             if (!err) {
-                err = queue(&event, KP_NAME, s->val, false, after);
+                err = queue_step(&event, s, false, after);
             }
             break;
         case STEP_PRESS:
-            err = queue(&event, KP_NAME, s->val, true, after);
+            err = queue_step(&event, s, true, after);
             break;
         case STEP_RELEASE:
-            err = queue(&event, KP_NAME, s->val, false, after);
+            err = queue_step(&event, s, false, after);
             break;
         default:
             break; /* 待つ（前の手順に足してある） */
@@ -165,7 +235,11 @@ static int run_slot(int n, struct zmk_behavior_binding_event event) {
 }
 
 static int on_pressed(struct zmk_behavior_binding *binding, struct zmk_behavior_binding_event event) {
-    run_slot(binding->param1, event);
+    if (binding->param1 >= REL_BASE) {
+        send_relative(binding->param1 - REL_BASE, binding->param2);
+    } else {
+        run_slot(binding->param1, event);
+    }
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
@@ -200,20 +274,30 @@ static const struct behavior_driver_api macro_api = {
 #endif
 };
 
+#if CONFIG_NAKANO_MACRO_TEST_PRELOAD
+static int parse_step(const char *t, struct mstep *s);
+#endif
+
 static int macro_init(const struct device *dev) {
     for (int i = 0; i < SLOTS; i++) {
         slot_init(&slots[i]);
     }
 #if CONFIG_NAKANO_MACRO_TEST_PRELOAD
-    /* 試験用（tests/macro）：マクロ1 に「A をタップ、50ms 待つ、Shift を押したまま B をタップ、Shift を離す」 */
+    /* 試験用（tests/macro）：マクロ1 に CONFIG_NAKANO_MACRO_TEST_STEPS の手順（種類:16進の値 をカンマ区切り）を入れる */
+    static char text[] = CONFIG_NAKANO_MACRO_TEST_STEPS;
     struct mslot *m = &slots[0];
-    m->steps[0] = (struct mstep){STEP_WAIT, 20};
-    m->steps[1] = (struct mstep){STEP_TAP, 0x00070004};
-    m->steps[2] = (struct mstep){STEP_WAIT, 50};
-    m->steps[3] = (struct mstep){STEP_PRESS, 0x000700E1};
-    m->steps[4] = (struct mstep){STEP_TAP, 0x00070005};
-    m->steps[5] = (struct mstep){STEP_RELEASE, 0x000700E1};
-    m->count = 6;
+    for (char *t = text, *next; t && m->count < STEPS; t = next) {
+        next = strchr(t, ',');
+        if (next) {
+            *next++ = '\0';
+        }
+        if (parse_step(t, &m->steps[m->count])) {
+            LOG_ERR("macro: bad test step %s", t);
+            m->count = 0;
+            break;
+        }
+        m->count++;
+    }
 #endif
     return 0;
 }
@@ -300,7 +384,7 @@ static int format_slot(int n, char *reply, size_t size) {
 static int parse_step(const char *t, struct mstep *s) {
     char *end;
     unsigned long type = strtoul(t, &end, 10);
-    if (*end != ':') {
+    if (*end != ':' || type > UINT8_MAX) {
         return -EINVAL;
     }
     unsigned long val = strtoul(end + 1, &end, 16);
@@ -330,6 +414,18 @@ int nakano_macro_cmd(char *args, char *reply, size_t size) {
     }
     if (!strcmp(verb, "info")) {
         return snprintf(reply, size, "ok mac info %d %d %d %d", SLOTS, STEPS, NAME_MAX, WAIT_MAX);
+    }
+    if (!strcmp(verb, "kinds")) {
+        /* kinds [開始] → ok mac kinds <behavior の名前> …（番号の順。入りきらなければ最後に +<続き>） */
+        char *t = strtok_r(NULL, " ", &saveptr);
+        int w = snprintf(reply, size, "ok mac kinds");
+        for (int i = t ? MAX(atoi(t), 0) : 0; i < ARRAY_SIZE(kinds); i++) {
+            if (w + 1 + strlen(kinds[i].dev) + 5 >= size) {
+                return w + snprintf(reply + w, size - w, " +%d", i);
+            }
+            w += snprintf(reply + w, size - w, " %s", kinds[i].dev);
+        }
+        return w;
     }
     if (!strcmp(verb, "begin")) {
         memset(staging, 0, sizeof(staging));

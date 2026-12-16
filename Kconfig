@@ -54,6 +54,13 @@ config NAKANO_MACRO_TEST_PRELOAD
     bool "Test only: preload macro 1 at boot"
     default n
 
+config NAKANO_MACRO_TEST_STEPS
+    string "Test only: steps of the preloaded macro 1 (comma separated <type>:<hex value>)"
+    default "4:14,1:70004,4:32,2:700e1,1:70005,3:700e1"
+    depends on NAKANO_MACRO_TEST_PRELOAD
+    help
+      試験用（tests/macro）。既定は「20ms 待つ、A をタップ、50ms 待つ、Shift を押したまま、B をタップ、Shift を離す」。
+
 config NAKANO_HOST_JIS_DEFAULT
     int "Default for host.jis (0 = US host, 1 = JIS host)"
     default 0
