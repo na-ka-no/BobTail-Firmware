@@ -23,7 +23,7 @@ ZMK 本体は書き換えていません。
 
 ## TailTune（設定アプリ）
 
-公開しているページ（https://na-ka-no.github.io/BobTail-Firmware/）を Chrome か Edge で開き、
+公開しているページ（https://na-ka-no.github.io/BobTail-Firmware/ ）を Chrome か Edge で開き、
 USB でも Bluetooth でも接続できます（WebHID）。変更はその場でキーボード（右手）に保存されます。
 つないでいないときも、各タブの内容（ファームの既定値）を見られます。
 
