@@ -211,6 +211,12 @@ static void pcfg_set(int k, int v) {
 
 #endif /* CONFIG_NAKANO_SETTINGS */
 
+/* ---------------- 電池の計算のしかた（電池ドライバから呼ばれる。左右とも） ---------------- */
+int nakano_battery_cfg_mode(void) { return nakano_pcfg_get(NPC_BAT_MODE); }
+int nakano_battery_cfg_min_mv(void) { return nakano_pcfg_get(NPC_BAT_MIN); }
+int nakano_battery_cfg_max_mv(void) { return nakano_pcfg_get(NPC_BAT_MAX); }
+int nakano_battery_cfg_avg(void) { return nakano_pcfg_get(NPC_BAT_AVG); }
+
 /* ---------------- 内部用の behavior「nkcfg」（左右とも定義する。動くのは左手） ---------------- */
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 

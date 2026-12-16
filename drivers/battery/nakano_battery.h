@@ -5,6 +5,8 @@
  */
 #pragma once
 
+#include <stdint.h>
+
 struct nakano_battery_reading {
     int mv;      /* 最後に測った電圧 */
     int avg_mv;  /* 残量の計算に使った平均の電圧 */

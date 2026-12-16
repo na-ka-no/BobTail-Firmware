@@ -21,6 +21,8 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
 
+#include "nakano_battery.h"
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 struct nakano_battery_value {
@@ -41,10 +43,16 @@ struct nakano_battery_value {
  */
 #define HISTORY_MAX 10
 
-__weak int nakano_battery_cfg_mode(void) { return 0; }
-__weak int nakano_battery_cfg_min_mv(void) { return 1950; }
-__weak int nakano_battery_cfg_max_mv(void) { return 2350; }
-__weak int nakano_battery_cfg_avg(void) { return 5; }
+/* 左右とも src/split_cfg.c が定義する（設定アプリの値）。ここに弱い定義（__weak）を置くと、そちらが
+ * 抜けてもビルドが通り、選んだ計算のしかたが効かないことに気づけない（実際にあった）。
+ * 設定モジュールのない構成のときだけ、ここで既定値を決める */
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT) && !IS_ENABLED(CONFIG_NAKANO_SETTINGS)
+int nakano_battery_cfg_mode(void) { return 0; }
+int nakano_battery_cfg_min_mv(void) { return 1950; }
+int nakano_battery_cfg_max_mv(void) { return 2350; }
+int nakano_battery_cfg_avg(void) { return 5; }
+#endif
+
 /* ZMK（PC への Bluetooth の電池残量）に渡す値。既定はこの半分の残量そのまま。
  * 右手では設定モジュールが「左右の少ないほう」「平均」などに置き換える */
 __weak uint8_t nakano_battery_report_pct(uint8_t own_pct) { return own_pct; }
@@ -284,8 +292,6 @@ DEVICE_DT_INST_DEFINE(0, &bvd_init, NULL, &bvd_data, &bvd_cfg, POST_KERNEL,
                       CONFIG_SENSOR_INIT_PRIORITY, &bvd_api);
 
 /* ---- 設定アプリ用（drivers/battery/nakano_battery.h） ---- */
-#include "nakano_battery.h"
-
 int nakano_battery_get(struct nakano_battery_reading *r) {
     const struct device *dev = DEVICE_DT_INST_GET(0);
     struct bvd_data *drv_data = dev->data;

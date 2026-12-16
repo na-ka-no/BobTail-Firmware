@@ -216,6 +216,13 @@
     </div>
   </div>
 
+  <div id="fwOld" class="card preview-banner" hidden>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px"><b>右手のファームを更新してください。</b>いまのファームには、コンボを保存すると、次に電源を入れたときから動かなくなる不具合があります。更新しても、キーマップやコンボなどの設定は消えません。</div>
+      <button class="primary" id="fwOldGo">ファームのタブを開く</button>
+    </div>
+  </div>
+
   <div id="app" hidden>
   <!-- キーマップ（ZMK Studio と同じ仕組みで読み書きする） -->
   <section class="tab active" id="tab-km">
@@ -420,6 +427,7 @@
     <div class="card">
       <h2>コンボ（同時押し）</h2>
       <p class="desc">決めたキーを同時に押すと、別のキー、日本語入力の切り替え、マウスのクリック、レイヤーの切り替え、マクロなどになります。最大 <span id="comboMax">16</span> 個、1つにつきキー 4 個まで。</p>
+      <div id="comboNone" class="note" style="margin:0 0 10px" hidden>いまのファームでは、コンボを変更できません。先に「ファーム」のタブの新しいファームを右手に書き込んでください。</div>
       <table class="combos"><tbody id="comboList"></tbody></table>
       <div class="ctl" style="margin-top:12px">
         <button class="primary" id="comboAdd">コンボを追加</button>
@@ -618,6 +626,7 @@
         <li>コピーが終わると自動で再起動して、ドライブは消えます（「正しく取り外されなかった」と出ることがありますが、問題ありません）。</li>
       </ol>
       <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">設定・キーマップ・ペアリングは、ファームを書き込んでも消えません（設定の初期化のファームを除く）。</p>
+      <p style="font-size:12.5px;color:var(--mut);margin:4px 0 0">電源を入れても動かない（LED も点かない）ときも、同じ手順で書き込めます。設定が原因で起動できなくなっている場合は、新しいファームを書き込むと、設定を残したまま直ることがあります。</p>
     </div>
   </section>
 
@@ -1746,6 +1755,7 @@ C_KBIA_CANCEL｜候補を閉じる
    キーボードの情報（このファームの構成）
    ========================================================================= */
 const PROTOCOL_MIN = 2;
+const PROTOCOL_COMBO_SAVE = 9; // これより前のファームは、コンボを保存すると次の起動で止まる（起動用のメモリが足りなくなる）ので、書き込まない
 const PROTOCOL_STUDIO = 3; // この版数から：キーマップの編集・センサーの見え方（版数 4 から：長押しの判定・画像の明るさ）
 const HID_FILTER = { usagePage: 0xFF4E, usage: 0x01 };
 const REPORT_SIZE = 32;
@@ -1831,6 +1841,7 @@ class Link {
 }
 
 let link = null;
+const comboSafe = () => !link || state.proto >= PROTOCOL_COMBO_SAVE; // コンボを書き込んでも大丈夫なファームか
 const state = { values: {}, combos: [], comboMax: 16, txpwr: null, name: '', proto: 0 };
 
 /* =========================================================================
@@ -2214,6 +2225,7 @@ function setConnected(on) {
   $('status').textContent = on ? `接続中（${state.name}）` : '未接続';
   $('connect').hidden = on; $('disconnect').hidden = !on;
   $('notConnected').hidden = on; $('app').hidden = false;
+  $('fwOld').hidden = !on || comboSafe(); if (!on) $('comboNone').hidden = true;
   if (on) preview.hide(); else preview.show();
   if (on) { // つないだら、選ばれているタブ（はじめはキーマップ）を出す
     const t = document.querySelector('#tabs button.active')?.dataset.tab || 'km';
@@ -2367,8 +2379,9 @@ async function loadCombos() {
 }
 const describeOutput = c => bindLabel({ dev: c.beh, p1: c.p1, p2: c.p2 })?.text ?? `${c.beh} ${c.p1} ${c.p2}`;
 function keyLabelShort(pos) { return (KEY_LABEL[pos] || String(pos)).split('\n')[0]; }
+$('fwOldGo').onclick = () => document.querySelector('#tabs button[data-tab="fw"]').click();
 function renderCombos() {
-  const tb = $('comboList'); tb.innerHTML = '';
+  const tb = $('comboList'), ok = comboSafe(); tb.innerHTML = '';
   const used = state.combos.filter(c => c.used);
   if (!used.length) { tb.innerHTML = '<tr><td style="color:var(--mut)">コンボはありません</td></tr>'; }
   used.forEach(c => {
@@ -2377,10 +2390,10 @@ function renderCombos() {
     tr.innerHTML = `<td class="n">${c.idx + 1}</td><td><b></b> → <span></span><div style="font-size:12px;color:var(--mut)"></div></td><td class="act"><button>編集</button></td>`;
     tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = describeOutput(c);
     tr.querySelector('div').textContent = `${c.timeout} ms ／ レイヤー: ${layers}`;
-    tr.querySelector('button').onclick = () => openCombo(c.idx);
+    tr.querySelector('button').onclick = () => openCombo(c.idx); tr.querySelector('button').disabled = !ok;
     tb.append(tr);
   });
-  $('comboAdd').disabled = used.length >= state.comboMax;
+  $('comboAdd').disabled = !ok || used.length >= state.comboMax; $('comboReset').disabled = !ok; $('comboNone').hidden = ok;
 }
 
 // 編集ダイアログ
@@ -2468,10 +2481,10 @@ $('restoreFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let d; try { d = JSON.parse(await f.text()); } catch { alert('ファイルを読めませんでした'); return; }
   if (d.app !== 'nakano-keyboard-settings') { alert('このアプリのバックアップファイルではありません'); return; }
-  if (!confirm(`${d.keyboard ?? ''}（${d.saved?.slice(0, 10) ?? ''}）の設定に置き換えますか？今のコンボは消えます。`)) return;
+  if (!confirm(`${d.keyboard ?? ''}（${d.saved?.slice(0, 10) ?? ''}）の設定に置き換えますか？${comboSafe() ? '今のコンボは消えます。' : 'コンボは、キーボードのファームが古いため戻しません。'}`)) return;
   for (const [k, v] of Object.entries(d.settings || {})) if (k in state.values) await link.cmd(`set ${k} ${v}`);
   if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
-  for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
+  if (comboSafe()) for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`);
   for (const h of d.holdTaps || []) { const it = ht.items.find(x => x.name === h.name); if (it) await link.cmd(`ht set ${it.i} ${h.term} ${h.quick} ${h.idle} ${h.flavor}`); }
   const lost = []; // 戻せなかったマクロ
   if (mac.available && d.macros) {
@@ -2487,7 +2500,7 @@ $('restoreFile').onchange = async e => {
       if (!r?.startsWith('ok')) lost.push(m.name || `マクロ${m.n}`);
     }
   }
-  for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
+  if (comboSafe()) for (const c of d.combos || []) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
   await loadAll(); toast('戻しました');
   if (lost.length) alert(`次のマクロは、キーボードのファームが古いため戻せませんでした：${lost.join('、')}\n「ファーム」のタブの新しいファームを右手に書き込んでから、もう一度戻してください。`);
 };

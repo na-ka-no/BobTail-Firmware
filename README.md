@@ -71,3 +71,8 @@ TailTune に埋め込んでいる ZMK Studio の公式クライアント（`@zmk
 - hold-tap（&mt / &lt や自分で作るもの）は compatible を `nakano,behavior-hold-tap` にする（キーマップの先頭を参照）。
   `zmk,behavior-hold-tap` が混ざるとビルドエラーで知らせる。
 - ZMK を更新するときは、`config/west.yml` と `.github/workflows/build.yml` の両方を同じコミットにそろえ、`tests/run.sh` を流してから書き込むこと。
+- `src/` の関数では、大きな変数（256 バイトを超えるもの）を `static` にする。起動時などのスタックは小さく、あふれるとファーム全体が止まる。
+  超えるとビルドエラーで知らせる（`CMakeLists.txt`）。
+- 異常終了したときは、止まったままにせず自動で起動し直す（`src/fatal_restart.c`）。起動のたびに 5 回続いたら、電池を使い切らないよう電源を切る。
+- 版数（`src/nakano_cfg.h`）が 8 以下のファームは、コンボを保存すると次の起動から動かなくなる（9 で直した）。
+  TailTune は 8 以下のファームにはコンボを書き込まず、ファームの更新を案内する。すでに動かなくなったものも、9 以降を右手に書き込めば設定を残したまま直る。

@@ -50,6 +50,8 @@ endfunction()
 # 左右とも：電池残量の LED、左右で共通の設定（右手から左手へ送る）
 if(CONFIG_ZMK_SPLIT OR CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE src/split_cfg.c src/boot_led.c)
+  # 異常終了したら、止まったままにせず起動し直す（実機だけ。PC 上の試験では使わない）
+  target_sources_ifdef(CONFIG_SOC_SERIES_NRF52X app PRIVATE src/fatal_restart.c)
 endif()
 
 if(CONFIG_NAKANO_SETTINGS)
@@ -74,4 +76,17 @@ if(CONFIG_NAKANO_CONFIG)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)
   target_sources_ifdef(CONFIG_NAKANO_SLEEP app PRIVATE src/power.c)
   target_sources_ifdef(CONFIG_NAKANO_STUDIO_TUNNEL app PRIVATE src/studio_tunnel.c)
+endif()
+
+# ---------------------------------------------------------------------------
+# スタックの使いすぎをビルドで見つける
+#
+# このモジュールの関数は、起動時の main スレッド（2KB）など、小さなスタックの上で動く。大きな変数を
+# スタックに置くと、あふれてファーム全体が止まる（コンボの読み込みで実際に起きた）。
+# 1 つの関数が 256 バイトより多くスタックに置いたら、ビルドを失敗させる。大きなものは static にする。
+# ---------------------------------------------------------------------------
+if(CONFIG_ARM)
+  file(GLOB nakano_all_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/src/*.c)
+  set_source_files_properties(${nakano_all_sources} TARGET_DIRECTORY app
+    PROPERTIES COMPILE_OPTIONS "-Werror=frame-larger-than=256")
 endif()

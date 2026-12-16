@@ -590,7 +590,10 @@ static int combos_set(const char *name, size_t len, settings_read_cb read_cb, vo
     if (len != sizeof(store)) {
         return 0; /* 形式が違う（古い版など）→ 既定のまま */
     }
-    struct combo_store tmp;
+    /* 700 バイトを超えるので、スタックには置かない（static）。保存データの読み込みは起動時に main スレッドで
+     * 動き、そのスタックは 1〜2KB しかない。以前はここをスタックに置いていたため、コンボを保存すると
+     * 次の起動からスタックがあふれて、ファーム全体が止まっていた */
+    static struct combo_store tmp;
     if (read_cb(cb_arg, &tmp, sizeof(tmp)) != sizeof(tmp) || tmp.version != STORE_VERSION) {
         return 0;
     }

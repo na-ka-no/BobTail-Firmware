@@ -8,8 +8,9 @@
 
 #include <stdint.h>
 
-/* 設定アプリとの取り決めの版数。中身を変えたら上げる */
-#define NAKANO_CFG_PROTOCOL_VERSION 8
+/* 設定アプリとの取り決めの版数。中身を変えたら上げる。
+ * 8 以下のファームは、コンボを保存すると次の起動で止まる（9 で直した）ので、設定アプリは 8 以下にはコンボを書き込まない */
+#define NAKANO_CFG_PROTOCOL_VERSION 9
 
 /* 「送信出力を指定しない（ファームの既定値のまま）」／「まだ適用されていない」を表す値 */
 #define NAKANO_TX_POWER_UNSET 0x7F
