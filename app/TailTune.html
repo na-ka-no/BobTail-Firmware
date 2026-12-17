@@ -86,7 +86,6 @@
   .td-acts button small { color: var(--mut); font-size: 11px; }
   .td-acts button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
   .ko-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
-  .ai-plan li { margin: 4px 0; }
   .share-code { width: 100%; min-height: 80px; font-family: ui-monospace, monospace; font-size: 11.5px; word-break: break-all; }
   dialog.guide { max-width: 560px; width: 94vw; padding: 20px 24px; }
   dialog.guide .gstep { min-height: 170px; }
@@ -232,7 +231,6 @@
     <button data-tab="pwr">節電</button>
     <button data-tab="fw">ファーム</button>
     <button data-tab="misc">保存・共有</button>
-    <button data-tab="ai">AI に頼む</button>
   </nav>
 </header>
 
@@ -725,28 +723,6 @@
       <button class="danger" id="defaults">設定を既定に戻す</button>
     </div>
     </section>
-
-  <!-- AI に頼む -->
-  <section class="tab" id="tab-ai">
-    <div class="card">
-      <h2>AI に頼む（試作）</h2>
-      <p class="desc">やりたいことを普通の言葉で書くと、AI（Anthropic の Claude）が設定の変え方を考えます。変える前に一覧で見せるので、確かめてから「適用する」を押してください。適用したあとも「元に戻す」で戻せます。</p>
-      <div class="row"><label class="name">API キー</label>
-        <div class="ctl"><input type="password" id="aiKey" placeholder="sk-ant-..." style="width:280px" autocomplete="off"><label class="switch"><input type="checkbox" id="aiRemember"> このブラウザに覚えておく</label></div>
-        <div class="help">Anthropic の API キー（console.anthropic.com で作れます）。使った分の料金はそのキーの持ち主にかかります。キーはこのページからキーボードの設定と一緒に Anthropic にだけ送られ、ほかには送りません。覚えておくと、このブラウザに保存されます（共用の PC では覚えさせないでください）。</div></div>
-      <div class="row"><label class="name">モデル</label>
-        <div class="ctl"><select id="aiModel"><option value="claude-sonnet-5-5">Claude Sonnet 5.5（ふつう）</option><option value="claude-haiku-5-5">Claude Haiku 5.5（速くて安い）</option><option value="claude-opus-5-5">Claude Opus 5.5（かしこい・高い）</option></select></div></div>
-      <textarea id="aiAsk" class="share-code" style="font-family:inherit;font-size:14px" placeholder="例：ポインタをもう少し速くして。一番下のレイヤーの右下のキーをコピー（Ctrl + C）にして。"></textarea>
-      <div class="ctl"><button class="primary" id="aiSend">AI に聞く</button><span class="val" id="aiStatus"></span></div>
-    </div>
-    <div class="card" id="aiPlanCard" hidden>
-      <h2>AI の提案</h2>
-      <p id="aiExplain" class="desc"></p>
-      <ol id="aiPlan" class="ai-plan"></ol>
-      <div class="ctl"><button class="primary" id="aiApply">チェックしたものを適用する</button><button id="aiCancel">やめる</button></div>
-      <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">キーマップの変更は「保存する」を押すまでキーボードに残りません（キーマップのタブ）。</p>
-    </div>
-  </section>
   </div>
   <!-- ファーム -->
   <section class="tab" id="tab-fw">
@@ -3836,7 +3812,7 @@ const preview = {
 
 /* =========================================================================
    版数 11 から：元に戻す・ライブ表示・よく使うキー・小窓・キーごとの長押し・精密モード・
-   タップダンス・キーの置き換え・まとめてバックアップと共有コード・最初の設定ガイド・AI に頼む
+   タップダンス・キーの置き換え・まとめてバックアップと共有コード・最初の設定ガイド
    ========================================================================= */
 const PROTOCOL_V11 = 11;
 const v11 = () => !!link && state.proto >= PROTOCOL_V11;
@@ -4235,7 +4211,6 @@ const ko = {
     td.list = []; ko.rules = []; state.htk = new Map(); hist.clear(); view.stop();
     rawShow();
     td.render(); ko.render(); renderHtkList(); spk.close(); $('kmView').hidden = true;
-    $('aiPlanCard').hidden = true;
   };
 }
 
@@ -4464,108 +4439,6 @@ $('guideSkip').onclick = () => guide.done();
 $('guideBack').onclick = () => { guide.step = Math.max(0, guide.step - 1); guide.render(); };
 $('guideNext').onclick = () => { if (guide.step < 3) { guide.step++; guide.render(); } else guide.apply(); };
 
-// ---- AI に頼む（Anthropic の Messages API をブラウザから直接呼ぶ） ----
-const ai = {
-  plan: [],
-  keyGet() { try { return localStorage.getItem('tt.ai.key') || ''; } catch { return ''; } },
-  context() {
-    const lines = ['## 設定（キー=いまの値 / 意味 / 範囲）'];
-    for (const [k, v] of Object.entries(state.values)) {
-      const el = document.querySelector(`[data-key="${k}"]`), rng = el && el.min !== undefined && el.min !== '' ? ` / ${el.min}〜${el.max}` : '';
-      lines.push(`${k}=${v} / ${settingName(k)}${rng}`);
-    }
-    if (km.keymap) {
-      const keys = km.keys();
-      lines.push('', '## キーの位置（番号: 横 縦。1 キー = 100、左上が 0 0）', keys.map((k, i) => `${i}:${k.x} ${k.y}`).join(', '));
-      lines.push('', '## キーマップ（レイヤーの番号は並び順。番号: 割り当て）');
-      km.keymap.layers.forEach((l, i) => lines.push(`### レイヤー ${i}「${l.name || 'レイヤー' + l.id}」(id ${l.id})`, l.bindings.map((b, pos) => `${pos}: ${(km.label(b).text ?? km.label(b).main) || '—'}`).join(' | ')));
-    }
-    lines.push('', `PC の配列：${state.values['host.jis'] ? 'JIS' : 'US'}`);
-    return lines.join('\n');
-  },
-  system() {
-    return `あなたは自作キーボード（BobTail Firmware、ZMK ベース）の設定アプリ TailTune の中の助手です。利用者の頼みを、キーボードの設定の変更に置き換えます。
-答えは JSON だけを返します（前後に文章を書かない）。形：
-{"explanation":"日本語で、何をどう変えるかの短い説明","actions":[ ... ]}
-actions の要素は次のどれか：
-- {"type":"set","key":"設定のキー","value":数,"why":"理由"}  … 設定を変える（範囲の中の値。tb.scr_modes などビットで表す設定は、今の値をもとに計算する）
-- {"type":"bind","layer":レイヤーの番号(並び順),"pos":キーの番号,"zmk":"ZMK の書き方","why":"理由"}  … キーの割り当てを変える
-   ZMK の書き方の例：kp A / kp LC(C)（Ctrl+C）/ kp LG(V) / kp LANG1 / kp LANG2 / kp C_VOL_UP / mo 1 / tog 2 / to 0 / sl 1 / mt LSHIFT A / lt 1 SPACE / mkp LCLK / mkp RCLK / trans / none
-- {"type":"htk","pos":キーの番号,"ms":ミリ秒(0 で取り消し),"why":"理由"}  … 長押しのあるキー（mt / lt）だけ、長押しとみなす時間を変える
-頼みが設定で実現できないとき、わからないときは actions を空にして、explanation で理由と、利用者がアプリで何をすればよいかを説明します。
-頼まれていない変更はしません。「右下のキー」などは、キーの位置の座標から判断します。左手と右手は x の値で分かれます。`;
-  },
-  async send() {
-    const key = $('aiKey').value.trim(), ask = $('aiAsk').value.trim();
-    if (!link) { alert('キーボードにつないでから使ってください。'); return; }
-    if (!key) { alert('API キーを入れてください。'); return; }
-    if (!ask) return;
-    try { if ($('aiRemember').checked) localStorage.setItem('tt.ai.key', key); else localStorage.removeItem('tt.ai.key'); } catch {}
-    $('aiSend').disabled = true; $('aiStatus').textContent = 'AI が考えています…';
-    try {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: $('aiModel').value, max_tokens: 2000, system: this.system(), messages: [{ role: 'user', content: `${this.context()}\n\n## 頼み\n${ask}` }] }),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j?.error?.message || `HTTP ${res.status}`);
-      const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-      const s = text.indexOf('{'), e = text.lastIndexOf('}'); if (s < 0 || e < 0) throw new Error('答えを読めませんでした');
-      this.show(JSON.parse(text.slice(s, e + 1)));
-      $('aiStatus').textContent = '';
-    } catch (err) { $('aiStatus').textContent = `うまくいきませんでした：${err.message}`; }
-    finally { $('aiSend').disabled = false; }
-  },
-  // 提案を、実際に変える内容（適用できるか・前と後）に直す
-  resolve(a) {
-    if (a.type === 'set') {
-      if (!(a.key in state.values)) return { ok: false, text: `設定「${a.key}」はこのキーボードにありません` };
-      const el = document.querySelector(`[data-key="${a.key}"]`), v = Math.round(Number(a.value));
-      if (Number.isNaN(v) || (el && el.min !== '' && (v < Number(el.min) || v > Number(el.max)))) return { ok: false, text: `${settingName(a.key)}：値 ${a.value} は範囲の外です` };
-      return { ok: true, text: `${settingName(a.key)}：${state.values[a.key]} → ${v}`, run: () => setValue(a.key, v) };
-    }
-    if (a.type === 'bind') {
-      const L = km.keymap?.layers[a.layer], cur = L?.bindings[a.pos]; if (!cur) return { ok: false, text: `レイヤー ${a.layer} のキー ${a.pos} はありません` };
-      const b = zmkBind(String(a.zmk || '').trim().replace(/^&/, '').split(/\s+/)), id = b ? km.idOf(b.dev) : -1;
-      if (!b || id < 0) return { ok: false, text: `「${a.zmk}」はこのキーボードで使えない書き方です` };
-      const nb = isPtr(b.dev) ? { behaviorId: id, param1: ptrWith(b.p1, ptrSpec(b.dev, 'key')[0]), param2: 0 } : { behaviorId: id, param1: b.p1, param2: b.p2 };
-      const name = L.name || `レイヤー${L.id}`;
-      return { ok: true, text: `${name}のキー ${a.pos}：${km.label(cur).text ?? km.label(cur).main} → ${km.label(nb).text ?? km.label(nb).main}`, run: async () => { km.layer = a.layer; km.sel = a.pos; await km.setBinding(nb); } };
-    }
-    if (a.type === 'htk') {
-      if (!v11()) return { ok: false, text: 'キーごとの長押しの時間は、新しいファームで使えます' };
-      const ms = Math.round(Number(a.ms)); if (Number.isNaN(ms) || (ms && (ms < 10 || ms > 2000))) return { ok: false, text: `長押しの時間 ${a.ms} は範囲の外です` };
-      return { ok: true, text: `キー ${a.pos} の長押しの時間：${state.htk.get(a.pos) ?? '全体の時間'} → ${ms || '全体の時間'}${ms ? ' ミリ秒' : ''}`, run: () => setHtk(a.pos, ms) };
-    }
-    return { ok: false, text: `わからない提案（${a.type}）` };
-  },
-  show(r) {
-    this.plan = (r.actions || []).map(a => ({ a, ...this.resolve(a) }));
-    $('aiPlanCard').hidden = false; $('aiExplain').textContent = r.explanation || '';
-    const ol = $('aiPlan'); ol.innerHTML = '';
-    this.plan.forEach((p, i) => {
-      const li = document.createElement('li'), l = document.createElement('label');
-      const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: p.ok, disabled: !p.ok }); c.dataset.i = i;
-      l.append(c, ` ${p.text}`); li.append(l);
-      if (p.a.why) li.append(Object.assign(document.createElement('div'), { textContent: p.a.why, style: 'font-size:12.5px;color:var(--mut);margin-left:22px' }));
-      ol.append(li);
-    });
-    $('aiApply').disabled = !this.plan.some(p => p.ok);
-    if (!this.plan.length) ol.append(Object.assign(document.createElement('li'), { textContent: '変える内容はありません。', style: 'list-style:none;color:var(--mut)' }));
-  },
-  async apply() {
-    const todo = [...$('aiPlan').querySelectorAll('input:checked')].map(c => this.plan[Number(c.dataset.i)]);
-    $('aiApply').disabled = true;
-    for (const p of todo) { try { await p.run(); } catch (e) { toast(`できませんでした：${p.text}`); } }
-    $('aiPlanCard').hidden = true; toast(`${todo.length} 個を適用しました。戻すときは「元に戻す」を押してください`, 3500);
-    if (km.keymap) { km.sel = -1; km.render(); }
-  },
-};
-$('aiKey').value = ai.keyGet(); $('aiRemember').checked = !!ai.keyGet();
-$('aiSend').onclick = () => ai.send();
-$('aiApply').onclick = () => ai.apply();
-$('aiCancel').onclick = () => { $('aiPlanCard').hidden = true; };
 
 /* =========================================================================
    キーマップの印刷（すべてのレイヤー・エンコーダー・コンボ・マクロ。印刷の画面で PDF にもできる）
