@@ -7,6 +7,9 @@
  *   heat <レイヤー> <開始>       ok heat <レイヤー> <開始> <回数（16進）> …（入りきらなければ最後に +<続き>）
  *   heat clr                    回数を 0 に戻す
  *
+ * 押しているキーには、押してから LATCH_MS（150ms）以内のキーも含める。設定アプリは一定の間隔で live を
+ * 読むので、それより短いタップ（タップと長押しで動作が変わるキーを軽くたたいたときなど）を見落とさないように。
+ *
  * 回数は、キーを押したときに一番上にあったレイヤーごとに数える。数えるのはキーボードの電源が入っている間だけ
  * （フラッシュには書かない。書き込みの回数に上限があるため）。65535 で止まる。
  * 左手のキーも、右手（central）に届いたところで数える。
@@ -37,7 +40,10 @@ LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #define LAYERS ZMK_KEYMAP_LAYERS_LEN
 #define WORDS ((KEYS + 31) / 32)
 
+#define LATCH_MS 150
+
 static uint32_t down[WORDS];
+static uint32_t pressed_at[KEYS]; /* 最後に押した時刻（ms。0 = まだ押していない） */
 static uint16_t counts[LAYERS][KEYS];
 
 static int live_listener(const zmk_event_t *eh) {
@@ -48,6 +54,7 @@ static int live_listener(const zmk_event_t *eh) {
     uint32_t bit = BIT(ev->position % 32);
     if (ev->state) {
         down[ev->position / 32] |= bit;
+        pressed_at[ev->position] = k_uptime_get_32() | 1;
         int layer = zmk_keymap_highest_layer_active();
         if (layer >= 0 && layer < LAYERS && counts[layer][ev->position] < UINT16_MAX) {
             counts[layer][ev->position]++;
@@ -71,11 +78,19 @@ int nakano_live_cmd(const char *cmd, char *reply, size_t size) {
         }
         int w = snprintf(reply, size, "ok live %d %x ", (int)zmk_keymap_highest_layer_active(),
                          active);
-        /* 押しているキー：上の番号から 16 進で書く（先頭の 0 は省く） */
+        /* 押しているキー（離していても、押してから LATCH_MS 以内なら押していることにする） */
+        uint32_t shown[WORDS], now = k_uptime_get_32();
+        memcpy(shown, down, sizeof(shown));
+        for (int i = 0; i < KEYS; i++) {
+            if (pressed_at[i] && now - pressed_at[i] < LATCH_MS) {
+                shown[i / 32] |= BIT(i % 32);
+            }
+        }
+        /* 上の番号から 16 進で書く（先頭の 0 は省く） */
         bool started = false;
         for (int n = (KEYS + 3) / 4 - 1; n >= 0 && w + 2 < (int)size; n--) {
             int pos = n * 4;
-            unsigned nib = (down[pos / 32] >> (pos % 32)) & 0xF;
+            unsigned nib = (shown[pos / 32] >> (pos % 32)) & 0xF;
             if (nib || started || n == 0) {
                 reply[w++] = "0123456789abcdef"[nib];
                 started = true;
