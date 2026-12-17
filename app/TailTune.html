@@ -26,9 +26,9 @@
   nav { max-width: 1180px; margin: 0 auto; padding: 0 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; }
   nav button { border: 0; background: none; padding: 10px 9px; font: inherit; color: var(--mut); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
   nav button.active { color: var(--fg); border-bottom-color: var(--acc); font-weight: 600; }
-  nav .tab-grp { align-self: center; font-size: 11px; color: var(--mut); padding: 2px 4px 0 10px; margin-left: 4px; border-left: 1px solid var(--line); white-space: nowrap; letter-spacing: .02em; }
   nav .tab-g { display: flex; flex-wrap: nowrap; }
-  nav .tab-g:first-child .tab-grp { border-left: 0; margin-left: 0; padding-left: 0; }
+  nav .tab-g + .tab-g { border-left: 1px solid var(--line); margin: 8px 0 8px 6px; padding-left: 6px; }
+  nav .tab-g + .tab-g button { margin-top: -8px; margin-bottom: -8px; }
   main { max-width: 920px; margin: 0 auto; padding: 20px; }
   .tab { display: none; } .tab.active { display: block; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
@@ -259,7 +259,6 @@
   </div>
   <nav id="tabs">
     <span class="tab-g">
-      <span class="tab-grp" title="キーの割り当てと、キーで動かすもの">キー</span>
       <button data-tab="km" class="active">キーマップ</button>
       <button data-tab="tb">トラックボール</button>
       <button data-tab="combo">コンボ</button>
@@ -268,14 +267,12 @@
       <button data-tab="ht">長押し</button>
     </span>
     <span class="tab-g">
-      <span class="tab-grp" title="PC とのつなぎ方と、キーボード本体">PC・本体</span>
       <button data-tab="host">入力・Mac</button>
       <button data-tab="bt">Bluetooth</button>
       <button data-tab="bat">電池</button>
       <button data-tab="pwr">節電</button>
     </span>
     <span class="tab-g">
-      <span class="tab-grp" title="設定の保存・共有と、ファームの更新">保存・更新</span>
       <button data-tab="misc">保存・共有</button>
       <button data-tab="fw">ファーム</button>
     </span>
