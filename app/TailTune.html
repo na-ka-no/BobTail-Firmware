@@ -83,6 +83,8 @@
   .td-row { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .td-acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .bm-row { flex-wrap: wrap; }
+  #flashMsg.ok { border-color: #2e9d5b; color: #1f7a45; background: #eefaf2; font-weight: 600; }
+  #flashMsg.ng { border-color: var(--ng); color: var(--ng); }
   .practice { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; background: var(--key); }
   .pr-target { font-size: 30px; font-weight: 700; text-align: center; padding: 10px 0 2px; }
   .pr-target small { display: block; font-size: 13px; font-weight: 400; color: var(--mut); }
@@ -265,6 +267,11 @@
   </nav>
 </header>
 
+<dialog id="flashDoneDlg" class="guide">
+  <h2 style="margin-top:0" id="flashDoneTitle">書き込みが完了しました</h2>
+  <p id="flashDoneText" style="font-size:14px;line-height:1.8"></p>
+  <div class="ctl" style="justify-content:flex-end"><button class="primary" id="flashDoneOk">OK</button></div>
+</dialog>
 <dialog id="diffDlg" class="guide diff">
   <h2 style="margin-top:0" id="diffTitle">入れる前に確かめる</h2>
   <p class="desc" id="diffSum"></p>
@@ -4583,29 +4590,43 @@ document.addEventListener('keydown', e => { if (practice.on && $('tab-km').class
 
 // ---- ブラウザから書き込む（試作）：書き込みモードのドライブ（UF2）に、ファイルを書く ----
 async function flashUf2(f) {
-  const msg = t => { $('flashMsg').hidden = false; $('flashMsg').textContent = t; };
+  const msg = (t, cls) => { const el = $('flashMsg'); el.hidden = false; el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  const done = (title, text) => { $('flashDoneTitle').textContent = title; $('flashDoneText').textContent = text; $('flashDoneDlg').showModal(); };
   if (!window.showDirectoryPicker) { alert('このブラウザでは使えません。パソコンの Chrome か Edge で開いてください。'); return; }
   if (!confirm(`「${f.label}」（${f.name}）を書き込みます。\n書き込む側の XIAO のリセットボタンを 2 回押して、ドライブが出ている状態にしてから進んでください。\n次の画面で、そのドライブを選びます。`)) return;
   let dir;
   try { dir = await window.showDirectoryPicker({ id: 'uf2drive', mode: 'readwrite' }); }
-  catch (e) { if (e.name !== 'AbortError') msg(`ドライブを開けませんでした（${e.message}）。ダウンロードしてコピーしてください。`); return; }
+  catch (e) { if (e.name !== 'AbortError') msg(`ドライブを開けませんでした（${e.message}）。ダウンロードしてコピーしてください。`, 'ng'); return; }
   let info = '';
   try { info = await (await (await dir.getFileHandle('INFO_UF2.TXT')).getFile()).text(); }
-  catch { msg('選んだ場所に INFO_UF2.TXT がありません。書き込みモードのドライブ（XIAO-SENSE など）を選んでください。書き込んでいません。'); return; }
+  catch { msg('選んだ場所に INFO_UF2.TXT がありません。書き込みモードのドライブ（XIAO-SENSE など）を選んでください。書き込んでいません。', 'ng'); return; }
   const board = (info.match(/Board-ID:\s*(.+)/) || [])[1]?.trim() || '';
   if (!/nrf52840/i.test(info) && !confirm(`このドライブは nRF52840 のボードではないかもしれません（${board || '不明'}）。それでも書き込みますか？`)) return;
   const bin = atob(f.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  msg(`書き込んでいます…（${board || 'ボード'}）`);
-  let wrote = false;
+  msg(`「${f.label}」を書き込んでいます…（${board || 'ボード'}）。終わるまで USB を抜かないでください。`);
+  let wrote = false, err = null;
   try {
     const w = await (await dir.getFileHandle(f.name, { create: true })).createWritable();
     await w.write(u8); wrote = true; await w.close();
-    msg(`書き込みました（${Math.round(u8.length / 1024)} KB）。キーボードが再起動して、ドライブが消えれば完了です。`);
-  } catch (e) {
-    // 書き終わった直後にボードが再起動してドライブが消えると、閉じるところで失敗することがある
-    msg(wrote ? `データは送りました。ドライブが消えてキーボードが動いていれば完了です（最後の確認でエラー：${e.message}）。` : `書き込めませんでした（${e.message}）。ダウンロードしてコピーしてください。`);
+  } catch (e) { err = e; } // 書き終わった直後にボードが再起動してドライブが消えると、閉じるところで失敗することがある
+  if (!wrote) { msg(`書き込めませんでした（${err?.message}）。ダウンロードしてコピーしてください。`, 'ng'); return; }
+  // 書き込み用のプログラムは、受け取り終えるとキーボードを再起動し、ドライブが消える。ドライブが消えたら完了とみなす
+  msg(`データを送りました（${Math.round(u8.length / 1024)} KB）。キーボードの再起動を待っています…`);
+  let gone = false;
+  for (let i = 0; i < 30 && !gone; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    try { await dir.getFileHandle('INFO_UF2.TXT'); } catch { gone = true; }
+  }
+  const when = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+  if (gone) {
+    msg(`${when}　「${f.label}」の書き込みが完了しました。キーボードは再起動しました。`, 'ok');
+    done('書き込みが完了しました', `「${f.label}」（${f.name}、${Math.round(u8.length / 1024)} KB）を書き込み、キーボードが再起動しました。${f.label === '右手' ? '設定を変えるときは「キーボードに接続」を押してください。' : ''}${f.label === '設定の初期化' ? '続けて、右手（または左手）のファームを書き込んでください。' : ''}`);
+  } else {
+    msg(`${when}　データは送りましたが、15 秒たってもドライブが残っています。キーボードが動いていなければ、ドライブにファイルがあるか確かめ、もう一度書き込んでください。`, 'ng');
+    done('再起動を確かめられませんでした', `データは送りましたが、ドライブが消えませんでした。キーボードが動いていれば問題ありません。動いていなければ、もう一度書き込むか、ダウンロードしてコピーしてください。`);
   }
 }
+$('flashDoneOk').onclick = () => $('flashDoneDlg').close();
 
 // ---- 更新履歴・ファームの版の表示 ----
 // fw = ファーム（キーボードに書き込むと使える）、app = この設定アプリ（ページを開き直すと使える）
