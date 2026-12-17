@@ -102,6 +102,7 @@ struct active_hold_tap {
     int64_t timestamp;
     enum status status;
     const struct behavior_hold_tap_config *config;
+    int32_t term; /* このキーの長押しの時間（キーごとの設定があればそれ、なければ config の値） */
     struct k_work_delayable work;
     bool work_is_cancelled;
 
@@ -642,6 +643,7 @@ static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
     }
 
     LOG_DBG("%d new undecided hold_tap", event.position);
+    hold_tap->term = nakano_htk_term(event.position, cfg->tapping_term_ms);
     undecided_hold_tap = hold_tap;
 
     if (is_quick_tap(hold_tap)) {
@@ -652,7 +654,7 @@ static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
 
     // if this behavior was queued we have to adjust the timer to only
     // wait for the remaining time.
-    int32_t tapping_term_ms_left = (hold_tap->timestamp + cfg->tapping_term_ms) - k_uptime_get();
+    int32_t tapping_term_ms_left = (hold_tap->timestamp + hold_tap->term) - k_uptime_get();
     k_work_schedule(&hold_tap->work, K_MSEC(tapping_term_ms_left));
 
     return ZMK_BEHAVIOR_OPAQUE;
@@ -669,7 +671,7 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
     // If these events were queued, the timer event may be queued too late or not at all.
     // We insert a timer event before the TH_KEY_UP event to verify.
     int work_cancel_result = k_work_cancel_delayable(&hold_tap->work);
-    if (event.timestamp > (hold_tap->timestamp + hold_tap->config->tapping_term_ms)) {
+    if (event.timestamp > (hold_tap->timestamp + hold_tap->term)) {
         decide_hold_tap(hold_tap, HT_TIMER_EVENT);
     }
 
@@ -776,7 +778,7 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
     // We make a timer decision before the other key events are handled if the timer would
     // have run out.
     if (ev->timestamp >
-        (undecided_hold_tap->timestamp + undecided_hold_tap->config->tapping_term_ms)) {
+        (undecided_hold_tap->timestamp + undecided_hold_tap->term)) {
         decide_hold_tap(undecided_hold_tap, HT_TIMER_EVENT);
     }
 
@@ -1025,6 +1027,87 @@ static int ht_test_override(void) {
 SYS_INIT(ht_test_override, APPLICATION, 99);
 #endif
 
+
+/* ---- キーごとの長押しの時間（TailTune のキーマップのタブ。版数 11 から） ----
+ *   htk                       ok htk <キーの番号>:<ミリ秒> …（設定してあるものだけ）
+ *   htk set <キーの番号> <ミリ秒>   0 で取り消し（そのキーの hold-tap の時間に戻る）
+ * 保存：nakano/htk（まとめて 1 つ）
+ */
+#define HTK_MAX 16
+struct htk_entry {
+    uint8_t pos;
+    uint8_t pad;
+    uint16_t ms; /* 0 = 使っていない */
+} __packed;
+static struct htk_entry htk[HTK_MAX];
+
+int32_t nakano_htk_term(int32_t position, int32_t def) {
+    for (int i = 0; i < HTK_MAX; i++) {
+        if (htk[i].ms && htk[i].pos == position) {
+            return htk[i].ms;
+        }
+    }
+    return def;
+}
+
+#if IS_ENABLED(CONFIG_SETTINGS)
+static int htk_settings_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
+    if (len == sizeof(htk)) {
+        if (read_cb(cb_arg, htk, sizeof(htk)) != sizeof(htk)) {
+            memset(htk, 0, sizeof(htk));
+        }
+    }
+    return 0;
+}
+SETTINGS_STATIC_HANDLER_DEFINE(nakano_htk, "nakano/htk", NULL, htk_settings_set, NULL, NULL);
+#endif
+
+int nakano_htk_cmd(const char *args, char *reply, size_t size) {
+    if (!*args) {
+        int w = snprintf(reply, size, "ok htk");
+        for (int i = 0; i < HTK_MAX && w + 10 < (int)size; i++) {
+            if (htk[i].ms) {
+                w += snprintf(reply + w, size - w, " %d:%d", htk[i].pos, htk[i].ms);
+            }
+        }
+        return 0;
+    }
+    int pos = -1, ms = -1;
+    if (sscanf(args, "set %d %d", &pos, &ms) != 2 || pos < 0 || pos > 255 ||
+        (ms != 0 && (ms < NAKANO_HT_TERM_MIN || ms > NAKANO_HT_TERM_MAX))) {
+        snprintf(reply, size, "err htk syntax");
+        return 0;
+    }
+    int slot = -1;
+    for (int i = 0; i < HTK_MAX; i++) {
+        if (htk[i].ms && htk[i].pos == pos) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0 && ms) {
+        for (int i = 0; i < HTK_MAX; i++) {
+            if (!htk[i].ms) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            snprintf(reply, size, "err htk full");
+            return 0;
+        }
+    }
+    if (slot >= 0) {
+        htk[slot].pos = pos;
+        htk[slot].ms = ms;
+#if IS_ENABLED(CONFIG_SETTINGS)
+        settings_save_one("nakano/htk", htk, sizeof(htk));
+#endif
+    }
+    snprintf(reply, size, "ok htk set %d %d", pos, ms);
+    return 0;
+}
+
 #else /* DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) */
 
 #include "hold_tap_rt.h"
@@ -1036,6 +1119,10 @@ int nakano_ht_get(int i, struct nakano_ht_params *now, struct nakano_ht_params *
 }
 int nakano_ht_set(int i, const struct nakano_ht_params *p) { return -EINVAL; }
 void nakano_ht_reset_all(void) {}
+int nakano_htk_cmd(const char *args, char *reply, size_t size) {
+    snprintf(reply, size, "err htk none");
+    return 0;
+}
 
 
 #endif /* DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) */

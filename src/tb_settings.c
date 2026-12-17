@@ -22,6 +22,7 @@
 #include <drivers/input_processor.h>
 
 #include "cfg_settings.h"
+#include <zmk/keymap.h>
 
 #if DT_NODE_EXISTS(DT_NODELABEL(trackball)) && DT_NODE_HAS_COMPAT(DT_NODELABEL(trackball), nakano_pmw3610)
 #include <pmw3610_runtime.h>
@@ -85,6 +86,15 @@ static int ip_handle_event(const struct device *dev, struct input_event *event, 
     case INPUT_REL_Y: {
         int32_t speed = nakano_setting_get(NS_TB_SPEED);
         int32_t accel = nakano_setting_get(NS_TB_ACCEL);
+        /* 精密モード：決めたレイヤーがオンの間は遅くする（加速もかけない） */
+        int32_t prec = nakano_setting_get(NS_TB_PREC_LAYERS);
+        for (int i = 0; prec && i < 16; i++) { /* ビットはレイヤーの ID（スクロールのレイヤーと同じ） */
+            if ((prec & BIT(i)) && zmk_keymap_layer_active(i)) {
+                speed = speed * nakano_setting_get(NS_TB_PREC_PCT) / 100;
+                accel = 0;
+                break;
+            }
+        }
         if (speed == 100 && accel == 0) {
             break; /* 変更なし */
         }

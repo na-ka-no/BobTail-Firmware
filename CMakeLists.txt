@@ -57,10 +57,12 @@ endif()
 if(CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE
     src/cfg_settings.c
+    src/key_override.c
     src/jis.c
     src/tb_settings.c
     src/enc_behavior.c
     src/macro_rt.c
+    src/tap_dance_rt.c
   )
   set(NAKANO_SRC_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE INTERNAL "")
   cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_sources)
@@ -72,6 +74,7 @@ if(CONFIG_NAKANO_CONFIG)
     src/cfg_channel.c
     src/tb_view.c
     src/bt_profiles.c
+    src/live.c
   )
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_USB app PRIVATE src/cfg_hid_usb.c)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)

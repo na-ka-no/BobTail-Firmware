@@ -166,6 +166,19 @@
         };
 
         /*
+         * タップダンス（src/tap_dance_rt.c）。押した回数・長押しで動作が変わるキー。
+         * 中身は設定アプリの「タップダンス」で決め、キーマップでは &nktd <番号> で使う。
+         * behaviors の並び順は中身と一緒に保存されるので、足すときは最後に足す。
+         */
+        nktd: nktd {
+            compatible = "nakano,behavior-tap-dance";
+            #binding-cells = <1>;
+            key-press = <&kp>;
+            behaviors = <&mo &tog &to &sl &sk &mkp &kt &bt &out &caps_word>;
+            display-name = "タップダンス";
+        };
+
+        /*
          * 右手から左手へ設定（電池の計算のしかた・起動時の LED）を渡すための内部用の behavior。
          * キーマップには置かない。左右の間で送れる名前は 8 文字までなので短い名前にしている。
          */

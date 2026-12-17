@@ -31,6 +31,7 @@
 
 #include "cfg_settings.h"
 #include "jis_table.h"
+#include "key_override.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -53,7 +54,11 @@ static bool toggle_alt;
 
 static int jis_listener(const zmk_event_t *eh) {
     struct zmk_keycode_state_changed *ev = as_zmk_keycode_state_changed(eh);
-    if (ev == NULL || ev->usage_page != HID_USAGE_KEY || ev->keycode > 0xFF) {
+    if (ev == NULL) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    nakano_ko_apply(ev); /* キーの置き換え（key_override.c）を先にする */
+    if (ev->usage_page != HID_USAGE_KEY || ev->keycode > 0xFF) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
@@ -78,7 +83,8 @@ static int jis_listener(const zmk_event_t *eh) {
             return ZMK_EV_EVENT_BUBBLE;
         }
 
-        bool explicit_shift = (zmk_hid_get_explicit_mods() & SHIFT_MASK) != 0;
+        /* キーの置き換えで隠している修飾キーは、押していない扱い */
+        bool explicit_shift = (zmk_hid_get_explicit_mods() & ~nakano_ko_masked_mods() & SHIFT_MASK) != 0;
         bool implicit_shift = (ev->implicit_modifiers & SHIFT_MASK) != 0;
         bool shift = explicit_shift || implicit_shift;
 

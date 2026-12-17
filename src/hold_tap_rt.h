@@ -26,3 +26,6 @@ int nakano_ht_get(int i, struct nakano_ht_params *now, struct nakano_ht_params *
 int nakano_ht_set(int i, const struct nakano_ht_params *p);
 /* すべてキーマップの既定値に戻す */
 void nakano_ht_reset_all(void);
+/* キーごとの長押しの時間（htk 命令）。position にキーごとの設定がなければ def を返す */
+int32_t nakano_htk_term(int32_t position, int32_t def);
+int nakano_htk_cmd(const char *args, char *reply, size_t size);

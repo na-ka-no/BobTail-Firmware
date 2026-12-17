@@ -28,6 +28,10 @@
  *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない割り当て用。マウスの移動・スクロール、
  *                               F13〜F24 やかな・英数など番号が 0x68〜0xDF のキー）
  *   btp ...                     Bluetooth の接続先の状態・切り替え・登録の削除・メモ（bt_profiles.c）（版数 10 から）
+ *   live / heat ...             押しているキー・レイヤー、押した回数（live.c）（版数 11 から）
+ *   td ...                      タップダンス（tap_dance_rt.c）（版数 11 から）
+ *   ko ...                      キーの置き換え（key_override.c）（版数 11 から）
+ *   htk ...                     キーごとの長押しの時間（hold_tap_rt.c）（版数 11 から）
  *   tunnel                      ok tunnel ...（キーマップの通信の通り道の数。読み込みに失敗したときの原因調べ用。studio_tunnel.h）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
@@ -83,6 +87,9 @@ void nakano_cfg_channel_rx_report(struct nakano_cfg_channel *ch, const uint8_t *
 bool nakano_cfg_request_via_ble(void);
 /* Bluetooth の設定用 HID でつながっている相手が、何番の接続先か（分からなければ -1。cfg_hid_ble.c） */
 int nakano_cfg_hid_ble_profile(void);
+/* ライブ表示・押した回数（live / heat ...。live.c）、タップダンス（td ...。tap_dance_rt.c） */
+int nakano_live_cmd(const char *cmd, char *reply, size_t size);
+int nakano_td_cmd(char *args, char *reply, size_t size);
 /* Bluetooth の接続先の命令（btp ...。bt_profiles.c） */
 int nakano_bt_profiles_cmd(const char *args, char *reply, size_t size);
 

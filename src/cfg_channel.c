@@ -22,6 +22,7 @@
 #include "enc_behavior.h"
 #include "macro_rt.h"
 #include "studio_tunnel.h"
+#include "key_override.h"
 #include <zmk/keymap.h>
 #include <zmk/behavior.h>
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
@@ -283,6 +284,22 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 
+    if (!strcmp(cmd, "live") || !strncmp(cmd, "heat ", 5)) {
+        nakano_live_cmd(cmd, reply, reply_size);
+        return;
+    }
+    if (!strcmp(cmd, "ko") || !strncmp(cmd, "ko ", 3)) {
+        nakano_ko_cmd(cmd[2] ? cmd + 3 : "", reply, reply_size);
+        return;
+    }
+    if (!strcmp(cmd, "htk") || !strncmp(cmd, "htk ", 4)) {
+        nakano_htk_cmd(cmd[3] ? cmd + 4 : "", reply, reply_size);
+        return;
+    }
+    if (!strncmp(cmd, "td ", 3)) {
+        nakano_td_cmd(cmd + 3, reply, reply_size);
+        return;
+    }
     if (!strcmp(cmd, "btp") || !strncmp(cmd, "btp ", 4)) {
         nakano_bt_profiles_cmd(cmd[3] ? cmd + 4 : "", reply, reply_size);
         return;

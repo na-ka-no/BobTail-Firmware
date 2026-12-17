@@ -71,6 +71,26 @@
   .k .pos { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--mut); }
   .k.sel { background: var(--key-sel); color: #fff; border-color: var(--key-sel); }
   .k.sel .pos { color: #fff; }
+  /* ライブ表示・キーテスト・よく使うキー */
+  .kmap .k.live-seen { box-shadow: inset 0 0 0 2px #2e9d5b; }
+  .kmap .k.live-down { background: #2e9d5b; color: #fff; border-color: #2e9d5b; }
+  .kmap .k.live-down .sub, .kmap .k.live-down .pos { color: #e8fff0; }
+  .kmap .k .heat { position: absolute; right: 3px; bottom: 2px; font-size: 9.5px; font-weight: 700; color: var(--fg); background: rgba(255,255,255,.7); border-radius: 4px; padding: 0 3px; }
+  .km-view { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; }
+  .km-view .seg button { padding: 3px 10px; }
+  #kmViewInfo { color: var(--mut); }
+  .hist-btn { padding: 4px 10px; }
+  .td-row { display: grid; grid-template-columns: 80px 1fr; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .td-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .td-acts button { min-width: 120px; text-align: left; display: flex; flex-direction: column; line-height: 1.25; }
+  .td-acts button small { color: var(--mut); font-size: 11px; }
+  .td-acts button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .ko-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+  .ai-plan li { margin: 4px 0; }
+  .share-code { width: 100%; min-height: 80px; font-family: ui-monospace, monospace; font-size: 11.5px; word-break: break-all; }
+  dialog.guide { max-width: 560px; width: 94vw; padding: 20px 24px; }
+  dialog.guide .gstep { min-height: 170px; }
+  dialog.guide .seg button { padding: 8px 14px; }
   dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); padding: 0; width: min(760px, 96vw); }
   dialog::backdrop { background: rgba(0,0,0,.35); }
   dialog .head { padding: 16px 20px 0; } dialog .body { padding: 6px 20px 8px; } dialog .foot { padding: 12px 20px 18px; display: flex; gap: 8px; justify-content: flex-end; }
@@ -194,6 +214,8 @@
     <h1 id="title">TailTune</h1>
     <span class="who"><span class="dot" id="dot"></span><span id="status">未接続</span></span>
     <span class="spacer"></span>
+    <button class="hist-btn" id="undoBtn" title="元に戻す（Ctrl + Z）" disabled>↶ 元に戻す</button>
+    <button class="hist-btn" id="redoBtn" title="やり直す（Ctrl + Shift + Z または Ctrl + Y）" disabled>↷ やり直す</button>
     <button class="primary" id="connect">キーボードに接続</button>
     <button id="disconnect" hidden>切断</button>
   </div>
@@ -203,15 +225,22 @@
     <button data-tab="tb">トラックボール</button>
     <button data-tab="combo">コンボ</button>
     <button data-tab="mac">マクロ</button>
+    <button data-tab="spk">特別なキー</button>
     <button data-tab="host">入力（US / JIS）</button>
     <button data-tab="bt">Bluetooth</button>
     <button data-tab="bat">電池</button>
     <button data-tab="pwr">節電</button>
     <button data-tab="fw">ファーム</button>
-    <button data-tab="misc">バックアップ</button>
+    <button data-tab="misc">保存・共有</button>
+    <button data-tab="ai">AI に頼む</button>
   </nav>
 </header>
 
+<dialog id="guideDlg" class="guide">
+  <h2 style="margin-top:0">最初の設定ガイド <span id="guideStepNo" style="font-size:13px;color:var(--mut)"></span></h2>
+  <div class="gstep" id="guideBody"></div>
+  <div class="ctl" style="justify-content:flex-end"><button id="guideSkip">あとで</button><button id="guideBack">戻る</button><button class="primary" id="guideNext">次へ</button></div>
+</dialog>
 <main>
   <div id="notConnected" class="card preview-banner">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -285,7 +314,17 @@
           <select id="kmLayout" hidden></select>
           <button id="kmPrint" title="すべてのレイヤーを印刷します（印刷の画面で「PDF に保存」も選べます）">印刷</button>
         </div>
+        <div class="km-view" id="kmView" hidden>
+          <span class="seg" id="kmViewSeg"><button data-v="map" class="on">割り当て</button><button data-v="live">ライブ表示</button><button data-v="heat">よく使うキー</button></span>
+          <span id="kmViewInfo"></span>
+          <span class="spacer"></span>
+          <label class="switch" id="kmFollowL" hidden title="キーボードでレイヤーを切り替えると、図のレイヤーも切り替わります"><input type="checkbox" id="kmFollow" checked> 図のレイヤーを合わせる</label>
+          <button id="kmTestClear" hidden title="一度押したキーに付く緑の枠を消します">キーテストの印を消す</button>
+          <button id="kmHeatClear" hidden>回数を 0 に戻す</button>
+          <button id="kmPip" hidden title="ほかのアプリの上に重なる小さな窓に、いまのレイヤーと押しているキーを出します">小窓で表示</button>
+        </div>
         <div id="kmap" class="kmap"></div>
+        <p id="kmViewHelp" class="desc" hidden></p>
         <div class="km-enc" id="kmEnc">
           <b>エンコーダー（ホイール）</b>
           <div class="k" id="kmEnc0"><span class="main"></span><span class="sub">上に回す</span></div>
@@ -304,6 +343,10 @@
             <div class="help" id="kmBehHelp"></div></div>
           <div class="row" id="kmP1Row"><label class="name" id="kmP1Name">値</label><div class="ctl" id="kmP1"></div></div>
           <div class="row" id="kmP2Row"><label class="name" id="kmP2Name">値</label><div class="ctl" id="kmP2"></div></div>
+          <div class="row" id="kmHtkRow" hidden><label class="name">長押しの時間</label>
+            <div class="ctl"><label class="switch"><input type="checkbox" id="kmHtkOn"> このキーだけ変える</label>
+              <input type="number" id="kmHtkMs" min="10" max="2000" step="10" style="width:90px"> ミリ秒 <span class="val" id="kmHtkNote"></span></div>
+            <div class="help">ほかの長押しキーとは別に、このキーだけ長押しとみなすまでの時間を決めます（小指のキーは長め、親指のキーは短め、など）。どのレイヤーでも、この場所のキーに効きます。変えた時点で保存されます。</div></div>
         </div>
         </div>
         <div><div id="kmPick" hidden></div><div class="pk-empty">左の図でキーかエンコーダーを選ぶと、割り当てられるものの一覧がここに出ます。</div></div>
@@ -442,6 +485,36 @@
       <div class="row"><label class="name">左右の向き</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.hscroll_inv"> 逆にする</label></div>
         <div class="help">スクロールの向きだけを逆にします（ポインタの動きは変わりません）。</div></div>
+    </div>
+    <div class="card">
+      <h2>精密モード（細かく動かすレイヤー）</h2>
+      <p class="desc">選んだレイヤーがオンの間だけ、ポインタをゆっくり動かします（加速もかけません）。絵を描く・小さいボタンを押すときなどに使います。キーマップで、そのレイヤーを「押している間だけ」にするキーを置いてください。</p>
+      <div id="precLayers" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="row"><label class="name">精密モードの速さ</label>
+        <div class="ctl"><input type="range" data-key="tb.prec_pct" min="10" max="100" step="5"><span class="val" data-show="tb.prec_pct" data-unit="%"></span></div>
+        <div class="help">いつもの速さの何 % にするか。</div></div>
+    </div>
+  </section>
+
+  <!-- タップダンス・キーの置き換え -->
+  <section class="tab" id="tab-spk">
+    <div class="card">
+      <h2>タップダンス（押した回数で動作が変わるキー）</h2>
+      <p class="desc">1 つのキーに、1 回押し・2 回押し・3 回押し・長押しの 4 つの動作を決められます。作ったものは、キーマップのタブの一覧の「マクロ」の中にある「タップダンス」から割り当てます。</p>
+      <div id="tdNone" class="note" hidden></div>
+      <div id="tdList"></div>
+      <p class="desc" style="margin-top:8px">「待つ時間」のうちにもう一度押すと回数が増えます。決めた一番多い回数まで押すと、待たずに決まります。1 回目を待つ時間より長く押すと「長押し」です。待っている間にほかのキーを押すと、その時点の回数ですぐ決まります。</p>
+    </div>
+    <div class="card">
+      <h2>キーの置き換え</h2>
+      <p class="desc">修飾キーを押しながら決めたキーを押したとき、別のキーを送ります（例：Shift + BackSpace で Delete）。そのとき押している修飾キーは、PC には押していないことにします。8 個まで。</p>
+      <div id="koNone" class="note" hidden></div>
+      <div id="koList"></div>
+    </div>
+    <div class="card" id="spkPickCard" hidden>
+      <h2 id="spkPickTitle">動作を選ぶ</h2>
+      <div class="ctl" style="margin-bottom:6px"><button id="spkPickNone">なしにする</button><button id="spkPickClose">閉じる</button></div>
+      <div id="spkPick"></div>
     </div>
   </section>
 
@@ -630,8 +703,21 @@
   <section class="tab" id="tab-misc">
     <div class="card">
       <h2>バックアップ</h2>
-      <p class="desc">設定・コンボ・長押しの判定・マクロをファイルに保存したり、ファイルから戻したりできます（キーマップはキーマップのタブで保存します。このファイルには入りません）。</p>
+      <p class="desc">キーマップ（レイヤーの名前・エンコーダーを含む）、設定、コンボ、長押しの判定（キーごとの時間を含む）、マクロ、タップダンス、キーの置き換えを、まとめて 1 つのファイルに保存したり、ファイルから戻したりできます。</p>
       <div class="ctl"><button id="backup">ファイルに保存</button><button id="restore">ファイルから戻す</button><input type="file" id="restoreFile" accept=".json" hidden></div>
+    </div>
+    <div class="card">
+      <h2>共有コード</h2>
+      <p class="desc">上と同じ内容を、文字の並び（共有コード）やリンクにします。X や note に貼って、ほかの人に自分のキーマップを渡せます。受け取った人は、ここに貼るかリンクを開いて「この設定を入れる」を押します。</p>
+      <div class="ctl"><button id="shareMake">共有コードを作る</button><button id="shareCopy" disabled>コードをコピー</button><button id="shareLink" disabled>リンクをコピー</button><span class="val" id="shareInfo"></span></div>
+      <textarea id="shareCode" class="share-code" placeholder="ここに共有コードを貼ると、中身を確かめてから入れられます"></textarea>
+      <div class="ctl"><button id="shareApply" class="primary">この設定を入れる</button><span class="val" id="shareWhat"></span></div>
+      <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">共有コードには、Bluetooth の名前・接続先のメモは入りません。キーの位置は同じキーボード（BobTailESC・BobTail・cool642tb-mini）どうしで合います。</p>
+    </div>
+    <div class="card">
+      <h2>最初の設定ガイド</h2>
+      <p class="desc">PC の配列（US / JIS）、Windows か Mac か、ポインタの速さを順に聞いて、まとめて設定します。はじめてつないだときにも出ます。</p>
+      <button id="guideOpen">ガイドを開く</button>
     </div>
     <div class="card">
       <h2>すべて既定に戻す</h2>
@@ -639,6 +725,28 @@
       <button class="danger" id="defaults">設定を既定に戻す</button>
     </div>
     </section>
+
+  <!-- AI に頼む -->
+  <section class="tab" id="tab-ai">
+    <div class="card">
+      <h2>AI に頼む（試作）</h2>
+      <p class="desc">やりたいことを普通の言葉で書くと、AI（Anthropic の Claude）が設定の変え方を考えます。変える前に一覧で見せるので、確かめてから「適用する」を押してください。適用したあとも「元に戻す」で戻せます。</p>
+      <div class="row"><label class="name">API キー</label>
+        <div class="ctl"><input type="password" id="aiKey" placeholder="sk-ant-..." style="width:280px" autocomplete="off"><label class="switch"><input type="checkbox" id="aiRemember"> このブラウザに覚えておく</label></div>
+        <div class="help">Anthropic の API キー（console.anthropic.com で作れます）。使った分の料金はそのキーの持ち主にかかります。キーはこのページからキーボードの設定と一緒に Anthropic にだけ送られ、ほかには送りません。覚えておくと、このブラウザに保存されます（共用の PC では覚えさせないでください）。</div></div>
+      <div class="row"><label class="name">モデル</label>
+        <div class="ctl"><select id="aiModel"><option value="claude-sonnet-5-5">Claude Sonnet 5.5（ふつう）</option><option value="claude-haiku-5-5">Claude Haiku 5.5（速くて安い）</option><option value="claude-opus-5-5">Claude Opus 5.5（かしこい・高い）</option></select></div></div>
+      <textarea id="aiAsk" class="share-code" style="font-family:inherit;font-size:14px" placeholder="例：ポインタをもう少し速くして。一番下のレイヤーの右下のキーをコピー（Ctrl + C）にして。"></textarea>
+      <div class="ctl"><button class="primary" id="aiSend">AI に聞く</button><span class="val" id="aiStatus"></span></div>
+    </div>
+    <div class="card" id="aiPlanCard" hidden>
+      <h2>AI の提案</h2>
+      <p id="aiExplain" class="desc"></p>
+      <ol id="aiPlan" class="ai-plan"></ol>
+      <div class="ctl"><button class="primary" id="aiApply">チェックしたものを適用する</button><button id="aiCancel">やめる</button></div>
+      <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">キーマップの変更は「保存する」を押すまでキーボードに残りません（キーマップのタブ）。</p>
+    </div>
+  </section>
   </div>
   <!-- ファーム -->
   <section class="tab" id="tab-fw">
@@ -1889,6 +1997,7 @@ const BEHS = [ // [キーマップでの名前, キーボードの中での名�
   ['bt', 'bluetooth', 'Bluetooth'], ['out', 'outputs', 'Output Selection'], ['caps_word', 'caps_word', 'Caps Word'], ['key_repeat', 'key_repeat', 'Key Repeat'],
   ['gresc', 'grave_escape', 'Grave/Escape'], ['trans', 'transparent', 'Transparent'], ['none', 'none', 'None'], ['sys_reset', 'sysreset', 'Reset'],
   ['bootloader', 'bootload', 'Bootloader'], ['studio_unlock', 'studio_unlock', 'Studio Unlock'], ['soft_off', 'z_so_off', 'z_so_off'], ['nkmacro', 'nkmacro', 'マクロ'],
+  ['nktd', 'nktd', 'タップダンス'],
 ];
 const DEV_OF_ZMK = Object.fromEntries(BEHS.map(([z, dev]) => [z, dev]));
 const DEV_OF_NAME = { ...Object.fromEntries(BEHS.map(([, dev, name]) => [name, dev])), 'Mouse Button Press': 'mouse_key_press', 'Soft Off': 'z_so_off' };
@@ -2007,6 +2116,8 @@ function bindLabel({ dev, p1, p2 }) {
     case 'studio_unlock': return lb('Studio解除', '', 'ZMK Studio のロック解除');
     case 'z_so_off': return lb('電源オフ', '', 'キーボードの電源を切る');
     case 'nkmacro': return lb(mac.nameOf(p1), 'マクロ', `マクロ「${mac.nameOf(p1)}」`);
+    case 'nktd': { const t = td.list.find(x => x.n === p1), first = t?.acts[0] && bindLabel(t.acts[0]);
+      return lb(first ? first.main : `TD${p1}`, `タップダンス${p1}`, `タップダンス ${p1}${t ? `（${td.summary(t)}）` : ''}`); }
   }
   return null;
 }
@@ -2120,6 +2231,8 @@ class KeyPicker {
       if (!mac.kinds.includes(dev)) return 'マクロで使うには、右手に新しいファームを書き込んでください（「ファーム」のタブ）';
     }
     if (scope === 'combo' && dev === 'transparent') return false;
+    if (scope === 'td' && !td.kinds.includes(dev)) return false; // タップダンスの動作
+    if (scope === 'ko' && dev !== 'key_press') return false;     // キーの置き換えで送るキー
     if (dev === 'key_press' && p1 === LANG5 && toggleUsage() === null) return 'PC の配列が JIS のときは、右手に新しいファームを書き込むと使えます（「ファーム」のタブ）';
     return true;
   }
@@ -2164,7 +2277,7 @@ class KeyPicker {
     const box = this.el.list; box.innerHTML = ''; this.el.info.textContent = '';
     let groups, note;
     if (q) {
-      const hits = searchItems(q, [...PICK_ITEMS, ...layerGroups().flatMap(g => g.items), ...macroGroups()[0].items]).filter(it => this.usable(it) !== false);
+      const hits = searchItems(q, [...PICK_ITEMS, ...layerGroups().flatMap(g => g.items), ...macroGroups().flatMap(g => g.items)]).filter(it => this.usable(it) !== false);
       groups = hits.length ? [{ title: `見つかったもの（${hits.length}）`, items: hits.slice(0, SEARCH_MAX) }] : [];
       note = !hits.length ? '見つかりませんでした。別のことば（例：クリック、音量、半角）か、ZMK の名前（例：LANG1、C_VOL_UP）で探してください。' : hits.length > SEARCH_MAX ? `多いので、はじめの ${SEARCH_MAX} 個だけ出しています。ことばを足すと絞り込めます。` : '';
     } else { groups = this.groupsOf(this.cat); note = PICK_CATS.find(c => c.id === this.cat).note; }
@@ -3031,7 +3144,7 @@ function drawKeyboard(el, keys, maxWidth, labelFor, onClick, selected) {
   el.innerHTML = '';
   if (!keys.length) return;
   const maxX = Math.max(...keys.map(k => k.x + k.width)), maxY = Math.max(...keys.map(k => k.y + k.height));
-  const box = el.parentElement, pad = getComputedStyle(box), inner = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight); // 枠の内側の幅に収める
+  const box = el.parentElement, pad = (box.ownerDocument.defaultView || window).getComputedStyle(box), inner = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight); // 枠の内側の幅に収める
   const U = Math.min(60, Math.floor((Math.min(maxWidth, inner > 0 ? inner : maxWidth) - 4) / (maxX / 100)));
   const G = 4;
   el.style.width = (maxX / 100 * U) + 'px'; el.style.height = (maxY / 100 * U) + 'px';
@@ -3720,6 +3833,739 @@ const preview = {
   },
   hide() { this.lock(false); $('kmPreview').hidden = true; mac.edit = null; $('macEdit').hidden = true; },
 };
+
+/* =========================================================================
+   版数 11 から：元に戻す・ライブ表示・よく使うキー・小窓・キーごとの長押し・精密モード・
+   タップダンス・キーの置き換え・まとめてバックアップと共有コード・最初の設定ガイド・AI に頼む
+   ========================================================================= */
+const PROTOCOL_V11 = 11;
+const v11 = () => !!link && state.proto >= PROTOCOL_V11;
+state.htk = new Map(); // キーごとの長押しの時間（キーの番号 → ミリ秒）
+
+// ---- 元に戻す・やり直す ----
+// 設定・キーマップ・キーごとの長押し・タップダンス・キーの置き換えの変更を覚えておく（コンボとマクロはまだ）
+const hist = {
+  undo: [], redo: [], busy: false, MAX: 100, conf: {},
+  push(label, undo, redo) {
+    if (this.busy) return;
+    this.undo.push({ label, undo, redo }); if (this.undo.length > this.MAX) this.undo.shift();
+    this.redo = []; this.show();
+  },
+  async step(back) {
+    if (this.busy) return;
+    const from = back ? this.undo : this.redo, to = back ? this.redo : this.undo, e = from.pop();
+    if (!e || !link) { this.show(); return; }
+    this.busy = true;
+    try { await (back ? e.undo() : e.redo()); to.push(e); toast(`${back ? '元に戻しました' : 'やり直しました'}：${e.label}`, 2200); }
+    catch (err) { from.push(e); toast('できませんでした'); log(`元に戻す/やり直すに失敗: ${err.message || err}`, 'ng'); }
+    finally { this.busy = false; this.show(); }
+  },
+  clear() { this.undo = []; this.redo = []; this.conf = { ...state.values }; this.show(); },
+  show() {
+    const u = $('undoBtn'), r = $('redoBtn');
+    u.disabled = !link || !this.undo.length; r.disabled = !link || !this.redo.length;
+    u.title = this.undo.length ? `元に戻す：${this.undo.at(-1).label}（Ctrl + Z）` : '元に戻す（Ctrl + Z）';
+    r.title = this.redo.length ? `やり直す：${this.redo.at(-1).label}（Ctrl + Shift + Z）` : 'やり直す（Ctrl + Shift + Z）';
+  },
+};
+$('undoBtn').onclick = () => hist.step(true);
+$('redoBtn').onclick = () => hist.step(false);
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const t = e.target, typing = t.closest?.('input, textarea, select, [contenteditable]');
+  if (typing) return; // 文字を打っている欄では、ブラウザの「元に戻す」に任せる
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); hist.step(true); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); hist.step(false); }
+});
+const settingName = key => document.querySelector(`[data-key="${key}"]`)?.closest('.row')?.querySelector('.name')?.textContent
+  || { 'host.jis': 'PC の配列', 'tb.rot': 'センサーの向き', 'tb.scr_modes': 'スクロールのレイヤー', 'tb.am_layer': 'オートマウスのレイヤー', 'tb.prec_layers': '精密モードのレイヤー' }[key] || key;
+// 設定（setValue）を覚える。スライダーは動かしている間に値が変わるので、変える前の値は「確定した値」から取る
+{
+  const raw = setValue;
+  setValue = async function (key, v) {
+    const old = hist.conf[key] ?? state.values[key];
+    await raw(key, v);
+    const now = state.values[key];
+    if (now !== undefined) hist.conf[key] = now;
+    if (old !== undefined && now !== old && !hist.busy) hist.push(settingName(key), () => raw(key, old).then(() => { hist.conf[key] = old; }), () => raw(key, now).then(() => { hist.conf[key] = now; }));
+  };
+}
+// キーマップ・エンコーダーの割り当てを覚える
+{
+  const raw = km.setBinding.bind(km);
+  const at = (L, S) => typeof S === 'string' ? km.encBindingAt(L, Number(S.slice(3))) : km.keymap?.layers[L]?.bindings[S];
+  km.encBindingAt = function (L, dir) { const e = this.enc[this.keymap.layers[L].id]; return e?.b?.[dir] ?? { behaviorId: this.transId(), param1: 0, param2: 0 }; };
+  km.setBinding = async function (nb) {
+    const L = this.layer, S = this.sel, before = at(L, S) && { ...at(L, S) };
+    await raw(nb);
+    const a = at(L, S), after = a && { behaviorId: a.behaviorId, param1: a.param1 >>> 0, param2: a.param2 >>> 0 };
+    if (!before || !after || hist.busy || JSON.stringify([before.behaviorId, before.param1 >>> 0, before.param2 >>> 0]) === JSON.stringify(Object.values(after))) return;
+    const what = typeof S === 'string' ? `エンコーダー（${S === 'enc0' ? '上' : '下'}に回す）` : `キー ${S}`;
+    const go = b => async () => { km.layer = L; km.sel = S; await raw(b); };
+    hist.push(`${this.layerName(this.keymap.layers[L].id)}の${what}`, go(before), go(after));
+  };
+}
+
+// ---- ライブ表示・キーテスト・よく使うキー・小窓 ----
+const view = {
+  mode: 'map', timer: null, polling: false, seen: new Set(), down: new Set(), hi: -1, active: 0, heat: null, pip: null,
+  set(mode) {
+    if (mode !== 'map' && !v11()) { toast('ライブ表示とよく使うキーは、右手に新しいファームを書き込むと使えます（「ファーム」のタブ）', 4000); mode = 'map'; }
+    this.mode = mode; this.heat = null;
+    document.querySelectorAll('#kmViewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+    this.restart(); if (km.keymap) km.render();
+  },
+  restart() {
+    clearInterval(this.timer); this.timer = null;
+    if (!v11()) return;
+    if (this.mode === 'live' || this.pip) this.timer = setInterval(() => this.poll(), 120);
+    else if (this.mode === 'heat') { this.loadHeat(); this.timer = setInterval(() => this.loadHeat(), 2000); }
+  },
+  stop() { clearInterval(this.timer); this.timer = null; this.down = new Set(); this.hi = -1; this.heat = null; },
+  kmVisible() { return $('tab-km').classList.contains('active') && !document.hidden; },
+  async poll() {
+    if (this.polling || !link || !(this.kmVisible() || this.pip)) return;
+    this.polling = true;
+    try {
+      const r = await link.cmd('live', 800, true);
+      const m = r && r.match(/^ok live (-?\d+) ([0-9a-f]+) ([0-9a-f]+)$/); if (!m) return;
+      const hi = Number(m[1]), bits = BigInt('0x' + m[3]), down = new Set();
+      for (let i = 0; bits >> BigInt(i); i++) if ((bits >> BigInt(i)) & 1n) { down.add(i); if (this.mode === 'live') this.seen.add(i); }
+      const changed = hi !== this.hi || [...down].join() !== [...this.down].join();
+      this.hi = hi; this.active = parseInt(m[2], 16); this.down = down;
+      if (!changed) return;
+      const follow = this.mode === 'live' && $('kmFollow').checked && km.keymap && hi >= 0 && hi < km.keymap.layers.length && hi !== km.layer;
+      if (follow) { km.layer = hi; km.render(); } else this.decorate();
+      this.drawPip();
+    } finally { this.polling = false; }
+  },
+  async loadHeat() {
+    if (!link || !km.keymap || !this.kmVisible() || this.heatBusy) return;
+    this.heatBusy = true;
+    try {
+      const layer = km.layer, counts = [];
+      for (let start = 0, guard = 0; start !== null && guard < 10; guard++) {
+        const r = await link.cmd(`heat ${layer} ${start}`, 1500, true);
+        const m = r && r.match(/^ok heat \d+ \d+(.*)$/); if (!m) return;
+        start = null;
+        for (const t of m[1].trim().split(' ').filter(Boolean)) { if (t.startsWith('+')) start = Number(t.slice(1)); else counts.push(parseInt(t, 16)); }
+      }
+      this.heat = { layer, counts }; this.decorate();
+    } finally { this.heatBusy = false; }
+  },
+  decorate() {
+    const bar = $('kmView'); bar.hidden = !km.keymap; if (bar.hidden) return;
+    const live = this.mode === 'live', heat = this.mode === 'heat';
+    $('kmFollowL').hidden = $('kmTestClear').hidden = !live; $('kmHeatClear').hidden = !heat;
+    $('kmPip').hidden = !v11() || !window.documentPictureInPicture;
+    const keys = [...$('kmap').querySelectorAll('.k')];
+    if (heat && this.heat?.layer !== km.layer) { this.heat = null; this.loadHeat(); }
+    const counts = heat && this.heat ? this.heat.counts : null, max = counts ? Math.max(1, ...counts) : 1;
+    keys.forEach((el, pos) => {
+      el.classList.toggle('live-down', live && this.down.has(pos));
+      el.classList.toggle('live-seen', live && this.seen.has(pos) && !this.down.has(pos));
+      el.querySelector('.heat')?.remove(); el.style.background = '';
+      if (counts && counts[pos] !== undefined) {
+        const c = counts[pos], pct = Math.round(Math.sqrt(c / max) * 75);
+        if (c) el.style.background = `color-mix(in srgb, #e8590c ${pct}%, var(--key))`;
+        el.append(Object.assign(document.createElement('span'), { className: 'heat', textContent: c }));
+      }
+    });
+    const name = i => km.keymap.layers[i] ? (km.keymap.layers[i].name || `レイヤー${km.keymap.layers[i].id}`) : '?';
+    const help = $('kmViewHelp');
+    if (live) {
+      $('kmViewInfo').textContent = this.hi >= 0 ? `いまのレイヤー：${name(this.hi)}` : '';
+      help.hidden = false; help.textContent = 'キーボードのキーを押すと、図のキーが緑になります。一度押したキーには緑の枠が付くので、全部のキーが反応するか確かめられます（キーテスト）。';
+    } else if (heat) {
+      const c = this.heat?.counts ?? [], used = c.filter(Boolean).length, top = c.length ? c.indexOf(Math.max(...c)) : -1;
+      $('kmViewInfo').textContent = !this.heat ? '読み込み中…' : `このレイヤーで押した回数（右手の電源を入れてから）。押したキー ${used} 個・押していないキー ${c.length - used} 個` + (top >= 0 && c[top] ? `・いちばん多いのはキー ${top}（${c[top]} 回）` : '');
+      help.hidden = false; help.textContent = '色が濃いほどよく押しているキーです。数は、キーを押したときに一番上にあったレイヤーごとに数えます。電源を切ると 0 に戻ります（キーボードの記憶の寿命を減らさないよう、保存はしません）。';
+    } else { $('kmViewInfo').textContent = ''; help.hidden = true; }
+  },
+  async openPip() {
+    if (!window.documentPictureInPicture) { toast('このブラウザは小窓に対応していません（Chrome 116 以降が必要です）', 4000); return; }
+    if (this.pip) { this.pip.close(); return; }
+    const w = await documentPictureInPicture.requestWindow({ width: 640, height: 300 });
+    document.querySelectorAll('style').forEach(st => w.document.head.append(st.cloneNode(true)));
+    w.document.body.style.cssText = 'margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif';
+    w.document.body.innerHTML = '<div style="padding:8px 10px"><div id="pipInfo" style="font-size:13px;margin-bottom:2px;font-weight:600"></div><div><div id="pipMap" class="kmap"></div></div></div>';
+    this.pip = w; $('kmPip').textContent = '小窓を閉じる';
+    w.addEventListener('pagehide', () => { this.pip = null; $('kmPip').textContent = '小窓で表示'; this.restart(); });
+    w.addEventListener('resize', () => this.drawPip(true));
+    this.restart(); this.drawPip(true);
+  },
+  drawPip(force) {
+    if (!this.pip || !km.keymap) return;
+    const d = this.pip.document, idx = this.hi >= 0 && this.hi < km.keymap.layers.length ? this.hi : 0, layer = km.keymap.layers[idx];
+    const sig = `${idx}|${km.keymap.layers.map(l => l.bindings.length).join()}`;
+    if (force || sig !== this.pipSig) {
+      this.pipSig = sig;
+      d.getElementById('pipInfo').textContent = `いまのレイヤー：${layer.name || 'レイヤー' + layer.id}`;
+      drawKeyboard(d.getElementById('pipMap'), km.keys(), this.pip.innerWidth - 24, pos => { const b = layer.bindings[pos]; return b ? km.label(b) : { main: '' }; }, () => {}, []);
+    }
+    d.querySelectorAll('#pipMap .k').forEach((el, pos) => el.classList.toggle('live-down', this.down.has(pos)));
+  },
+};
+document.querySelectorAll('#kmViewSeg button').forEach(b => b.onclick = () => view.set(b.dataset.v));
+$('kmTestClear').onclick = () => { view.seen = new Set(); view.decorate(); };
+$('kmHeatClear').onclick = async () => { if (!confirm('押した回数を 0 に戻しますか？（すべてのレイヤー）')) return; await link.cmd('heat clr'); view.heat = null; view.loadHeat(); };
+$('kmPip').onclick = () => view.openPip();
+{
+  const raw = km.render.bind(km);
+  km.render = function () { raw(); view.decorate(); };
+  const rawStop = km.stop.bind(km);
+  km.stop = function () { rawStop(); view.stop(); if (view.pip) view.pip.close(); };
+}
+
+// ---- キーごとの長押しの時間 ----
+async function loadHtk() {
+  state.htk = new Map();
+  if (!v11()) return;
+  const r = await link.cmd('htk', 2000, true);
+  const m = r && r.match(/^ok htk(.*)$/); if (!m) return;
+  for (const t of m[1].trim().split(' ').filter(Boolean)) { const [p, ms] = t.split(':').map(Number); state.htk.set(p, ms); }
+}
+async function setHtk(pos, ms, record = true) {
+  const old = state.htk.get(pos) ?? 0;
+  const r = await link.cmd(`htk set ${pos} ${ms}`);
+  if (!r?.startsWith('ok')) { toast(r?.includes('full') ? 'キーごとの時間は 16 個までです' : '変更できませんでした'); return false; }
+  if (ms) state.htk.set(pos, ms); else state.htk.delete(pos);
+  toast(ms ? `キー ${pos} の長押しの時間を ${ms} ミリ秒にしました` : `キー ${pos} の長押しの時間を元に戻しました`);
+  if (record && old !== ms) hist.push(`キー ${pos} の長押しの時間`, () => setHtk(pos, old, false), () => setHtk(pos, ms, false));
+  htkRow(); renderHtkList(); return true;
+}
+function htkRow() {
+  const row = $('kmHtkRow'), pos = km.sel;
+  const b = typeof pos === 'number' && pos >= 0 && km.keymap ? km.selBinding() : null, dev = b && km.devOf(b);
+  row.hidden = !(v11() && (dev === 'mod_tap' || dev === 'layer_tap')); if (row.hidden) return;
+  const cur = state.htk.get(pos), def = ht.items.find(it => it.name === dev)?.now?.term;
+  $('kmHtkOn').checked = cur !== undefined; $('kmHtkMs').disabled = cur === undefined; $('kmHtkMs').value = cur ?? def ?? 200;
+  $('kmHtkNote').textContent = def ? `（ほかの${dev === 'mod_tap' ? 'タップでキー／長押しで修飾キー' : 'タップでキー／長押しでレイヤー'}のキーは ${def} ミリ秒）` : '';
+}
+$('kmHtkOn').onchange = () => { const pos = km.sel; if ($('kmHtkOn').checked) setHtk(pos, Math.max(10, Math.min(2000, Number($('kmHtkMs').value) || 200))); else setHtk(pos, 0); };
+$('kmHtkMs').onchange = () => { if ($('kmHtkOn').checked) setHtk(km.sel, Math.max(10, Math.min(2000, Math.round(Number($('kmHtkMs').value) / 10) * 10 || 200))); };
+{ const raw = km.renderEditor.bind(km); km.renderEditor = function () { raw(); htkRow(); }; }
+// 長押しのタブにも一覧を出す
+const htkCard = Object.assign(document.createElement('div'), { className: 'card', id: 'htkCard', innerHTML: '<h2>キーごとの長押しの時間</h2><p class="desc">キーマップのタブで、長押しのあるキーを選ぶと「このキーだけ変える」で決められます（16 個まで）。</p><div id="htkList"></div>' });
+$('htList').after(htkCard);
+function renderHtkList() {
+  const box = $('htkList'); box.innerHTML = '';
+  if (!v11()) { box.append(Object.assign(document.createElement('p'), { className: 'desc', textContent: link ? 'キーボードのファームが古いため使えません。新しいファームを書き込んでください。' : '接続すると表示されます。' })); return; }
+  if (!state.htk.size) { box.append(Object.assign(document.createElement('p'), { className: 'desc', textContent: 'まだありません。' })); return; }
+  [...state.htk].sort((a, b) => a[0] - b[0]).forEach(([pos, ms]) => {
+    const row = Object.assign(document.createElement('div'), { className: 'ctl' });
+    const b = km.keymap?.layers[0]?.bindings[pos];
+    row.append(Object.assign(document.createElement('span'), { textContent: `キー ${pos}${b ? `（${km.label(b).main}）` : ''}：${ms} ミリ秒`, style: 'min-width:220px' }));
+    const del = Object.assign(document.createElement('button'), { textContent: '元に戻す' }); del.onclick = () => setHtk(pos, 0);
+    row.append(del); box.append(row);
+  });
+}
+
+// ---- 精密モードのレイヤー（トラックボールのタブ） ----
+function renderPrec() {
+  const box = $('precLayers'); box.innerHTML = ''; const v = state.values['tb.prec_layers'];
+  if (v === undefined) { box.append(Object.assign(document.createElement('span'), { textContent: link ? 'キーボードのファームが古いため、ここでは変えられません。' : '接続すると選べます。', style: 'color:var(--mut);font-size:13px' })); return; }
+  layerChoices().filter(l => l.id > 0 && l.id < 16).forEach(l => {
+    const lab = document.createElement('label'); lab.className = 'switch';
+    const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!(v & (1 << l.id)), disabled: !link });
+    c.onchange = () => setValue('tb.prec_layers', (state.values['tb.prec_layers'] ^ (1 << l.id)) >>> 0);
+    const note = l.id === state.values['tb.am_layer'] ? '（オートマウスレイヤー）' : '';
+    lab.append(c, ` ${l.name}${note}`); box.append(lab);
+  });
+}
+{ const raw = bindAll; bindAll = function () { raw(); renderPrec(); }; }
+
+// ---- タップダンス・キーの置き換えで共通の「選ぶ」欄 ----
+const spkPicker = new KeyPicker($('spkPick'));
+const spk = {
+  ctx: null,
+  open(title, scope, value, onPick) {
+    this.ctx = { title, scope, value, onPick };
+    $('spkPickCard').hidden = false; $('spkPickTitle').textContent = title;
+    spkPicker.reset();
+    this.show(); $('spkPickCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  },
+  show() {
+    const c = this.ctx;
+    spkPicker.show({ scope: c.scope, title: 'いまの動作', value: c.value, onPick: v => { c.value = v; c.onPick(v); this.show(); } });
+  },
+  close() { this.ctx = null; $('spkPickCard').hidden = true; },
+};
+$('spkPickNone').onclick = () => { if (spk.ctx) { spk.ctx.onPick(null); spk.close(); } };
+$('spkPickClose').onclick = () => spk.close();
+
+// ---- タップダンス ----
+const TD_ACTS = ['1 回押し', '2 回押し', '3 回押し', '長押し'];
+const td = {
+  slots: 8, kinds: [], list: [], termMin: 50, termMax: 1000,
+  async load() {
+    this.list = [];
+    if (!v11()) { this.render(); return; }
+    const i = await link.cmd('td info', 2000, true), m = i && i.match(/^ok td info (\d+) (\d+) (\d+)$/);
+    if (!m) { this.render(); return; }
+    [this.slots, this.termMin, this.termMax] = m.slice(1).map(Number);
+    this.kinds = [];
+    for (let start = 0, guard = 0; start !== null && guard < 5; guard++) {
+      const r = await link.cmd(start ? `td kinds ${start}` : 'td kinds', 2000, true); if (!r?.startsWith('ok td kinds')) break;
+      start = null; for (const t of r.slice(11).trim().split(' ').filter(Boolean)) { if (t.startsWith('+')) start = Number(t.slice(1)); else this.kinds.push(t); }
+    }
+    for (let n = 1; n <= this.slots; n++) {
+      const r = await link.cmd(`td get ${n}`, 2000, true), g = r && r.match(/^ok td (\d+) (\d+) (\S+) (\S+) (\S+) (\S+)$/);
+      if (g) this.list.push({ n, term: Number(g[2]), acts: g.slice(3).map(t => this.parseAct(t)) });
+    }
+    this.render();
+  },
+  parseAct(t) {
+    if (t === '-') return null;
+    const [k, v] = t.split(':'), dev = this.kinds[Number(k)], val = parseInt(v, 16) >>> 0; if (!dev) return null;
+    return dev === 'bluetooth' ? BIND(dev, val & 0xFFFF, val >>> 16) : BIND(dev, val);
+  },
+  encAct(b) {
+    if (!b) return '-';
+    const k = this.kinds.indexOf(b.dev); if (k < 0) return '-';
+    const v = b.dev === 'bluetooth' ? ((b.p1 & 0xFFFF) | (b.p2 << 16)) >>> 0 : b.p1 >>> 0;
+    return `${k}:${v.toString(16)}`;
+  },
+  summary(t) { const parts = t.acts.map((b, i) => b && `${TD_ACTS[i]} ${bindLabel(b)?.text ?? b.dev}`).filter(Boolean); return parts.length ? parts.join('、') : '（空）'; },
+  used(t) { return t.acts.some(Boolean); },
+  async save(t, next, record = true) {
+    const before = { term: t.term, acts: [...t.acts] };
+    const r = await link.cmd(`td set ${t.n} ${next.term} ${next.acts.map(b => this.encAct(b)).join(' ')}`);
+    if (!r?.startsWith('ok')) { toast('保存できませんでした'); this.render(); return; }
+    t.term = next.term; t.acts = [...next.acts]; toast(`タップダンス ${t.n} を保存しました`);
+    if (record) hist.push(`タップダンス ${t.n}`, () => this.save(t, before, false), () => this.save(t, next, false));
+    this.render(); if (km.keymap) km.render();
+  },
+  render() {
+    const box = $('tdList'); box.innerHTML = '';
+    const none = $('tdNone'); none.hidden = v11() && this.list.length > 0;
+    none.textContent = !link ? '接続すると、タップダンスを作れます。' : 'キーボードのファームが古いため使えません。右手に新しいファームを書き込んでください（「ファーム」のタブ）。';
+    this.list.forEach(t => {
+      const row = Object.assign(document.createElement('div'), { className: 'td-row' });
+      row.append(Object.assign(document.createElement('b'), { textContent: `タップダンス ${t.n}` }));
+      const acts = Object.assign(document.createElement('div'), { className: 'td-acts' });
+      t.acts.forEach((b, i) => {
+        const btn = document.createElement('button');
+        btn.append(Object.assign(document.createElement('small'), { textContent: TD_ACTS[i] }), Object.assign(document.createElement('span'), { textContent: b ? (bindLabel(b)?.text ?? b.dev) : '—（なし）' }));
+        btn.onclick = () => {
+          document.querySelectorAll('.td-acts button').forEach(x => x.classList.remove('on')); btn.classList.add('on');
+          spk.open(`タップダンス ${t.n} の「${TD_ACTS[i]}」`, 'td', b, v => { const acts = [...t.acts]; acts[i] = v; this.save(t, { term: t.term, acts }); });
+        };
+        acts.append(btn);
+      });
+      row.append(acts, Object.assign(document.createElement('span'), { textContent: '' }));
+      const ctl = Object.assign(document.createElement('div'), { className: 'ctl' });
+      const term = Object.assign(document.createElement('input'), { type: 'number', min: this.termMin, max: this.termMax, step: 10, value: t.term, style: 'width:80px' });
+      term.onchange = () => this.save(t, { term: Math.max(this.termMin, Math.min(this.termMax, Number(term.value) || 200)), acts: t.acts });
+      const clr = Object.assign(document.createElement('button'), { textContent: '空にする', disabled: !this.used(t) });
+      clr.onclick = () => this.save(t, { term: 200, acts: [null, null, null, null] });
+      ctl.append('待つ時間', term, 'ミリ秒', clr);
+      row.append(ctl); box.append(row);
+    });
+  },
+};
+{
+  const raw = macroGroups;
+  macroGroups = function () {
+    const g = raw();
+    if (td.list.length && km.hasDev('nktd')) g.push({ title: 'タップダンス（中身は「特別なキー」のタブで作ります）', items: td.list.map(t => pickItem(BIND('nktd', t.n), `タップダンス ${t.n}`, td.summary(t), 'タップダンス tap dance 2回押し ダブルタップ', `nktd ${t.n}`)) });
+    return g;
+  };
+}
+
+// ---- キーの置き換え ----
+const KO_MODS = [[0x22, 'Shift'], [0x11, 'Ctrl'], [0x44, 'Alt'], [0x88, 'Win / ⌘']];
+const ko = {
+  rules: [],
+  async load() {
+    this.rules = [];
+    if (v11()) {
+      const r = await link.cmd('ko', 2000, true), m = r && r.match(/^ok ko (.*)$/);
+      if (m) this.rules = m[1].trim().split(' ').map(t => { if (t === '-') return null; const [a, b, c] = t.split(':').map(x => parseInt(x, 16) >>> 0); return { trig: a, mods: b, repl: c }; });
+    }
+    this.render();
+  },
+  async set(i, rule, record = true) {
+    const before = this.rules[i] ? { ...this.rules[i] } : null;
+    const r = await link.cmd(rule ? `ko set ${i} ${rule.trig.toString(16)} ${rule.mods.toString(16)} ${rule.repl.toString(16)}` : `ko clr ${i}`);
+    if (!r?.startsWith('ok')) { toast('保存できませんでした'); this.render(); return; }
+    this.rules[i] = rule ? { ...rule } : null; toast(rule ? '置き換えを保存しました' : '置き換えを消しました');
+    if (record) hist.push(`キーの置き換え ${i + 1}`, () => this.set(i, before, false), () => this.set(i, rule, false));
+    this.render();
+  },
+  render() {
+    const box = $('koList'); box.innerHTML = '';
+    const none = $('koNone'); none.hidden = v11() && this.rules.length > 0;
+    none.textContent = !link ? '接続すると、置き換えを作れます。' : 'キーボードのファームが古いため使えません。右手に新しいファームを書き込んでください（「ファーム」のタブ）。';
+    if (!none.hidden) return;
+    let shownEmpty = false;
+    this.rules.forEach((r, i) => {
+      if (!r && shownEmpty) return;
+      const row = Object.assign(document.createElement('div'), { className: 'ko-row' });
+      row.append(Object.assign(document.createElement('b'), { textContent: `${i + 1}.`, style: 'width:22px' }));
+      if (!r) {
+        shownEmpty = true;
+        const add = Object.assign(document.createElement('button'), { textContent: '置き換えを追加（例：Shift + BackSpace → Delete）' });
+        add.onclick = () => this.set(i, { trig: 0x2A, mods: 0x22, repl: KEY_USAGE.DELETE });
+        row.append(add); box.append(row); return;
+      }
+      const mods = document.createElement('select');
+      KO_MODS.forEach(([v, n]) => mods.append(Object.assign(document.createElement('option'), { value: v, textContent: n })));
+      mods.value = r.mods; mods.onchange = () => this.set(i, { ...r, mods: Number(mods.value) });
+      const trig = document.createElement('span');
+      usageSelect(trig, (0x070000 | r.trig) >>> 0, v => { if (((v >>> 16) & 0xFF) !== 7 || (v & 0xFFFF) > 0xFF || v >>> 24) { toast('ふつうのキー（修飾キーなし）を選んでください'); this.render(); return; } this.set(i, { ...r, trig: v & 0xFF }); });
+      const out = Object.assign(document.createElement('button'), { textContent: usageName(r.repl), title: '送るキーを選ぶ' });
+      out.onclick = () => spk.open(`置き換え ${i + 1} で送るキー`, 'ko', BIND('key_press', r.repl), v => { if (!v) { this.set(i, null); return; } this.set(i, { ...r, repl: v.p1 }); });
+      const del = Object.assign(document.createElement('button'), { textContent: '消す', className: 'danger' }); del.onclick = () => this.set(i, null);
+      row.append(mods, '＋', trig, '→', out, Object.assign(document.createElement('span'), { className: 'spacer' }), del);
+      box.append(row);
+    });
+  },
+};
+
+// ---- 接続・読み込み・つないでいないとき ----
+{
+  const raw = loadAll;
+  loadAll = async function () { await raw(); await loadHtk(); await td.load(); await ko.load(); renderHtkList(); renderPrec(); hist.conf = { ...state.values }; hist.show(); if (km.keymap) km.render(); };
+  const rawOpen = openDevice;
+  openDevice = async function (device, quiet) { const ok = await rawOpen(device, quiet); if (ok) { hist.clear(); guide.maybeShow(); view.restart(); } return ok; };
+  const rawShow = preview.show.bind(preview);
+  preview.show = function () {
+    td.list = []; ko.rules = []; state.htk = new Map(); hist.clear(); view.stop();
+    rawShow();
+    td.render(); ko.render(); renderHtkList(); spk.close(); $('kmView').hidden = true;
+    $('aiPlanCard').hidden = true;
+  };
+}
+
+// ---- まとめてバックアップ・共有コード ----
+async function collectBackup() {
+  const d = {
+    app: 'nakano-keyboard-settings', version: 2, keyboard: state.name, saved: new Date().toISOString(), settings: { ...state.values }, txpwr: state.txpwr,
+    combos: state.combos.filter(c => c.used).map(({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 }) => ({ idx, keys, timeout, mask, slow, idle, beh, p1, p2 })),
+    holdTaps: ht.items.map(it => ({ name: it.name, ...it.now })),
+    macros: mac.available ? mac.list.filter(m => m.steps.length || m.name).map(({ n, tap, wait, name, steps }) => ({ n, tap, wait, name, steps })) : undefined,
+    macroKinds: mac.available ? mac.kinds : undefined,
+  };
+  if (km.keymap) {
+    const nm = id => (km.allBehaviors ?? km.behaviors)[id]?.displayName ?? null;
+    d.keymap = {
+      layers: km.keymap.layers.map(l => ({ name: l.name, b: l.bindings.map(b => [nm(b.behaviorId), b.param1 >>> 0, b.param2 >>> 0]) })),
+      enc: km.keymap.layers.map(l => km.enc[l.id]?.src === 'u' ? km.enc[l.id].b.map(b => [nm(b.behaviorId), b.param1 >>> 0, b.param2 >>> 0]) : null),
+    };
+  }
+  if (v11()) {
+    d.htk = [...state.htk];
+    d.tapDances = td.list.filter(t => td.used(t) || t.term !== 200).map(t => ({ n: t.n, term: t.term, acts: t.acts.map(b => b && [b.dev, b.p1, b.p2]) }));
+    d.keyOverrides = ko.rules;
+  }
+  return d;
+}
+function backupSummary(d) {
+  const p = [];
+  if (d.keymap) p.push(`キーマップ ${d.keymap.layers.length} レイヤー`);
+  if (d.settings) p.push(`設定 ${Object.keys(d.settings).length} 個`);
+  if (d.combos?.length) p.push(`コンボ ${d.combos.length} 個`);
+  if (d.macros?.length) p.push(`マクロ ${d.macros.length} 個`);
+  if (d.tapDances?.length) p.push(`タップダンス ${d.tapDances.length} 個`);
+  if (d.keyOverrides?.filter(Boolean).length) p.push(`キーの置き換え ${d.keyOverrides.filter(Boolean).length} 個`);
+  if (d.htk?.length) p.push(`キーごとの長押しの時間 ${d.htk.length} 個`);
+  return p.join('、') || '（中身なし）';
+}
+async function applyBackup(d) {
+  hist.busy = true; const lost = [];
+  try {
+    for (const [k, v] of Object.entries(d.settings || {})) if (k in state.values) await link.cmd(`set ${k} ${v}`);
+    if (d.txpwr !== null && d.txpwr !== undefined) await link.cmd(`txpwr ${d.txpwr === 127 ? 'default' : d.txpwr}`);
+    if (d.combos && comboSafe()) { for (let i = 0; i < state.comboMax; i++) await link.cmd(`combo del ${i}`); }
+    for (const h of d.holdTaps || []) { const it = ht.items.find(x => x.name === h.name); if (it) await link.cmd(`ht set ${it.i} ${h.term} ${h.quick} ${h.idle} ${h.flavor}`); }
+    if (mac.available && d.macros) {
+      for (let n = 1; n <= mac.info.slots; n++) await link.cmd(`mac clear ${n}`);
+      for (const m of d.macros) {
+        if (m.n < 1 || m.n > mac.info.slots) continue;
+        const nb = utf8.enc(m.name || ''); const hex = nb.length ? [...nb].map(b => b.toString(16).padStart(2, '0')).join('') : '-';
+        const steps = m.steps.map(s => { const k = mac.kinds.indexOf((d.macroKinds ?? ['key_press'])[s.t >> 4]); return k < 0 ? null : { t: (k << 4) | (s.t & 15), v: s.v }; });
+        if (steps.includes(null)) { lost.push(m.name || `マクロ${m.n}`); continue; }
+        await mac.writeSteps(steps);
+        const r = await link.cmd(`mac commit ${m.n} ${m.tap} ${m.wait} ${steps.length} ${hex}`);
+        if (!r?.startsWith('ok')) lost.push(m.name || `マクロ${m.n}`);
+      }
+    }
+    if (d.combos && comboSafe()) for (const c of d.combos) await link.cmd(`combo set ${c.idx} ${c.keys.join(',')} ${c.timeout} 0x${(c.mask >>> 0).toString(16)} ${c.slow} ${c.idle} ${c.beh} 0x${(c.p1 >>> 0).toString(16)} 0x${(c.p2 >>> 0).toString(16)}`);
+    if (v11()) {
+      if (d.htk) { for (const p of [...state.htk.keys()]) await link.cmd(`htk set ${p} 0`); for (const [p, ms] of d.htk) await link.cmd(`htk set ${p} ${ms}`); }
+      if (d.tapDances) {
+        await td.load();
+        for (let n = 1; n <= td.slots; n++) await link.cmd(`td clear ${n}`);
+        for (const t of d.tapDances) {
+          const acts = t.acts.map(a => a && BIND(a[0], a[1], a[2]));
+          if (acts.some(b => b && !td.kinds.includes(b.dev))) { lost.push(`タップダンス ${t.n}`); continue; }
+          await link.cmd(`td set ${t.n} ${t.term} ${acts.map(b => td.encAct(b)).join(' ')}`);
+        }
+      }
+      if (d.keyOverrides) for (let i = 0; i < d.keyOverrides.length; i++) { const r = d.keyOverrides[i]; await link.cmd(r ? `ko set ${i} ${r.trig.toString(16)} ${r.mods.toString(16)} ${r.repl.toString(16)}` : `ko clr ${i}`); }
+    }
+    // キーマップ：同じ名前の動作に置き換えて書き、最後に保存する
+    if (d.keymap && km.keymap) {
+      const idOf = n => Number(Object.values(km.allBehaviors ?? km.behaviors).find(x => x.displayName === n)?.id ?? -1);
+      const rawRender = km.render; km.render = () => {}; let miss = 0;
+      try {
+        for (let i = 0; i < Math.min(d.keymap.layers.length, km.keymap.layers.length); i++) {
+          const src = d.keymap.layers[i], L = km.keymap.layers[i];
+          if (src.name && src.name !== L.name) { try { const r = await km.call({ keymap: { setLayerProps: { layerId: L.id, name: src.name } } }); if (r.keymap?.setLayerProps === 0) L.name = src.name; } catch {} }
+          for (let pos = 0; pos < Math.min(src.b.length, L.bindings.length); pos++) {
+            const [n, p1, p2] = src.b[pos], id = idOf(n); if (id < 0) { miss++; continue; }
+            const cur = L.bindings[pos]; if (cur.behaviorId === id && (cur.param1 >>> 0) === p1 && (cur.param2 >>> 0) === p2) continue;
+            km.layer = i; km.sel = pos; await km.setBinding({ behaviorId: id, param1: p1, param2: p2 });
+          }
+          const e = d.keymap.enc?.[i];
+          if (e && e.every(b => idOf(b[0]) >= 0)) await link.cmd(`encb set ${L.id} ${e.map(b => `${idOf(b[0])} ${b[1]} ${b[2]}`).join(' ')}`);
+          else if (!e && km.enc[L.id]?.src === 'u') await link.cmd(`encb clear ${L.id}`);
+        }
+      } finally { km.render = rawRender; }
+      if (d.keymap.layers.length > km.keymap.layers.length) lost.push(`レイヤー ${d.keymap.layers.length - km.keymap.layers.length} 個（キーボードのレイヤーの数が足りません。キーマップのタブで追加してから、もう一度入れてください）`);
+      if (miss) lost.push(`キーマップのキー ${miss} 個（このキーボードにない動作です）`);
+      km.sel = -1; await km.save();
+    }
+  } finally { hist.busy = false; }
+  await loadAll(); await km.loadEnc?.(); if (km.keymap) km.render(); hist.clear();
+  toast('入れました');
+  if (lost.length) alert(`次のものは入れられませんでした：\n・${lost.join('\n・')}`);
+}
+$('backup').onclick = async () => {
+  const data = await collectBackup();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `${state.name}-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('restoreFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch { alert('ファイルを読めませんでした'); return; }
+  if (d.app !== 'nakano-keyboard-settings') { alert('このアプリのバックアップファイルではありません'); return; }
+  if (!confirm(`${d.keyboard ?? ''}（${d.saved?.slice(0, 10) ?? ''}）の内容に置き換えますか？\n入っているもの：${backupSummary(d)}${comboSafe() ? '' : '\nコンボは、キーボードのファームが古いため戻しません。'}`)) return;
+  await applyBackup(d);
+};
+// 共有コード：中身（JSON）を縮めて（deflate）、URL に使える文字（base64url）にする
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function packShare(obj) {
+  const data = new TextEncoder().encode(JSON.stringify(obj));
+  const buf = await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+  return 'TT1.' + b64url(buf);
+}
+async function unpackShare(code) {
+  const m = code.trim().replace(/^.*[#&]tt=/, '').match(/^TT1\.([A-Za-z0-9_-]+)$/); if (!m) throw new Error('共有コードの形ではありません');
+  let d;
+  try { d = JSON.parse(await new Response(new Blob([unb64url(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()); }
+  catch { throw new Error('共有コードを読めませんでした（途中が欠けていないか確かめてください）'); } if (d.app !== 'nakano-keyboard-settings') throw new Error('このアプリの共有コードではありません');
+  return d;
+}
+const shareUrl = code => `${location.origin}${location.pathname}#tt=${code}`;
+$('shareMake').onclick = async () => {
+  const d = await collectBackup(); delete d.txpwr; // 送信出力は、使う場所によるので入れない
+  const code = await packShare(d);
+  $('shareCode').value = code; $('shareCopy').disabled = $('shareLink').disabled = false;
+  $('shareInfo').textContent = `${code.length} 文字`; $('shareWhat').textContent = `入っているもの：${backupSummary(d)}`;
+};
+$('shareCopy').onclick = async () => { await navigator.clipboard.writeText($('shareCode').value); toast('共有コードをコピーしました'); };
+$('shareLink').onclick = async () => { await navigator.clipboard.writeText(shareUrl($('shareCode').value.trim())); toast('リンクをコピーしました'); };
+$('shareCode').oninput = async () => {
+  const v = $('shareCode').value.trim(); if (!v) { $('shareWhat').textContent = ''; return; }
+  try { const d = await unpackShare(v); $('shareWhat').textContent = `${d.keyboard ?? ''}（${d.saved?.slice(0, 10) ?? ''}）：${backupSummary(d)}`; }
+  catch (e) { $('shareWhat').textContent = e.message; }
+};
+$('shareApply').onclick = async () => {
+  let d; try { d = await unpackShare($('shareCode').value); } catch (e) { alert(e.message); return; }
+  if (!link) { alert('キーボードにつないでから押してください。'); return; }
+  if (!confirm(`共有された内容に置き換えますか？\n入っているもの：${backupSummary(d)}\n今の内容は上書きされます。心配なら、先に「ファイルに保存」で今の内容を残してください。`)) return;
+  await applyBackup(d);
+};
+// リンク（#tt=…）で開いたとき
+(async () => {
+  const m = location.hash.match(/[#&]tt=([^&]+)/); if (!m) return;
+  $('shareCode').value = decodeURIComponent(m[1]); $('shareCode').oninput();
+  document.querySelector('#tabs button[data-tab="misc"]').click();
+  toast('共有された設定があります。キーボードにつないで「この設定を入れる」を押してください', 6000);
+})();
+
+// ---- 最初の設定ガイド ----
+const SWAP_MODS = m => (m & ~0x99) | ((m & 0x01) << 3) | ((m & 0x08) >> 3) | ((m & 0x10) << 3) | ((m & 0x80) >> 3);
+const SWAP_KEY = { 0xE0: 0xE3, 0xE3: 0xE0, 0xE4: 0xE7, 0xE7: 0xE4 }; // 左右の Ctrl ⇔ Win（⌘）
+const swapUsage = u => { u >>>= 0; const mods = u >>> 24, page = (u >>> 16) & 0xFF, id = u & 0xFFFF; const nid = page === 7 && SWAP_KEY[id] ? SWAP_KEY[id] : id; return ((SWAP_MODS(mods) << 24) | (page << 16) | nid) >>> 0; };
+function swapCtrlCmd(b) {
+  const dev = km.devOf(b), f = { key_press: [1], sticky_key: [1], key_toggle: [1], mod_tap: [1, 2], layer_tap: [2] }[dev];
+  if (!f) return null;
+  const nb = { ...b }; f.forEach(i => { nb['param' + i] = swapUsage(b['param' + i]); });
+  return nb.param1 === b.param1 && nb.param2 === b.param2 ? null : nb;
+}
+const guide = {
+  step: 0, ans: {},
+  maybeShow() { if (!v11()) return; try { if (localStorage.getItem(`tt.guide.${state.name}`)) return; } catch {} this.open(); },
+  open() {
+    if (!link) { alert('キーボードにつないでから開いてください。'); return; }
+    const sp = state.values['tb.speed'] ?? 100;
+    this.step = 0; this.ans = { jis: state.values['host.jis'] ?? 0, os: /Mac/.test(navigator.platform) ? 'mac' : 'win', swap: true, speed: sp < 85 ? 70 : sp > 120 ? 140 : 100 };
+    this.render(); $('guideDlg').showModal();
+  },
+  done() { try { localStorage.setItem(`tt.guide.${state.name}`, '1'); } catch {} $('guideDlg').close(); },
+  seg(opts, cur, on) {
+    const s = Object.assign(document.createElement('div'), { className: 'seg' });
+    opts.forEach(([v, t]) => { const b = Object.assign(document.createElement('button'), { textContent: t }); b.classList.toggle('on', v === cur); b.onclick = () => { on(v); this.render(); }; s.append(b); });
+    return s;
+  },
+  render() {
+    const body = $('guideBody'), a = this.ans, P = t => Object.assign(document.createElement('p'), { textContent: t, className: 'desc' });
+    body.innerHTML = ''; $('guideStepNo').textContent = `（${this.step + 1} / 4）`;
+    $('guideBack').disabled = this.step === 0; $('guideNext').textContent = this.step === 3 ? 'この内容で設定する' : '次へ';
+    if (this.step === 0) {
+      body.append(Object.assign(document.createElement('h3'), { textContent: 'PC のキーボードの配列は？' }), P('PC の設定で選んでいるキーボードの種類です。日本語の刻印のキーボード（記号の位置が日本式）なら JIS、英語のキーボードなら US です。記号が正しく出るように変換します。'),
+        this.seg([[0, 'US（英語）'], [1, 'JIS（日本語）']], a.jis, v => { a.jis = v; }));
+    } else if (this.step === 1) {
+      body.append(Object.assign(document.createElement('h3'), { textContent: '使う PC は？' }), this.seg([['win', 'Windows'], ['mac', 'Mac']], a.os, v => { a.os = v; }));
+      if (a.os === 'mac') {
+        const l = document.createElement('label'); l.className = 'switch';
+        const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: a.swap }); c.onchange = () => { a.swap = c.checked; };
+        l.append(c, ' Ctrl と ⌘（Win キー）の位置を入れ替える');
+        body.append(l, P('Mac ではコピー（⌘ + C）などで ⌘ をよく使うので、Windows の Ctrl の位置に ⌘ が来るようにします。すべてのレイヤーのキー（ショートカットを含む）を入れ替えます。コンボとマクロは変えません。あとで「元に戻す」で戻せます。'));
+      } else body.append(P('Windows ならキーマップはそのままで使えます。'));
+    } else if (this.step === 2) {
+      body.append(Object.assign(document.createElement('h3'), { textContent: 'ボールでポインタを動かす速さは？' }), P('あとから「トラックボール」のタブで細かく変えられます。'),
+        this.seg([[70, 'ゆっくり'], [100, 'ふつう'], [140, '速い']], a.speed, v => { a.speed = v; }));
+    } else {
+      const ul = document.createElement('ul');
+      [`PC の配列：${a.jis ? 'JIS（日本語）' : 'US（英語）'}`, `PC：${a.os === 'mac' ? 'Mac' : 'Windows'}${a.os === 'mac' && a.swap ? '（Ctrl と ⌘ を入れ替える）' : ''}`, `ポインタの速さ：${{ 70: 'ゆっくり', 100: 'ふつう', 140: '速い' }[a.speed]}（${a.speed}%）`]
+        .forEach(t => ul.append(Object.assign(document.createElement('li'), { textContent: t })));
+      body.append(Object.assign(document.createElement('h3'), { textContent: 'この内容で設定します' }), ul, P('それぞれのタブで、あとから細かく変えられます。「元に戻す」でも戻せます。'));
+    }
+  },
+  async apply() {
+    const a = this.ans;
+    $('guideNext').disabled = true;
+    try {
+      if (state.values['host.jis'] !== a.jis) await setValue('host.jis', a.jis);
+      if (state.values['tb.speed'] !== undefined && state.values['tb.speed'] !== a.speed) await setValue('tb.speed', a.speed);
+      for (let i = 0; a.os === 'mac' && a.swap && !km.keymap && i < 50; i++) await new Promise(r => setTimeout(r, 200)); // キーマップを読み終わるのを待つ
+      if (a.os === 'mac' && a.swap && km.keymap) {
+        const L0 = km.layer; let n = 0;
+        for (let i = 0; i < km.keymap.layers.length; i++) for (let pos = 0; pos < km.keymap.layers[i].bindings.length; pos++) {
+          const nb = swapCtrlCmd(km.keymap.layers[i].bindings[pos]); if (!nb) continue;
+          km.layer = i; km.sel = pos; await km.setBinding(nb); n++;
+        }
+        km.layer = L0; km.sel = -1; if (n) { await km.save(); km.render(); }
+        toast(`Ctrl と ⌘ を入れ替えました（${n} キー）`);
+      }
+    } finally { $('guideNext').disabled = false; }
+    this.done();
+  },
+};
+$('guideOpen').onclick = () => guide.open();
+$('guideSkip').onclick = () => guide.done();
+$('guideBack').onclick = () => { guide.step = Math.max(0, guide.step - 1); guide.render(); };
+$('guideNext').onclick = () => { if (guide.step < 3) { guide.step++; guide.render(); } else guide.apply(); };
+
+// ---- AI に頼む（Anthropic の Messages API をブラウザから直接呼ぶ） ----
+const ai = {
+  plan: [],
+  keyGet() { try { return localStorage.getItem('tt.ai.key') || ''; } catch { return ''; } },
+  context() {
+    const lines = ['## 設定（キー=いまの値 / 意味 / 範囲）'];
+    for (const [k, v] of Object.entries(state.values)) {
+      const el = document.querySelector(`[data-key="${k}"]`), rng = el && el.min !== undefined && el.min !== '' ? ` / ${el.min}〜${el.max}` : '';
+      lines.push(`${k}=${v} / ${settingName(k)}${rng}`);
+    }
+    if (km.keymap) {
+      const keys = km.keys();
+      lines.push('', '## キーの位置（番号: 横 縦。1 キー = 100、左上が 0 0）', keys.map((k, i) => `${i}:${k.x} ${k.y}`).join(', '));
+      lines.push('', '## キーマップ（レイヤーの番号は並び順。番号: 割り当て）');
+      km.keymap.layers.forEach((l, i) => lines.push(`### レイヤー ${i}「${l.name || 'レイヤー' + l.id}」(id ${l.id})`, l.bindings.map((b, pos) => `${pos}: ${(km.label(b).text ?? km.label(b).main) || '—'}`).join(' | ')));
+    }
+    lines.push('', `PC の配列：${state.values['host.jis'] ? 'JIS' : 'US'}`);
+    return lines.join('\n');
+  },
+  system() {
+    return `あなたは自作キーボード（BobTail Firmware、ZMK ベース）の設定アプリ TailTune の中の助手です。利用者の頼みを、キーボードの設定の変更に置き換えます。
+答えは JSON だけを返します（前後に文章を書かない）。形：
+{"explanation":"日本語で、何をどう変えるかの短い説明","actions":[ ... ]}
+actions の要素は次のどれか：
+- {"type":"set","key":"設定のキー","value":数,"why":"理由"}  … 設定を変える（範囲の中の値。tb.scr_modes などビットで表す設定は、今の値をもとに計算する）
+- {"type":"bind","layer":レイヤーの番号(並び順),"pos":キーの番号,"zmk":"ZMK の書き方","why":"理由"}  … キーの割り当てを変える
+   ZMK の書き方の例：kp A / kp LC(C)（Ctrl+C）/ kp LG(V) / kp LANG1 / kp LANG2 / kp C_VOL_UP / mo 1 / tog 2 / to 0 / sl 1 / mt LSHIFT A / lt 1 SPACE / mkp LCLK / mkp RCLK / trans / none
+- {"type":"htk","pos":キーの番号,"ms":ミリ秒(0 で取り消し),"why":"理由"}  … 長押しのあるキー（mt / lt）だけ、長押しとみなす時間を変える
+頼みが設定で実現できないとき、わからないときは actions を空にして、explanation で理由と、利用者がアプリで何をすればよいかを説明します。
+頼まれていない変更はしません。「右下のキー」などは、キーの位置の座標から判断します。左手と右手は x の値で分かれます。`;
+  },
+  async send() {
+    const key = $('aiKey').value.trim(), ask = $('aiAsk').value.trim();
+    if (!link) { alert('キーボードにつないでから使ってください。'); return; }
+    if (!key) { alert('API キーを入れてください。'); return; }
+    if (!ask) return;
+    try { if ($('aiRemember').checked) localStorage.setItem('tt.ai.key', key); else localStorage.removeItem('tt.ai.key'); } catch {}
+    $('aiSend').disabled = true; $('aiStatus').textContent = 'AI が考えています…';
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: $('aiModel').value, max_tokens: 2000, system: this.system(), messages: [{ role: 'user', content: `${this.context()}\n\n## 頼み\n${ask}` }] }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j?.error?.message || `HTTP ${res.status}`);
+      const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+      const s = text.indexOf('{'), e = text.lastIndexOf('}'); if (s < 0 || e < 0) throw new Error('答えを読めませんでした');
+      this.show(JSON.parse(text.slice(s, e + 1)));
+      $('aiStatus').textContent = '';
+    } catch (err) { $('aiStatus').textContent = `うまくいきませんでした：${err.message}`; }
+    finally { $('aiSend').disabled = false; }
+  },
+  // 提案を、実際に変える内容（適用できるか・前と後）に直す
+  resolve(a) {
+    if (a.type === 'set') {
+      if (!(a.key in state.values)) return { ok: false, text: `設定「${a.key}」はこのキーボードにありません` };
+      const el = document.querySelector(`[data-key="${a.key}"]`), v = Math.round(Number(a.value));
+      if (Number.isNaN(v) || (el && el.min !== '' && (v < Number(el.min) || v > Number(el.max)))) return { ok: false, text: `${settingName(a.key)}：値 ${a.value} は範囲の外です` };
+      return { ok: true, text: `${settingName(a.key)}：${state.values[a.key]} → ${v}`, run: () => setValue(a.key, v) };
+    }
+    if (a.type === 'bind') {
+      const L = km.keymap?.layers[a.layer], cur = L?.bindings[a.pos]; if (!cur) return { ok: false, text: `レイヤー ${a.layer} のキー ${a.pos} はありません` };
+      const b = zmkBind(String(a.zmk || '').trim().replace(/^&/, '').split(/\s+/)), id = b ? km.idOf(b.dev) : -1;
+      if (!b || id < 0) return { ok: false, text: `「${a.zmk}」はこのキーボードで使えない書き方です` };
+      const nb = isPtr(b.dev) ? { behaviorId: id, param1: ptrWith(b.p1, ptrSpec(b.dev, 'key')[0]), param2: 0 } : { behaviorId: id, param1: b.p1, param2: b.p2 };
+      const name = L.name || `レイヤー${L.id}`;
+      return { ok: true, text: `${name}のキー ${a.pos}：${km.label(cur).text ?? km.label(cur).main} → ${km.label(nb).text ?? km.label(nb).main}`, run: async () => { km.layer = a.layer; km.sel = a.pos; await km.setBinding(nb); } };
+    }
+    if (a.type === 'htk') {
+      if (!v11()) return { ok: false, text: 'キーごとの長押しの時間は、新しいファームで使えます' };
+      const ms = Math.round(Number(a.ms)); if (Number.isNaN(ms) || (ms && (ms < 10 || ms > 2000))) return { ok: false, text: `長押しの時間 ${a.ms} は範囲の外です` };
+      return { ok: true, text: `キー ${a.pos} の長押しの時間：${state.htk.get(a.pos) ?? '全体の時間'} → ${ms || '全体の時間'}${ms ? ' ミリ秒' : ''}`, run: () => setHtk(a.pos, ms) };
+    }
+    return { ok: false, text: `わからない提案（${a.type}）` };
+  },
+  show(r) {
+    this.plan = (r.actions || []).map(a => ({ a, ...this.resolve(a) }));
+    $('aiPlanCard').hidden = false; $('aiExplain').textContent = r.explanation || '';
+    const ol = $('aiPlan'); ol.innerHTML = '';
+    this.plan.forEach((p, i) => {
+      const li = document.createElement('li'), l = document.createElement('label');
+      const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: p.ok, disabled: !p.ok }); c.dataset.i = i;
+      l.append(c, ` ${p.text}`); li.append(l);
+      if (p.a.why) li.append(Object.assign(document.createElement('div'), { textContent: p.a.why, style: 'font-size:12.5px;color:var(--mut);margin-left:22px' }));
+      ol.append(li);
+    });
+    $('aiApply').disabled = !this.plan.some(p => p.ok);
+    if (!this.plan.length) ol.append(Object.assign(document.createElement('li'), { textContent: '変える内容はありません。', style: 'list-style:none;color:var(--mut)' }));
+  },
+  async apply() {
+    const todo = [...$('aiPlan').querySelectorAll('input:checked')].map(c => this.plan[Number(c.dataset.i)]);
+    $('aiApply').disabled = true;
+    for (const p of todo) { try { await p.run(); } catch (e) { toast(`できませんでした：${p.text}`); } }
+    $('aiPlanCard').hidden = true; toast(`${todo.length} 個を適用しました。戻すときは「元に戻す」を押してください`, 3500);
+    if (km.keymap) { km.sel = -1; km.render(); }
+  },
+};
+$('aiKey').value = ai.keyGet(); $('aiRemember').checked = !!ai.keyGet();
+$('aiSend').onclick = () => ai.send();
+$('aiApply').onclick = () => ai.apply();
+$('aiCancel').onclick = () => { $('aiPlanCard').hidden = true; };
 
 /* =========================================================================
    キーマップの印刷（すべてのレイヤー・エンコーダー・コンボ・マクロ。印刷の画面で PDF にもできる）

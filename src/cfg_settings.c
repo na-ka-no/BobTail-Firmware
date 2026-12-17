@@ -83,6 +83,8 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_HSCROLL_INV] = {"tb.hscroll_inv", 0, 1, 0, 1, NULL},
     [NS_TB_AM_THR] = {"tb.am_thr", 0, 50, TB_AM_THR_DEF, 1, nakano_trackball_settings_changed},
     [NS_TB_RATE] = {"tb.rate", 0, 1, TB_RATE_DEF, 1, nakano_trackball_settings_changed},
+    [NS_TB_PREC_LAYERS] = {"tb.prec_layers", 0, 0xFFFF, 0, 1, NULL},
+    [NS_TB_PREC_PCT] = {"tb.prec_pct", 10, 100, 35, 5, NULL},
     [NS_TB_SCR_MODES] = {"tb.scr_modes", 0, 0x3FFFFFFF, TB_SCR_DEF, 1,
                          nakano_trackball_settings_changed},
     [NS_ENC_MODE] = {"enc.mode", 0, 7, 0, 1, NULL},

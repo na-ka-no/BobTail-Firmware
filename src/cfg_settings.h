@@ -31,6 +31,8 @@ enum nakano_setting_id {
     NS_TB_HSCROLL_INV, /* 横スクロールの向きを逆にする（0/1） */
     NS_TB_AM_THR,     /* オートマウスレイヤーに入る動きの大きさ */
     NS_TB_RATE,       /* PC に送る回数（0=毎秒 125 回、1=毎秒 250 回） */
+    NS_TB_PREC_LAYERS, /* 精密モードにするレイヤー（ビット。レイヤーの ID） */
+    NS_TB_PREC_PCT,   /* 精密モードの速さ（いつもの速さの何 %） */
     /* エンコーダー */
     NS_ENC_MODE,      /* 回したときの動作（0〜7） */
     NS_ENC_INV,       /* 回す向きを逆に（0/1） */

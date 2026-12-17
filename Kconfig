@@ -61,6 +61,18 @@ config NAKANO_MACRO_TEST_STEPS
     help
       試験用（tests/macro）。既定は「20ms 待つ、A をタップ、50ms 待つ、Shift を押したまま、B をタップ、Shift を離す」。
 
+config NAKANO_TD_TEST_SLOT1
+    string "Test only: tap dance 1 at boot (comma separated: <time ms>,<1 tap>,<2 taps>,<3 taps>,<hold>)"
+    default ""
+    help
+      試験用（tests/tap-dance）。td set の引数と同じ（空白の代わりにカンマ）。空なら何もしない。
+
+config NAKANO_KO_TEST_RULE
+    string "Test only: key override 0 at boot (comma separated: <key hex>,<mods hex>,<replacement hex>)"
+    default ""
+    help
+      試験用（tests/key-override）。ko set の引数と同じ（番号を除き、空白の代わりにカンマ）。空なら何もしない。
+
 config NAKANO_HOST_JIS_DEFAULT
     int "Default for host.jis (0 = US host, 1 = JIS host)"
     default 0
