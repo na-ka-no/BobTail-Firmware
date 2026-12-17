@@ -42,6 +42,9 @@ void nakano_trackball_settings_changed(void) {
     pmw3610_runtime_set_automouse_layer(nakano_setting_get(NS_TB_AM_LAYER));
     pmw3610_runtime_set_scroll_modes(nakano_setting_get(NS_TB_SCR_MODES));
 #endif
+#ifdef PMW3610_RUNTIME_HAS_ORIENTATION
+    pmw3610_runtime_set_orientation(nakano_setting_get(NS_TB_ROT));
+#endif
 #endif
 }
 

@@ -341,6 +341,9 @@
     <div class="card">
       <h2>ポインタの動き</h2>
       <p class="desc">変更はすぐ反映され、キーボードに保存されます。</p>
+      <div class="row"><label class="name">センサーの向き</label>
+        <div class="ctl"><div class="seg" id="rotSeg"><button data-v="0">0°</button><button data-v="1">90°</button><button data-v="2">180°</button><button data-v="3">270°</button></div><span class="val" id="rotNote"></span></div>
+        <div class="help">センサーを取り付けた向きに合わせます（時計回りに 90° ずつ）。ボールを上に転がしたときにポインタが上に動く向きを選んでください。押すとすぐ切り替わるので、動かしながら試せます。スクロールの向きも一緒に変わります。</div></div>
       <div class="row"><label class="name">センサーの解像度（CPI）</label>
         <div class="ctl"><select data-key="tb.cpi"></select></div>
         <div class="help">センサーが細かく動きを読む度合い。大きいほど少しの回転で大きく動きます。</div></div>
@@ -2254,6 +2257,12 @@ async function loadAll() {
     const m = r && r.match(/^ok (\S+) (-?\d+)$/);
     if (m) state.values[m[1]] = Number(m[2]);
   }
+  // センサーの向きの既定（ファームを作ったときの向き）
+  state.rotDef = undefined;
+  if (state.values['tb.rot'] !== undefined) {
+    const r = await link.cmd('range tb.rot'); const m = r && r.match(/^ok range tb\.rot -?\d+ -?\d+ (-?\d+)$/);
+    if (m) state.rotDef = Number(m[1]);
+  }
   bindAll();
   await loadTx();
   const mx = await link.cmd('combo max');
@@ -2331,6 +2340,10 @@ function bindAll() {
     el.addEventListener('change', () => setValue(key, el.type === 'checkbox' ? (el.checked ? 1 : 0) : Number(el.value)));
   });
   document.querySelectorAll('#hostSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === state.values['host.jis']));
+  // センサーの向き（古いファームには設定がないので、押せなくする）
+  const rot = state.values['tb.rot'], rotDef = link ? state.rotDef : PREVIEW_DEFAULTS['tb.rot'];
+  document.querySelectorAll('#rotSeg button').forEach(b => { b.classList.toggle('on', Number(b.dataset.v) === rot); b.disabled = rot === undefined; });
+  $('rotNote').textContent = rot === undefined ? 'ファームが古いため変えられません' : rotDef !== undefined ? `既定は ${rotDef * 90}°` : '';
 }
 async function setValue(key, v) {
   const r = await link.cmd(`set ${key} ${v}`);
@@ -2344,6 +2357,7 @@ async function setValue(key, v) {
   for (let c = 200; c <= 3200; c += 200) { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.append(o); }
 })();
 document.querySelectorAll('#hostSeg button').forEach(b => b.onclick = () => setValue('host.jis', Number(b.dataset.v)));
+document.querySelectorAll('#rotSeg button').forEach(b => b.onclick = () => setValue('tb.rot', Number(b.dataset.v)));
 
 /* =========================================================================
    Bluetooth の送信出力
@@ -3484,7 +3498,7 @@ $('macTest').onclick = () => mac.test();
 // 表示に使う既定値（src/cfg_settings.c の既定値と、右手の .conf の値。ファームを変えたらここも合わせる）
 const PREVIEW_DEFAULTS = { 'tb.cpi': 600, 'tb.speed': 100, 'tb.accel': 0, 'tb.am_on': 1, 'tb.am_ms': 800, 'tb.scroll_div': 16, 'tb.scroll_inv': 0, 'tb.smart': 1, 'tb.awake': 0,
   'tb.squal_min': 0, 'tb.jitter': 0, 'enc.mode': 0, 'enc.inv': 0, 'enc.taps': 1, 'host.jis': 0, 'pwr.sleep_min': 0, 'bat.mode': 0, 'bat.min_mv': 1950, 'bat.max_mv': 2350,
-  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10 };
+  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10, 'tb.rot': 2 };
 const viewPicker = new KeyPicker($('kmpPick'));
 const preview = {
   map: null, layer: 0,

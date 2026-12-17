@@ -37,6 +37,12 @@ LOG_MODULE_REGISTER(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #define TB_AM_LAYER_DEF 0
 #define TB_SCR_DEF 0
 #endif
+/* センサーの向きの初期値は、右手の .conf の CONFIG_PMW3610_ORIENTATION_* */
+#define TB_ROT_DEF                                                                                 \
+    (IS_ENABLED(CONFIG_PMW3610_ORIENTATION_90)    ? 1                                              \
+     : IS_ENABLED(CONFIG_PMW3610_ORIENTATION_180) ? 2                                              \
+     : IS_ENABLED(CONFIG_PMW3610_ORIENTATION_270) ? 3                                              \
+                                                  : 0)
 
 struct setting_def {
     const char *key;
@@ -66,6 +72,7 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_SQUAL_MIN] = {"tb.squal_min", 0, 150, 0, 1, nakano_trackball_settings_changed},
     [NS_TB_JITTER] = {"tb.jitter", 0, 30, 0, 1, nakano_trackball_settings_changed},
     [NS_TB_AM_LAYER] = {"tb.am_layer", 0, 15, TB_AM_LAYER_DEF, 1, nakano_trackball_settings_changed},
+    [NS_TB_ROT] = {"tb.rot", 0, 3, TB_ROT_DEF, 1, nakano_trackball_settings_changed},
     [NS_TB_SCR_MODES] = {"tb.scr_modes", 0, 0x3FFFFFFF, TB_SCR_DEF, 1,
                          nakano_trackball_settings_changed},
     [NS_ENC_MODE] = {"enc.mode", 0, 7, 0, 1, NULL},
