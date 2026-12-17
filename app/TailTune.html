@@ -109,6 +109,9 @@
   .meter .bar2 { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
   .meter .bar2 > i { display: block; height: 100%; background: var(--acc); width: 0; transition: width .2s; }
   .preview-banner { border-color: var(--acc); }
+  .cdup { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--ng); border-radius: 8px; color: var(--ng); font-size: 13px; line-height: 1.6; }
+  .cdup button { margin-left: 6px; }
+  .combo-shadow { color: var(--ng) !important; }
   .banner-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; color: var(--mut); }
   /* キーマップの印刷：画面では隠し、印刷のときはこれだけを出す */
   #printArea { display: none; }
@@ -658,6 +661,7 @@
     <div class="row"><label class="name">有効なレイヤー</label>
       <div class="ctl chips" id="cLayers"></div>
       <div class="help">何も選ばなければ、すべてのレイヤーで有効。</div></div>
+    <p id="cDup" class="cdup" role="alert" hidden></p>
     <details style="margin:6px 0 4px"><summary style="cursor:pointer;color:var(--mut);font-size:13px">詳細</summary>
       <div class="row"><label class="name">離すタイミング</label>
         <div class="ctl"><select id="cSlow"><option value="0">どれか1つを離したら</option><option value="1">全部離したら</option></select></div></div>
@@ -2380,6 +2384,13 @@ async function loadCombos() {
 const describeOutput = c => bindLabel({ dev: c.beh, p1: c.p1, p2: c.p2 })?.text ?? `${c.beh} ${c.p1} ${c.p2}`;
 function keyLabelShort(pos) { return (KEY_LABEL[pos] || String(pos)).split('\n')[0]; }
 $('fwOldGo').onclick = () => document.querySelector('#tabs button[data-tab="fw"]').click();
+// 同じキーの組で、使うレイヤーが重なるコンボ。キーボードでは番号の小さいほうだけが動き、もう一方は無視される
+// （レイヤーが重ならなければ、両方とも動く。レイヤー 0 = すべて）
+const sameKeys = (a, b) => a.length === b.length && a.every(k => b.includes(k));
+const layersOverlap = (m1, m2) => !m1 || !m2 || ((m1 & m2) >>> 0) !== 0;
+function comboConflicts(idx, keys, mask) {
+  return state.combos.filter(c => c.used && c.idx !== idx && sameKeys(c.keys, keys) && layersOverlap(c.mask, mask));
+}
 function renderCombos() {
   const tb = $('comboList'), ok = comboSafe(); tb.innerHTML = '';
   const used = state.combos.filter(c => c.used);
@@ -2390,6 +2401,8 @@ function renderCombos() {
     tr.innerHTML = `<td class="n">${c.idx + 1}</td><td><b></b> → <span></span><div style="font-size:12px;color:var(--mut)"></div></td><td class="act"><button>編集</button></td>`;
     tr.querySelector('b').textContent = c.keys.map(keyLabelShort).join(' + '); tr.querySelector('span').textContent = describeOutput(c);
     tr.querySelector('div').textContent = `${c.timeout} ms ／ レイヤー: ${layers}`;
+    const win = comboConflicts(c.idx, c.keys, c.mask).filter(o => o.idx < c.idx);
+    if (win.length) tr.querySelector('div').insertAdjacentHTML('beforeend', `<div class="combo-shadow">コンボ ${win.map(o => o.idx + 1).join('・')} と同じキーで、使うレイヤーも重なっているため、このコンボは動きません。キーかレイヤーを変えてください。</div>`);
     tr.querySelector('button').onclick = () => openCombo(c.idx); tr.querySelector('button').disabled = !ok;
     tb.append(tr);
   });
@@ -2409,12 +2422,27 @@ function showComboOut() {
 ['rawBeh', 'rawP1', 'rawP2'].forEach(id => { $(id).onchange = () => {
   const beh = $('rawBeh').value.trim(); comboOut = beh ? BIND(beh, Number($('rawP1').value || 0), Number($('rawP2').value || 0)) : null; showComboOut();
 }; });
+// 編集中のコンボが、ほかのコンボとぶつかっていないか（ぶつかっていれば保存できない）
+function curMask() { return [...document.querySelectorAll('#cLayers input')].reduce((m, cb) => cb.checked ? (m | (1 << Number(cb.value))) >>> 0 : m, 0); }
+function checkComboDup() {
+  const box = $('cDup'), hit = selKeys.length ? comboConflicts(editIdx, selKeys, curMask()) : [];
+  box.hidden = !hit.length; $('cSave').disabled = hit.length > 0;
+  if (!hit.length) { box.innerHTML = ''; return hit; }
+  const o = hit[0];
+  box.textContent = `このキーの組（${selKeys.map(keyLabelShort).join(' + ')}）は、コンボ ${o.idx + 1}（→ ${describeOutput(o).replace(/<[^>]*>/g, '')}）と同じで、使うレイヤーも重なっています。このままでは片方しか動かないので、保存できません。キーを変えるか、どちらかのコンボの「使うレイヤー」が重ならないようにしてください。`;
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `コンボ ${o.idx + 1} を開く` });
+  b.onclick = () => { $('comboDlg').close(); openCombo(o.idx); };
+  box.append(b);
+  return hit;
+}
+$('cLayers').addEventListener('change', checkComboDup);
 function drawSel() {
   drawKeyboard($('kbd'), KEY_LAYOUT, 720, pos => { const [main, sub] = (KEY_LABEL[pos] ?? String(pos)).split('\n'); return { main, sub }; }, pos => {
     const i = selKeys.indexOf(pos);
     if (i >= 0) selKeys.splice(i, 1); else if (selKeys.length < 4) selKeys.push(pos); else toast('キーは4個までです');
     drawSel();
   }, selKeys);
+  checkComboDup();
 }
 // コンボの画面のレイヤーの選択肢（キーマップを読めたら実際のレイヤーに合わせる）
 function rebuildComboLayerControls() {
@@ -2442,7 +2470,8 @@ async function saveCombo() {
   if (!comboOut) { toast('出すものを一覧から選んでください'); return; }
   const { dev: beh, p1, p2 } = comboOut;
   if (!/^[A-Za-z0-9_]{1,19}$/.test(beh)) { toast('動作名を確認してください'); return; }
-  const mask = [...document.querySelectorAll('#cLayers input')].reduce((m, cb) => cb.checked ? m | (1 << Number(cb.value)) : m, 0);
+  const mask = curMask();
+  if (checkComboDup().length) { toast('同じキーのコンボがあるため、保存できません'); return; }
   const timeout = Math.max(10, Math.min(2000, Number($('cTimeout').value) || 50));
   const idle = Math.max(-1, Math.min(2000, Number($('cIdle').value)));
   const r = await link.cmd(`combo set ${editIdx} ${selKeys.join(',')} ${timeout} 0x${mask.toString(16)} ${$('cSlow').value} ${idle} ${beh} 0x${p1.toString(16)} 0x${p2.toString(16)}`);
