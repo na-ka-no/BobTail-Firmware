@@ -123,3 +123,10 @@ config NAKANO_SLEEP
     select ZMK_PM_DEVICE_SUSPEND_RESUME
 
 endif
+
+config NAKANO_LEFT_USB_RESET
+    bool "Peripheral: accept a pairing reset command over USB (virtual serial)"
+    default y if ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL && USB_CDC_ACM
+    help
+      左手（ペリフェラル）を USB でつないだときだけ、仮想シリアルで「右手の記録を消して再起動」を受け付ける。
+      設定アプリの「左右のつながりを直す」で使う。

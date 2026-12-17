@@ -729,6 +729,18 @@
         <div class="help">16 バイトまで（英数字なら 16 文字、日本語は 1 文字 3 バイトなので 5 文字まで）。電波で知らせる情報に入る長さの上限です。</div></div>
       <div class="note">すでにペアリングしている PC には、前の名前が残ることがあります（Windows は名前を覚えているため）。新しい名前で表示させたいときは、PC 側でいったん削除してペアリングし直してください。</div>
     </div>
+    <div class="card" id="pairCard">
+      <h2>左右のつながりを直す</h2>
+      <p class="desc">左手のキーが効かない・左右がつながらないときに使います。右手と左手は、お互いの「ペアリングの記録」（相手の住所と合言葉）を保存していて、片方だけ消えたり古くなったりすると、つながらなくなります。ここで左右の記録を両方消すと、つなぎ直せます（設定の初期化のファームを書き込む必要はありません）。キーマップや設定は消えません。</p>
+      <div class="row"><label class="name">1. 左手の記録を消す</label>
+        <div class="ctl"><button id="pairLeft">左手の記録を消す</button><span class="val" id="pairLeftNote"></span></div>
+        <div class="help">左手だけを USB ケーブルで PC につないでから押します（右手は外しておくと選びやすくなります）。出てきた一覧から「cool642tb-mini_L」などの左手のポートを選びます。左手は記録を消したあと再起動します。電池で使っているときは、この命令は届きません。</div></div>
+      <div class="row"><label class="name">2. 右手の記録を消す</label>
+        <div class="ctl"><button id="pairRight">右手の記録を消す</button><span class="val" id="pairRightNote"></span></div>
+        <div class="help">右手にこの画面でつないでから押します。右手は左手の記録を消して再起動するので、いったん接続が切れます。再起動した右手が、近くで待っている左手を見つけて、自動でつなぎ直します。</div></div>
+      <div id="pairMsg" class="note" hidden></div>
+      <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">左右とも、新しいファーム（版数 13 から）が入っている必要があります。左手の記録を消すには、パソコンの Chrome か Edge が必要です（USB の仮想シリアルを使うため）。</p>
+    </div>
   </section>
 
   <!-- 電池 -->
@@ -4628,9 +4640,66 @@ async function flashUf2(f) {
 }
 $('flashDoneOk').onclick = () => $('flashDoneDlg').close();
 
+
+// ---- 左右のつながりを直す（左手は USB の仮想シリアル、右手は設定アプリの命令） ----
+const pair = {
+  msg(t, cls) { const el = $('pairMsg'); el.hidden = false; el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); },
+  render() {
+    $('pairLeft').disabled = !('serial' in navigator);
+    $('pairLeftNote').textContent = 'serial' in navigator ? '' : 'このブラウザでは使えません（パソコンの Chrome・Edge）';
+    const ok = !!link && state.proto >= 13;
+    $('pairRight').disabled = !ok;
+    $('pairRightNote').textContent = !link ? '右手につなぐと押せます' : ok ? '' : '右手のファームが古いため使えません（版数 13 から）';
+  },
+  // 左手の仮想シリアルに 1 行送り、返事を 1 行受け取る
+  async ask(port, text, ms = 2000) {
+    const w = port.writable.getWriter(); await w.write(new TextEncoder().encode(text + '\n')); w.releaseLock();
+    const r = port.readable.getReader(), dec = new TextDecoder(); let buf = '';
+    const timer = setTimeout(() => r.cancel().catch(() => {}), ms);
+    try {
+      while (true) { const { value, done } = await r.read(); if (done) break; buf += dec.decode(value); const m = buf.match(/(ok|err)[^\r\n]*/); if (m && /[\r\n]/.test(buf.slice(m.index))) return m[0]; }
+    } catch {} finally { clearTimeout(timer); r.releaseLock(); }
+    return null;
+  },
+  async left() {
+    let port;
+    try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1D50, usbProductId: 0x615E }] }); }
+    catch (e) { if (e.name !== 'NotFoundError') this.msg(`ポートを開けませんでした（${e.message}）`, 'ng'); return; }
+    try {
+      await port.open({ baudRate: 115200 });
+      const info = await this.ask(port, 'nkinfo'), m = info && info.match(/^ok left (\d+) (\d+)/);
+      if (!m) { this.msg('左手からの返事がありませんでした。左手のポートを選んだか、左手に新しいファーム（版数 13 から）が入っているか確かめてください。', 'ng'); return; }
+      if (!confirm(`左手が見つかりました（記録している右手：${m[2]} 個）。\n左手の記録を消して、左手を再起動しますか？`)) return;
+      const r = await this.ask(port, 'nkreset split');
+      if (r !== 'ok split reset') { this.msg(`消せませんでした（${r ?? '返事なし'}）`, 'ng'); return; }
+      this.msg('左手の記録を消しました。左手は再起動して、つなぎ直しを待っています。次に「2. 右手の記録を消す」を押してください（右手を USB か Bluetooth でこの画面につないでから）。', 'ok');
+      toast('左手の記録を消しました');
+    } catch (e) { this.msg(`左手と通信できませんでした（${e.message}）`, 'ng'); }
+    finally { try { await port.close(); } catch {} }
+  },
+  async right() {
+    if (!link || state.proto < 13) return;
+    const st = await link.cmd('split', 2000, true), n = st?.match(/^ok split (\d+)/)?.[1];
+    if (!confirm(`右手が記録している左手（${n ?? '?'} 個）の記録を消して、右手を再起動します。\n先に「1. 左手の記録を消す」をすませてください。進みますか？`)) return;
+    const r = await link.cmd('split forget', 3000, true);
+    if (!r?.startsWith('ok split forget')) { this.msg(`消せませんでした（${r ?? '返事なし'}）`, 'ng'); return; }
+    this.msg('右手の記録を消しました。右手が再起動して、左手を探しています。10 秒ほど待ってから左手のキーを押して、効くか確かめてください。効かないときは、左右の電源を入れ直してください。', 'ok');
+    $('flashDoneTitle').textContent = '左右の記録を消しました';
+    $('flashDoneText').textContent = '右手が再起動し、近くで待っている左手と自動でつなぎ直します。10 秒ほど待ってから、左手のキーを押して確かめてください。右手は再起動したので、この画面との接続は切れます（設定を続けるときは「キーボードに接続」を押してください）。';
+    $('flashDoneDlg').showModal();
+  },
+};
+$('pairLeft').onclick = () => pair.left();
+$('pairRight').onclick = () => pair.right();
+{ const raw = setConnected; setConnected = function (on) { raw(on); pair.render(); }; }
+pair.render();
+
 // ---- 更新履歴・ファームの版の表示 ----
 // fw = ファーム（キーボードに書き込むと使える）、app = この設定アプリ（ページを開き直すと使える）
 const CHANGES = [
+  { v: 13, date: '2026-12-17',
+    fw: ['左右のつながりを直す：右手は設定アプリから、左手は USB でつないでブラウザから、ペアリングの記録を消せる（設定の初期化のファームを書き込まなくてよい）'],
+    app: ['「Bluetooth」のタブに「左右のつながりを直す」', 'ブラウザからの書き込みで、キーボードが再起動したのを確かめてから「書き込みが完了しました」を出す'] },
   { v: 12, date: '2026-12-17',
     fw: ['ボールのモード：レイヤーごとに、ボールで矢印・ページ送り・音量・タブの切り替え・拡大縮小・元に戻す・自分で決めたキーを送る', 'ジェスチャー：キーを押したままボールを転がした向きで動作が変わる（4 個まで）',
          'オートマウスの戻り方：時間では戻らない・クリックで戻る・ほかのキーで戻る。「マウスから戻る」キー（日本語入力のオン・オフ付きも）', '直線補正：縦か横にまっすぐ動かしやすくする', 'Mac と Windows の切り替え：Mac のとき Ctrl と ⌘ を入れ替える・Mac 用のレイヤーを重ねる（キーでも切り替えられる）'],

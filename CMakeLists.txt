@@ -54,6 +54,11 @@ if(CONFIG_ZMK_SPLIT OR CONFIG_NAKANO_SETTINGS)
   target_sources_ifdef(CONFIG_SOC_SERIES_NRF52X app PRIVATE src/fatal_restart.c)
 endif()
 
+# 左手：USB でつないだときだけ、左右のつながりを直す命令を受け付ける（left_usb.c）
+if(CONFIG_NAKANO_LEFT_USB_RESET)
+  target_sources(app PRIVATE src/left_usb.c)
+endif()
+
 if(CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE
     src/cfg_settings.c
@@ -79,6 +84,7 @@ if(CONFIG_NAKANO_CONFIG)
     src/tb_view.c
     src/bt_profiles.c
     src/live.c
+    src/split_forget.c
   )
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_USB app PRIVATE src/cfg_hid_usb.c)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)

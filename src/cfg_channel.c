@@ -15,6 +15,8 @@
 #include "nakano_cfg.h"
 #include "cfg_channel.h"
 #include "ball_rt.h"
+
+int nakano_split_cmd(const char *args, char *reply, size_t size); /* split_forget.c */
 #include "cfg_settings.h"
 #include "combo_rt.h"
 #include "hold_tap_rt.h"
@@ -307,6 +309,10 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
     }
     if (!strncmp(cmd, "gs ", 3)) {
         nakano_gs_cmd(cmd + 3, reply, reply_size);
+        return;
+    }
+    if (!strcmp(cmd, "split") || !strncmp(cmd, "split ", 6)) {
+        nakano_split_cmd(cmd + 5, reply, reply_size);
         return;
     }
     if (!strcmp(cmd, "btp") || !strncmp(cmd, "btp ", 4)) {
