@@ -87,6 +87,10 @@
   .td-acts button.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
   .ko-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
   .share-code { width: 100%; min-height: 80px; font-family: ui-monospace, monospace; font-size: 11.5px; word-break: break-all; }
+  footer.site { max-width: 920px; margin: 8px auto 28px; padding: 0 16px; font-size: 12px; color: var(--mut); text-align: center; line-height: 1.9; }
+  footer.site a { color: var(--mut); text-decoration: underline; text-underline-offset: 2px; margin: 0 6px; white-space: nowrap; }
+  footer.site a:hover { color: var(--acc); }
+  .xlink { color: var(--acc); }
   dialog.guide { max-width: 560px; width: 94vw; padding: 20px 24px; }
   dialog.guide .gstep { min-height: 170px; }
   dialog.guide .seg button { padding: 8px 14px; }
@@ -706,8 +710,8 @@
     </div>
     <div class="card">
       <h2>共有コード</h2>
-      <p class="desc">上と同じ内容を、文字の並び（共有コード）やリンクにします。X や note に貼って、ほかの人に自分のキーマップを渡せます。受け取った人は、ここに貼るかリンクを開いて「この設定を入れる」を押します。</p>
-      <div class="ctl"><button id="shareMake">共有コードを作る</button><button id="shareCopy" disabled>コードをコピー</button><button id="shareLink" disabled>リンクをコピー</button><span class="val" id="shareInfo"></span></div>
+      <p class="desc">上と同じ内容を、文字の並び（共有コード）やリンクにします。X や note に貼って、ほかの人に自分のキーマップを渡せます。「X に投稿」を押すと、リンク入りの投稿画面が開きます。受け取った人は、ここに貼るかリンクを開いて「この設定を入れる」を押します。</p>
+      <div class="ctl"><button id="shareMake">共有コードを作る</button><button id="shareCopy" disabled>コードをコピー</button><button id="shareLink" disabled>リンクをコピー</button><button id="shareX" title="共有リンクを入れた X の投稿画面を開きます（投稿する前に文章を変えられます）">X に投稿</button><span class="val" id="shareInfo"></span></div>
       <textarea id="shareCode" class="share-code" placeholder="ここに共有コードを貼ると、中身を確かめてから入れられます"></textarea>
       <div class="ctl"><button id="shareApply" class="primary">この設定を入れる</button><span class="val" id="shareWhat"></span></div>
       <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">共有コードには、Bluetooth の名前・接続先のメモは入りません。キーの位置は同じキーボード（BobTailESC・BobTail・cool642tb-mini）どうしで合います。</p>
@@ -732,6 +736,7 @@
       <p class="desc" id="fwInfo">このページにはファームが入っていません。GitHub のビルドで作られた「TailTune」のページ（または公開しているページ）を使うと、ここからダウンロードできます。</p>
       <div id="fwVer" class="note" hidden></div>
       <div id="fwList"></div>
+      <p class="desc" style="margin-top:10px">新しいファームや機能のお知らせは、X（<a class="xlink" href="https://x.com/na__ka__no" target="_blank" rel="noopener">@na__ka__no</a>）で流しています。</p>
     </div>
     <div class="card">
       <h2>書き込み方</h2>
@@ -747,6 +752,13 @@
   </section>
 
 </main>
+<footer class="site">
+  <span>TailTune ／ BobTail Firmware ― by なかの</span><br>
+  <a href="https://x.com/na__ka__no" target="_blank" rel="noopener">X @na__ka__no</a>
+  <a href="https://nakanoo.booth.pm" target="_blank" rel="noopener">BOOTH（キーボードの販売）</a>
+  <a href="https://note.com/na__ka__no" target="_blank" rel="noopener">note</a>
+  <a href="https://github.com/na-ka-no/BobTail-Firmware" target="_blank" rel="noopener">GitHub</a>
+</footer>
 
 <!-- コンボの編集 -->
 <dialog id="comboDlg">
@@ -2842,7 +2854,7 @@ const km = {
         // どこで止まっているかを調べるための数（キーボードの中の通り道の記録）
         const t = state.proto >= 6 ? await link.cmd('tunnel', 1500, true) : null;
         const esc = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-        this.setMsg(`キーマップを読み込めませんでした（${esc(e.message || e)}）。` +
+        this.setMsg(`キーマップを読み込めませんでした（${esc(e.message || e)}）。直らないときは、下の記録を X の <a class="xlink" href="https://x.com/na__ka__no" target="_blank" rel="noopener">@na__ka__no</a> に送ってください。` +
           (t ? `<div style="font-size:12px;color:var(--mut);margin-top:8px">原因を調べるための記録（この行をそのまま送ってください）：<br><code style="user-select:all">${esc(t)}</code></div>` : ''), true);
         log(`キーマップの読み込みに失敗: ${e.message || e} / ${t}`, 'ng');
       }
@@ -4344,6 +4356,13 @@ $('shareMake').onclick = async () => {
   $('shareInfo').textContent = `${code.length} 文字`; $('shareWhat').textContent = `入っているもの：${backupSummary(d)}`;
 };
 $('shareCopy').onclick = async () => { await navigator.clipboard.writeText($('shareCode').value); toast('共有コードをコピーしました'); };
+// X の投稿画面を、文章とリンクを入れた状態で開く（X の「投稿用リンク」。ログインや連携は不要）
+$('shareX').onclick = async () => {
+  if (!$('shareCode').value.trim() || $('shareCopy').disabled) { if (!link) { alert('キーボードにつないでから押してください（キーマップを読み取って共有リンクを作ります）。'); return; } await $('shareMake').onclick(); }
+  const text = '自分のキーマップを共有します。リンクを開くと、キーボードに入れられます。\n#BobTailESC #TailTune @na__ka__no';
+  const url = shareUrl($('shareCode').value.trim());
+  window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+};
 $('shareLink').onclick = async () => { await navigator.clipboard.writeText(shareUrl($('shareCode').value.trim())); toast('リンクをコピーしました'); };
 $('shareCode').oninput = async () => {
   const v = $('shareCode').value.trim(); if (!v) { $('shareWhat').textContent = ''; return; }
@@ -4411,7 +4430,7 @@ const guide = {
       const ul = document.createElement('ul');
       [`PC の配列：${a.jis ? 'JIS（日本語）' : 'US（英語）'}`, `PC：${a.os === 'mac' ? 'Mac' : 'Windows'}${a.os === 'mac' && a.swap ? '（Ctrl と ⌘ を入れ替える）' : ''}`, `ポインタの速さ：${{ 70: 'ゆっくり', 100: 'ふつう', 140: '速い' }[a.speed]}（${a.speed}%）`]
         .forEach(t => ul.append(Object.assign(document.createElement('li'), { textContent: t })));
-      body.append(Object.assign(document.createElement('h3'), { textContent: 'この内容で設定します' }), ul, P('それぞれのタブで、あとから細かく変えられます。「元に戻す」でも戻せます。'));
+      body.append(Object.assign(document.createElement('h3'), { textContent: 'この内容で設定します' }), ul, P('それぞれのタブで、あとから細かく変えられます。「元に戻す」でも戻せます。'), P('わからないことがあれば、X の @na__ka__no まで気軽に聞いてください。'));
     }
   },
   async apply() {
