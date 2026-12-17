@@ -23,9 +23,12 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mut); display: inline-block; margin-right: 6px; }
   .dot.on { background: var(--ok); }
   .spacer { flex: 1; }
-  nav { max-width: 920px; margin: 0 auto; padding: 0 12px; display: flex; gap: 2px; overflow-x: auto; }
-  nav button { border: 0; background: none; padding: 10px 12px; font: inherit; color: var(--mut); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav { max-width: 1180px; margin: 0 auto; padding: 0 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; }
+  nav button { border: 0; background: none; padding: 10px 9px; font: inherit; color: var(--mut); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
   nav button.active { color: var(--fg); border-bottom-color: var(--acc); font-weight: 600; }
+  nav .tab-grp { align-self: center; font-size: 11px; color: var(--mut); padding: 2px 4px 0 10px; margin-left: 4px; border-left: 1px solid var(--line); white-space: nowrap; letter-spacing: .02em; }
+  nav .tab-g { display: flex; flex-wrap: nowrap; }
+  nav .tab-g:first-child .tab-grp { border-left: 0; margin-left: 0; padding-left: 0; }
   main { max-width: 920px; margin: 0 auto; padding: 20px; }
   .tab { display: none; } .tab.active { display: block; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
@@ -79,7 +82,12 @@
   .km-view { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; }
   .km-view .seg button { padding: 3px 10px; }
   #kmViewInfo { color: var(--mut); }
-  .hist-btn { padding: 4px 10px; }
+  .hist-btn { padding: 6px 12px; }
+  .hist-bar { position: fixed; right: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+  .hist-bar .hist-btn { border-radius: 999px; }
+  .hist-last { font-size: 12px; color: var(--mut); max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
+  .hist-last:empty { display: none; }
+  footer.site { padding-bottom: 56px; }
   .td-row { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .td-acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .bm-row { flex-wrap: wrap; }
@@ -246,24 +254,31 @@
     <h1 id="title">TailTune</h1>
     <span class="who"><span class="dot" id="dot"></span><span id="status">未接続</span><button id="fwBadge" class="fw-badge" hidden></button></span>
     <span class="spacer"></span>
-    <button class="hist-btn" id="undoBtn" title="元に戻す（Ctrl + Z）" disabled>↶ 元に戻す</button>
-    <button class="hist-btn" id="redoBtn" title="やり直す（Ctrl + Shift + Z または Ctrl + Y）" disabled>↷ やり直す</button>
     <button class="primary" id="connect">キーボードに接続</button>
     <button id="disconnect" hidden>切断</button>
   </div>
   <nav id="tabs">
-    <button data-tab="km" class="active">キーマップ</button>
-    <button data-tab="ht">長押し</button>
-    <button data-tab="tb">トラックボール</button>
-    <button data-tab="combo">コンボ</button>
-    <button data-tab="mac">マクロ</button>
-    <button data-tab="spk">特別なキー</button>
-    <button data-tab="host">入力（US / JIS）</button>
-    <button data-tab="bt">Bluetooth</button>
-    <button data-tab="bat">電池</button>
-    <button data-tab="pwr">節電</button>
-    <button data-tab="fw">ファーム</button>
-    <button data-tab="misc">保存・共有</button>
+    <span class="tab-g">
+      <span class="tab-grp" title="キーの割り当てと、キーで動かすもの">キー</span>
+      <button data-tab="km" class="active">キーマップ</button>
+      <button data-tab="tb">トラックボール</button>
+      <button data-tab="combo">コンボ</button>
+      <button data-tab="mac">マクロ</button>
+      <button data-tab="spk">特別なキー</button>
+      <button data-tab="ht">長押し</button>
+    </span>
+    <span class="tab-g">
+      <span class="tab-grp" title="PC とのつなぎ方と、キーボード本体">PC・本体</span>
+      <button data-tab="host">入力・Mac</button>
+      <button data-tab="bt">Bluetooth</button>
+      <button data-tab="bat">電池</button>
+      <button data-tab="pwr">節電</button>
+    </span>
+    <span class="tab-g">
+      <span class="tab-grp" title="設定の保存・共有と、ファームの更新">保存・更新</span>
+      <button data-tab="misc">保存・共有</button>
+      <button data-tab="fw">ファーム</button>
+    </span>
   </nav>
 </header>
 
@@ -446,24 +461,77 @@
     <div class="card">
       <h2>ポインタの動き</h2>
       <p class="desc">変更はすぐ反映され、キーボードに保存されます。</p>
-      <div class="row"><label class="name">センサーの向き</label>
-        <div class="ctl"><div class="seg" id="rotSeg"><button data-v="0">0°</button><button data-v="1">90°</button><button data-v="2">180°</button><button data-v="3">270°</button></div><span class="val" id="rotNote"></span></div>
-        <div class="help">センサーを取り付けた向きに合わせます（時計回りに 90° ずつ）。ボールを上に転がしたときにポインタが上に動く向きを選んでください。押すとすぐ切り替わるので、動かしながら試せます。スクロールの向きも一緒に変わります。</div></div>
-      <div class="row"><label class="name">センサーの解像度（CPI）</label>
-        <div class="ctl"><select data-key="tb.cpi"></select></div>
-        <div class="help">センサーが細かく動きを読む度合い。大きいほど少しの回転で大きく動きます。</div></div>
-      <div class="row"><label class="name">PC に送る回数</label>
-        <div class="ctl"><div class="seg" data-seg="tb.rate"><button data-v="0">毎秒 125 回</button><button data-v="1">毎秒 250 回</button></div><span class="val" data-segnote="tb.rate"></span></div>
-        <div class="help">ボールの動きを PC に知らせる回数です。センサー自体はどちらでも毎秒 250 回読んでいて、125 回のときは 2 回分をまとめて送っています。250 回にするとポインタの動きがなめらかになりますが、無線では電池の減りが早くなり、PC との通信量も増えます。</div></div>
       <div class="row"><label class="name">速さ</label>
         <div class="ctl"><input type="range" data-key="tb.speed" min="10" max="400" step="5"><span class="val" data-show="tb.speed" data-unit="%"></span></div>
         <div class="help">解像度とは別に、PCに送る量を何倍にするか。100% がそのまま。</div></div>
       <div class="row"><label class="name">加速</label>
         <div class="ctl"><input type="range" data-key="tb.accel" min="0" max="10" step="1"><span class="val" data-show="tb.accel" data-fmt="accel"></span></div>
         <div class="help">速く転がしたときだけ大きく動かします。ゆっくり動かしたときの細かさは変わりません。</div></div>
+      <div class="row"><label class="name">センサーの解像度（CPI）</label>
+        <div class="ctl"><select data-key="tb.cpi"></select></div>
+        <div class="help">センサーが細かく動きを読む度合い。大きいほど少しの回転で大きく動きます。</div></div>
       <div class="row"><label class="name">直線補正</label>
         <div class="ctl"><div class="seg" data-seg="tb.snap"><button data-v="0">しない</button><button data-v="1">いつも</button><button data-v="2">精密モードのときだけ</button></div><span class="val" data-segnote="tb.snap"></span></div>
         <div class="help">動かし始めの向きが縦か横に近いとき、その向きだけに動かします（まっすぐな線を引く・表をたどるときに）。ボールを 0.15 秒止めると、次の動かし始めで向きを決め直します。斜めに動かし始めたときは補正しません。</div></div>
+      <div class="row"><label class="name">PC に送る回数</label>
+        <div class="ctl"><div class="seg" data-seg="tb.rate"><button data-v="0">毎秒 125 回</button><button data-v="1">毎秒 250 回</button></div><span class="val" data-segnote="tb.rate"></span></div>
+        <div class="help">ボールの動きを PC に知らせる回数です。センサー自体はどちらでも毎秒 250 回読んでいて、125 回のときは 2 回分をまとめて送っています。250 回にするとポインタの動きがなめらかになりますが、無線では電池の減りが早くなり、PC との通信量も増えます。</div></div>
+      <div class="row"><label class="name">センサーの向き</label>
+        <div class="ctl"><div class="seg" id="rotSeg"><button data-v="0">0°</button><button data-v="1">90°</button><button data-v="2">180°</button><button data-v="3">270°</button></div><span class="val" id="rotNote"></span></div>
+        <div class="help">センサーを取り付けた向きに合わせます（時計回りに 90° ずつ）。ボールを上に転がしたときにポインタが上に動く向きを選んでください。押すとすぐ切り替わるので、動かしながら試せます。スクロールの向きも一緒に変わります。</div></div>
+    </div>
+    <div class="card">
+      <h2>オートマウスレイヤー</h2>
+      <p class="desc">ボールを転がすと自動でマウス用レイヤー（クリックなど）に切り替わる機能です。</p>
+      <div class="row"><label class="name">オートマウスレイヤー</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.am_on"> 使う</label></div></div>
+      <div class="row"><label class="name">切り替えるレイヤー</label>
+        <div class="ctl"><select data-key="tb.am_layer" id="amLayer"></select></div>
+        <div class="help">ボールを転がしたときに切り替わるレイヤー。下の「スクロール」でスクロールにしているレイヤーを選ぶと、転がした瞬間からスクロールになります。</div></div>
+      <div class="row"><label class="name">元に戻るまでの時間</label>
+        <div class="ctl"><input type="range" data-key="tb.am_ms" min="100" max="5000" step="50"><span class="val" data-show="tb.am_ms" data-fmt="ms"></span></div>
+        <div class="help">ボールを止めてから、マウス用レイヤーが外れるまでの時間。</div></div>
+      <div class="row"><label class="name">切り替わる動きの大きさ</label>
+        <div class="ctl"><input type="range" data-key="tb.am_thr" min="0" max="50" step="1"><span class="val" data-show="tb.am_thr"></span><span class="val" data-segnote="tb.am_thr"></span></div>
+        <div class="help">センサーが 1 回に読んだ動き（縦と横の量の合計）がこの値より大きいと、マウス用レイヤーに切り替わります。大きくすると、机の振動やキーを打ったときの小さなゆれでは切り替わりにくくなります。0 にすると少しでも動けば切り替わります。</div></div>
+      <div class="row"><label class="name">戻り方</label>
+        <div class="ctl" id="amExit" style="flex-direction:column;align-items:flex-start;gap:4px"></div>
+        <div class="help">「時間では戻らない」にすると、上の時間は使いません。戻すには、クリックするか、キーマップに「マウスから戻る」キー（キーの一覧の「マウス」にあります）を置いてください。「マウスから戻って英語」「マウスから戻って日本語」は、戻ると同時に日本語入力をオフ・オンにします。「ほかのキー」は、マウス用レイヤーで「下のレイヤーと同じ」にしてあるキーのことです（Shift などは除くので、Shift を押しながらクリックできます）。</div></div>
+    </div>
+    <div class="card">
+      <h2>スクロール（ボールでスクロールするレイヤー）</h2>
+      <p class="desc">ボールを転がすとスクロールになるレイヤーと、その向きを選びます。いくつでも選べます。「縦だけ」「横だけ」にすると、もう一方の向きには動きません（斜めに転がしても、まっすぐスクロールします）。</p>
+      <div class="row"><label class="name">レイヤーごとの設定</label>
+        <div class="ctl" style="flex-direction:column;align-items:stretch;gap:6px" id="scrLayers"></div>
+        <div class="help">レイヤーを並べ替えても、設定はそのレイヤーについていきます。</div></div>
+      <div class="row"><label class="name">スクロールの細かさ</label>
+        <div class="ctl"><input type="range" data-key="tb.scroll_div" min="2" max="64" step="1"><span class="val" data-show="tb.scroll_div"></span></div>
+        <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
+      <div class="row"><label class="name">上下の向き</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.scroll_inv"> 逆にする</label></div></div>
+      <div class="row"><label class="name">左右の向き</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.hscroll_inv"> 逆にする</label></div>
+        <div class="help">スクロールの向きだけを逆にします（ポインタの動きは変わりません）。</div></div>
+    </div>
+    <div class="card" id="bmCard">
+      <h2>ボールのモード（レイヤーごとにボールの使い道を変える）</h2>
+      <p class="desc">選んだレイヤーがいちばん上で有効な間、ボールを転がした向きに応じてキーを送ります（ポインタは動きません）。たとえば「矢印」にすると、文章の中のカーソルをボールで動かせます。Ctrl を使うもの（タブ・拡大・元に戻す）は、Mac にしているときは ⌘ で送ります。</p>
+      <div id="bmNone" class="note" hidden></div>
+      <div id="bmLayers" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="row"><label class="name">キーを送る間隔</label>
+        <div class="ctl"><input type="range" data-key="tb.bm_tick" min="5" max="200" step="1"><span class="val" data-show="tb.bm_tick"></span></div>
+        <div class="help">キーを 1 回送るのに必要な転がす量。小さいほど、少し転がすだけでたくさん送ります。</div></div>
+      <div id="bmPickCard" hidden style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><b id="bmPickTitle">キーを選ぶ</b>
+        <div class="ctl" style="margin:6px 0"><button id="bmPickNone">なしにする</button><button id="bmPickClose">閉じる</button></div><div id="bmPick"></div></div>
+    </div>
+  
+    <div class="card">
+      <h2>精密モード（細かく動かすレイヤー）</h2>
+      <p class="desc">選んだレイヤーがオンの間だけ、ポインタをゆっくり動かします（加速もかけません）。絵を描く・小さいボタンを押すときなどに使います。キーマップで、そのレイヤーを「押している間だけ」にするキーを置いてください。</p>
+      <div id="precLayers" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="row"><label class="name">精密モードの速さ</label>
+        <div class="ctl"><input type="range" data-key="tb.prec_pct" min="10" max="100" step="5"><span class="val" data-show="tb.prec_pct" data-unit="%"></span></div>
+        <div class="help">いつもの速さの何 % にするか。</div></div>
     </div>
     <div class="card">
       <h2>センサーの見え方（ボールの材質やセンサーとの距離に合わせる）</h2>
@@ -513,58 +581,6 @@
       </div>
       <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">くっきり度はこのアプリで計算した目安で、データシートの値ではありません。同じボール・同じ明るさの条件で比べてください。画像の上下左右の向きは確認していません。</p>
     </div>
-    <div class="card">
-      <h2>オートマウスレイヤー</h2>
-      <p class="desc">ボールを転がすと自動でマウス用レイヤー（クリックなど）に切り替わる機能です。</p>
-      <div class="row"><label class="name">オートマウスレイヤー</label>
-        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.am_on"> 使う</label></div></div>
-      <div class="row"><label class="name">切り替えるレイヤー</label>
-        <div class="ctl"><select data-key="tb.am_layer" id="amLayer"></select></div>
-        <div class="help">ボールを転がしたときに切り替わるレイヤー。下の「スクロール」でスクロールにしているレイヤーを選ぶと、転がした瞬間からスクロールになります。</div></div>
-      <div class="row"><label class="name">元に戻るまでの時間</label>
-        <div class="ctl"><input type="range" data-key="tb.am_ms" min="100" max="5000" step="50"><span class="val" data-show="tb.am_ms" data-fmt="ms"></span></div>
-        <div class="help">ボールを止めてから、マウス用レイヤーが外れるまでの時間。</div></div>
-      <div class="row"><label class="name">切り替わる動きの大きさ</label>
-        <div class="ctl"><input type="range" data-key="tb.am_thr" min="0" max="50" step="1"><span class="val" data-show="tb.am_thr"></span><span class="val" data-segnote="tb.am_thr"></span></div>
-        <div class="help">センサーが 1 回に読んだ動き（縦と横の量の合計）がこの値より大きいと、マウス用レイヤーに切り替わります。大きくすると、机の振動やキーを打ったときの小さなゆれでは切り替わりにくくなります。0 にすると少しでも動けば切り替わります。</div></div>
-      <div class="row"><label class="name">戻り方</label>
-        <div class="ctl" id="amExit" style="flex-direction:column;align-items:flex-start;gap:4px"></div>
-        <div class="help">「時間では戻らない」にすると、上の時間は使いません。戻すには、クリックするか、キーマップに「マウスから戻る」キー（キーの一覧の「マウス」にあります）を置いてください。「マウスから戻って英語」「マウスから戻って日本語」は、戻ると同時に日本語入力をオフ・オンにします。「ほかのキー」は、マウス用レイヤーで「下のレイヤーと同じ」にしてあるキーのことです（Shift などは除くので、Shift を押しながらクリックできます）。</div></div>
-    </div>
-    <div class="card">
-      <h2>スクロール（ボールでスクロールするレイヤー）</h2>
-      <p class="desc">ボールを転がすとスクロールになるレイヤーと、その向きを選びます。いくつでも選べます。「縦だけ」「横だけ」にすると、もう一方の向きには動きません（斜めに転がしても、まっすぐスクロールします）。</p>
-      <div class="row"><label class="name">レイヤーごとの設定</label>
-        <div class="ctl" style="flex-direction:column;align-items:stretch;gap:6px" id="scrLayers"></div>
-        <div class="help">レイヤーを並べ替えても、設定はそのレイヤーについていきます。</div></div>
-      <div class="row"><label class="name">スクロールの細かさ</label>
-        <div class="ctl"><input type="range" data-key="tb.scroll_div" min="2" max="64" step="1"><span class="val" data-show="tb.scroll_div"></span></div>
-        <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
-      <div class="row"><label class="name">上下の向き</label>
-        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.scroll_inv"> 逆にする</label></div></div>
-      <div class="row"><label class="name">左右の向き</label>
-        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.hscroll_inv"> 逆にする</label></div>
-        <div class="help">スクロールの向きだけを逆にします（ポインタの動きは変わりません）。</div></div>
-    </div>
-    <div class="card">
-      <h2>精密モード（細かく動かすレイヤー）</h2>
-      <p class="desc">選んだレイヤーがオンの間だけ、ポインタをゆっくり動かします（加速もかけません）。絵を描く・小さいボタンを押すときなどに使います。キーマップで、そのレイヤーを「押している間だけ」にするキーを置いてください。</p>
-      <div id="precLayers" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div class="row"><label class="name">精密モードの速さ</label>
-        <div class="ctl"><input type="range" data-key="tb.prec_pct" min="10" max="100" step="5"><span class="val" data-show="tb.prec_pct" data-unit="%"></span></div>
-        <div class="help">いつもの速さの何 % にするか。</div></div>
-    </div>
-    <div class="card" id="bmCard">
-      <h2>ボールのモード（レイヤーごとにボールの使い道を変える）</h2>
-      <p class="desc">選んだレイヤーがいちばん上で有効な間、ボールを転がした向きに応じてキーを送ります（ポインタは動きません）。たとえば「矢印」にすると、文章の中のカーソルをボールで動かせます。Ctrl を使うもの（タブ・拡大・元に戻す）は、Mac にしているときは ⌘ で送ります。</p>
-      <div id="bmNone" class="note" hidden></div>
-      <div id="bmLayers" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div class="row"><label class="name">キーを送る間隔</label>
-        <div class="ctl"><input type="range" data-key="tb.bm_tick" min="5" max="200" step="1"><span class="val" data-show="tb.bm_tick"></span></div>
-        <div class="help">キーを 1 回送るのに必要な転がす量。小さいほど、少し転がすだけでたくさん送ります。</div></div>
-      <div id="bmPickCard" hidden style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><b id="bmPickTitle">キーを選ぶ</b>
-        <div class="ctl" style="margin:6px 0"><button id="bmPickNone">なしにする</button><button id="bmPickClose">閉じる</button></div><div id="bmPick"></div></div>
-    </div>
   </section>
 
   <!-- タップダンス・キーの置き換え -->
@@ -577,12 +593,6 @@
       <p class="desc" style="margin-top:8px">「待つ時間」のうちにもう一度押すと回数が増えます。決めた一番多い回数まで押すと、待たずに決まります。1 回目を待つ時間より長く押すと「長押し」です。待っている間にほかのキーを押すと、その時点の回数ですぐ決まります。</p>
     </div>
     <div class="card">
-      <h2>キーの置き換え</h2>
-      <p class="desc">修飾キーを押しながら決めたキーを押したとき、別のキーを送ります（例：Shift + BackSpace で Delete）。そのとき押している修飾キーは、PC には押していないことにします。8 個まで。</p>
-      <div id="koNone" class="note" hidden></div>
-      <div id="koList"></div>
-    </div>
-    <div class="card">
       <h2>ジェスチャー（キーを押したままボールを転がす）</h2>
       <p class="desc">キーを押したままボールを上下左右に転がすと、その向きの動作をします。転がさずに離したときの動作も決められます。押している間はポインタは動きません。作ったものは、キーマップのタブの一覧の「マクロ」の中にある「ジェスチャー」から割り当てます。</p>
       <div id="gsNone" class="note" hidden></div>
@@ -590,6 +600,12 @@
       <div class="row"><label class="name">向きが決まる量</label>
         <div class="ctl"><input type="range" data-key="tb.gs_thr" min="5" max="200" step="1"><span class="val" data-show="tb.gs_thr"></span></div>
         <div class="help">この量だけ転がすと、その向きの動作を 1 回します（1 回押す間に 1 回だけ）。</div></div>
+    </div>
+    <div class="card">
+      <h2>キーの置き換え</h2>
+      <p class="desc">修飾キーを押しながら決めたキーを押したとき、別のキーを送ります（例：Shift + BackSpace で Delete）。そのとき押している修飾キーは、PC には押していないことにします。8 個まで。</p>
+      <div id="koNone" class="note" hidden></div>
+      <div id="koList"></div>
     </div>
     <div class="card" id="spkPickCard" hidden>
       <h2 id="spkPickTitle">動作を選ぶ</h2>
@@ -702,16 +718,6 @@
   <!-- Bluetooth -->
   <section class="tab" id="tab-bt">
     <div class="card">
-      <h2>PC への送信出力</h2>
-      <p class="desc">右手から PC への電波の強さ。下げると電池が長持ちしますが、届く距離が短くなります。左手との通信は変わりません。</p>
-      <div class="row"><label class="name">出力</label>
-        <div class="ctl"><div class="seg" id="txSeg"></div></div>
-        <div class="help">dBm は電波の強さの単位（+8 が最大）。チップが対応する段階に自動で丸められます。</div></div>
-      <div class="row"><label class="name">いま使われている出力</label>
-        <div class="ctl"><span id="txNow">–</span></div></div>
-      <div class="note">無線でこの画面につないだまま大きく下げると、この画面との通信が切れることがあります。その場合は USB でつないで「既定」に戻してください。</div>
-    </div>
-    <div class="card">
       <h2>接続先（ペアリングした PC・スマホ）</h2>
       <p class="desc">キーボードは 5 台までの PC やスマホを覚えておけます（接続先 0〜4。ZMK では「プロファイル」と呼びます）。キーマップの「Bluetooth の接続先を選ぶ」キーと同じ切り替えや、登録の削除をここからできます。</p>
       <div id="btpList"></div>
@@ -728,6 +734,16 @@
           <button class="primary" id="btNameSave">変える</button><button id="btNameReset">既定に戻す</button></div>
         <div class="help">16 バイトまで（英数字なら 16 文字、日本語は 1 文字 3 バイトなので 5 文字まで）。電波で知らせる情報に入る長さの上限です。</div></div>
       <div class="note">すでにペアリングしている PC には、前の名前が残ることがあります（Windows は名前を覚えているため）。新しい名前で表示させたいときは、PC 側でいったん削除してペアリングし直してください。</div>
+    </div>
+    <div class="card">
+      <h2>PC への送信出力</h2>
+      <p class="desc">右手から PC への電波の強さ。下げると電池が長持ちしますが、届く距離が短くなります。左手との通信は変わりません。</p>
+      <div class="row"><label class="name">出力</label>
+        <div class="ctl"><div class="seg" id="txSeg"></div></div>
+        <div class="help">dBm は電波の強さの単位（+8 が最大）。チップが対応する段階に自動で丸められます。</div></div>
+      <div class="row"><label class="name">いま使われている出力</label>
+        <div class="ctl"><span id="txNow">–</span></div></div>
+      <div class="note">無線でこの画面につないだまま大きく下げると、この画面との通信が切れることがあります。その場合は USB でつないで「既定」に戻してください。</div>
     </div>
     <div class="card" id="pairCard">
       <h2>左右のつながりを直す</h2>
@@ -860,11 +876,6 @@
       <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0" id="flashNote">ドライブの中に書き込み用のプログラムの情報（INFO_UF2.TXT）があるか確かめてから書き込みます。書き込みが終わるとキーボードが自動で再起動し、ドライブは消えます。まだ実機では試していない試作です。うまくいかないときは、今までどおりダウンロードしてコピーしてください。</p>
       <div id="flashMsg" class="note" hidden></div>
     </div>
-    <div class="card" id="chgCard">
-      <h2>更新履歴</h2>
-      <p class="desc" id="chgNote">ファーム（キーボードの中のプログラム）と、この設定アプリ（TailTune）の変更です。版数は、ファームと設定アプリの取り決めの番号です。</p>
-      <div id="chgList"></div>
-    </div>
     <div class="card">
       <h2>書き込み方</h2>
       <ol style="margin:0;padding-left:20px;font-size:14px;line-height:1.8">
@@ -876,9 +887,19 @@
       <p style="font-size:12.5px;color:var(--mut);margin:8px 0 0">設定・キーマップ・ペアリングは、ファームを書き込んでも消えません（設定の初期化のファームを除く）。</p>
       <p style="font-size:12.5px;color:var(--mut);margin:4px 0 0">電源を入れても動かない（LED も点かない）ときも、同じ手順で書き込めます。設定が原因で起動できなくなっている場合は、新しいファームを書き込むと、設定を残したまま直ることがあります。</p>
     </div>
+    <div class="card" id="chgCard">
+      <h2>更新履歴</h2>
+      <p class="desc" id="chgNote">ファーム（キーボードの中のプログラム）と、この設定アプリ（TailTune）の変更です。版数は、ファームと設定アプリの取り決めの番号です。</p>
+      <div id="chgList"></div>
+    </div>
   </section>
 
 </main>
+<div id="histBar" class="hist-bar" hidden>
+  <button class="hist-btn" id="undoBtn" title="元に戻す（Ctrl + Z）" disabled>↶ 元に戻す</button>
+  <button class="hist-btn" id="redoBtn" title="やり直す（Ctrl + Shift + Z または Ctrl + Y）" disabled>↷ やり直す</button>
+  <span id="histLast" class="hist-last"></span>
+</div>
 <footer class="site">
   <span>TailTune ／ BobTail Firmware ― by なかの</span><br>
   <a href="https://x.com/na__ka__no" target="_blank" rel="noopener">X @na__ka__no</a>
@@ -1392,7 +1413,7 @@ LG(LS(S))
 trans
 none
 
-# ime｜日本語入力｜かな・英数は、Windows（Microsoft IME）と Mac の日本語入力で使えます。半角/全角は Windows 用で、「入力（US / JIS）」のタブで選んだ配列に合わせて、送るキーをキーボードが変えます。
+# ime｜日本語入力｜かな・英数は、Windows（Microsoft IME）と Mac の日本語入力で使えます。半角/全角は Windows 用で、「入力・Mac」のタブで選んだ配列に合わせて、送るキーをキーボードが変えます。
 ## 日本語と英語の切り替え
 LANG1｜日本語にする｜かな（日本語入力をオン）｜入力切替 入力の切り替え にほんご ひらがな ime on イメオン 日本語入力｜かな
 LANG2｜英語にする｜英数（日本語入力をオフ）｜入力切替 入力の切り替え えいご えいすう 英数字 半角 アルファベット ローマ字 ime off 英語入力｜英数
@@ -1479,7 +1500,7 @@ N8｜8
 N9｜9
 N0｜0
 
-# sym｜記号｜PC を日本語配列（JIS）で使っているときは、「入力（US / JIS）」のタブを JIS にしておくと、ここに書いてある記号がそのまま出ます。
+# sym｜記号｜PC を日本語配列（JIS）で使っているときは、「入力・Mac」のタブを JIS にしておくと、ここに書いてある記号がそのまま出ます。
 ## 記号｜s
 EXCL｜!｜びっくりマーク｜感嘆符 エクスクラメーション
 AT｜@｜アットマーク
@@ -3993,6 +4014,8 @@ const hist = {
   show() {
     const u = $('undoBtn'), r = $('redoBtn');
     u.disabled = !link || !this.undo.length; r.disabled = !link || !this.redo.length;
+    $('histBar').hidden = !link;
+    $('histLast').textContent = this.undo.length ? `直前：${this.undo.at(-1).label}` : '';
     u.title = this.undo.length ? `元に戻す：${this.undo.at(-1).label}（Ctrl + Z）` : '元に戻す（Ctrl + Z）';
     r.title = this.redo.length ? `やり直す：${this.redo.at(-1).label}（Ctrl + Shift + Z）` : 'やり直す（Ctrl + Shift + Z）';
   },
@@ -4007,7 +4030,7 @@ document.addEventListener('keydown', e => {
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); hist.step(true); }
   else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); hist.step(false); }
 });
-const settingName = key => document.querySelector(`[data-key="${key}"]`)?.closest('.row')?.querySelector('.name')?.textContent
+const settingName = key => document.querySelector(`[data-key="${key}"], [data-seg="${key}"]`)?.closest('.row')?.querySelector('.name')?.textContent
   || { 'host.jis': 'PC の配列', 'tb.rot': 'センサーの向き', 'tb.scr_modes': 'スクロールのレイヤー', 'tb.am_layer': 'オートマウスのレイヤー', 'tb.prec_layers': '精密モードのレイヤー' }[key] || key;
 // 設定（setValue）を覚える。スライダーは動かしている間に値が変わるので、変える前の値は「確定した値」から取る
 {
@@ -5164,7 +5187,7 @@ const guide = {
         const c = Object.assign(document.createElement('input'), { type: 'checkbox', checked: a.swap }); c.onchange = () => { a.swap = c.checked; };
         l.append(c, ' Ctrl と ⌘（Win キー）の位置を入れ替える');
         body.append(l, P(state.values['os.mac'] !== undefined
-          ? 'Mac ではコピー（⌘ + C）などで ⌘ をよく使うので、キーマップの Ctrl を ⌘ として送るようにします（キーマップは書き換えません。コンボ・マクロにも効きます）。「入力（US / JIS）」のタブの「Mac と Windows」で、あとから切り替えられます。'
+          ? 'Mac ではコピー（⌘ + C）などで ⌘ をよく使うので、キーマップの Ctrl を ⌘ として送るようにします（キーマップは書き換えません。コンボ・マクロにも効きます）。「入力・Mac」のタブの「Mac と Windows」で、あとから切り替えられます。'
           : 'Mac ではコピー（⌘ + C）などで ⌘ をよく使うので、Windows の Ctrl の位置に ⌘ が来るようにします。すべてのレイヤーのキー（ショートカットを含む）を入れ替えます。コンボとマクロは変えません。あとで「元に戻す」で戻せます。'));
       } else body.append(P('Windows ならキーマップはそのままで使えます。'));
     } else if (this.step === 2) {
