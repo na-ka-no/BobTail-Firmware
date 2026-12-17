@@ -14,6 +14,7 @@
 
 #include "nakano_cfg.h"
 #include "cfg_channel.h"
+#include "ball_rt.h"
 #include "cfg_settings.h"
 #include "combo_rt.h"
 #include "hold_tap_rt.h"
@@ -298,6 +299,14 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
     }
     if (!strncmp(cmd, "td ", 3)) {
         nakano_td_cmd(cmd + 3, reply, reply_size);
+        return;
+    }
+    if (!strcmp(cmd, "bm") || !strncmp(cmd, "bm ", 3)) {
+        nakano_bm_cmd(cmd + 2, reply, reply_size);
+        return;
+    }
+    if (!strncmp(cmd, "gs ", 3)) {
+        nakano_gs_cmd(cmd + 3, reply, reply_size);
         return;
     }
     if (!strcmp(cmd, "btp") || !strncmp(cmd, "btp ", 4)) {

@@ -63,6 +63,10 @@ if(CONFIG_NAKANO_SETTINGS)
     src/enc_behavior.c
     src/macro_rt.c
     src/tap_dance_rt.c
+    src/ball_rt.c
+    src/gesture_rt.c
+    src/am_exit.c
+    src/os_mode.c
   )
   set(NAKANO_SRC_DIR ${CMAKE_CURRENT_LIST_DIR} CACHE INTERNAL "")
   cmake_language(DEFER DIRECTORY ${APPLICATION_SOURCE_DIR} CALL nakano_place_sources)

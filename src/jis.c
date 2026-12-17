@@ -32,6 +32,7 @@
 #include "cfg_settings.h"
 #include "jis_table.h"
 #include "key_override.h"
+#include "ball_rt.h"
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -58,6 +59,7 @@ static int jis_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     nakano_ko_apply(ev); /* キーの置き換え（key_override.c）を先にする */
+    nakano_os_apply(ev); /* Mac のときの Ctrl と ⌘ の入れ替え（os_mode.c） */
     if (ev->usage_page != HID_USAGE_KEY || ev->keycode > 0xFF) {
         return ZMK_EV_EVENT_BUBBLE;
     }

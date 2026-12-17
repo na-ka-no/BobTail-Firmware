@@ -33,12 +33,21 @@ enum nakano_setting_id {
     NS_TB_RATE,       /* PC に送る回数（0=毎秒 125 回、1=毎秒 250 回） */
     NS_TB_PREC_LAYERS, /* 精密モードにするレイヤー（ビット。レイヤーの ID） */
     NS_TB_PREC_PCT,   /* 精密モードの速さ（いつもの速さの何 %） */
+    NS_TB_BM_TICK,    /* ボールのモード：キーを 1 回送るのに必要な動きの量（小さいほど速い） */
+    NS_TB_GS_THR,     /* ジェスチャー：方向が決まる動きの量 */
+    NS_TB_SNAP,       /* 直線補正 0=しない 1=いつも 2=精密モードのときだけ */
+    NS_TB_AM_EXIT,    /* オートマウスの戻り方（ビット）1=時間では戻らない 2=クリックしたら戻る 4=ほかのキーを押したら戻る */
     /* エンコーダー */
     NS_ENC_MODE,      /* 回したときの動作（0〜7） */
     NS_ENC_INV,       /* 回す向きを逆に（0/1） */
     NS_ENC_TAPS,      /* 1目盛りあたりの回数（1〜5） */
     /* 入力 */
     NS_HOST_JIS,      /* PC側の配列が JIS（日本語キーボード）なら 1 */
+    NS_HOST_IME,      /* Windows で日本語入力をオン/オフするキー 0=変換/無変換 1=LANG1/LANG2（Mac はいつも かな/英数） */
+    /* Mac / Windows */
+    NS_OS_MAC,        /* いまの PC 0=Windows 1=Mac */
+    NS_OS_SWAP,       /* Mac のとき Ctrl と ⌘ を入れ替える（0/1） */
+    NS_OS_LAYER,      /* Mac のときに重ねるレイヤー（0=なし） */
     /* 電源 */
     NS_PWR_SLEEP_MIN, /* 操作しないとき完全に眠るまでの分数（0=眠らない） */
     /* 電池 */
@@ -52,6 +61,8 @@ enum nakano_setting_id {
 };
 
 int32_t nakano_setting_get(enum nakano_setting_id id);
+/* 名前で値を変える（設定アプリの set と同じ。保存もする）。成功で 0 */
+int nakano_setting_set_key(const char *key, int32_t value);
 
 /* 外向けのコマンド処理用 */
 int nakano_setting_find(const char *key);

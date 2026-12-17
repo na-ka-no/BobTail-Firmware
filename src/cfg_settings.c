@@ -61,6 +61,7 @@ struct setting_def {
 __weak void nakano_trackball_settings_changed(void) {}
 __weak void nakano_power_settings_changed(void) {}
 __weak void nakano_battery_settings_changed(void) {}
+__weak void nakano_os_changed(void) {}
 
 static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_CPI] = {"tb.cpi", 200, 3200, CONFIG_PMW3610_CPI, 200, nakano_trackball_settings_changed},
@@ -85,12 +86,20 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_RATE] = {"tb.rate", 0, 1, TB_RATE_DEF, 1, nakano_trackball_settings_changed},
     [NS_TB_PREC_LAYERS] = {"tb.prec_layers", 0, 0xFFFF, 0, 1, NULL},
     [NS_TB_PREC_PCT] = {"tb.prec_pct", 10, 100, 35, 5, NULL},
+    [NS_TB_BM_TICK] = {"tb.bm_tick", 5, 200, 30, 1, NULL},
+    [NS_TB_GS_THR] = {"tb.gs_thr", 5, 200, 30, 1, NULL},
+    [NS_TB_SNAP] = {"tb.snap", 0, 2, 0, 1, NULL},
+    [NS_TB_AM_EXIT] = {"tb.am_exit", 0, 7, 0, 1, nakano_trackball_settings_changed},
     [NS_TB_SCR_MODES] = {"tb.scr_modes", 0, 0x3FFFFFFF, TB_SCR_DEF, 1,
                          nakano_trackball_settings_changed},
     [NS_ENC_MODE] = {"enc.mode", 0, 7, 0, 1, NULL},
     [NS_ENC_INV] = {"enc.inv", 0, 1, 0, 1, NULL},
     [NS_ENC_TAPS] = {"enc.taps", 1, 5, 1, 1, NULL},
     [NS_HOST_JIS] = {"host.jis", 0, 1, CONFIG_NAKANO_HOST_JIS_DEFAULT, 1, NULL},
+    [NS_HOST_IME] = {"host.ime", 0, 1, 0, 1, NULL},
+    [NS_OS_MAC] = {"os.mac", 0, 1, 0, 1, nakano_os_changed},
+    [NS_OS_SWAP] = {"os.swap", 0, 1, 1, 1, NULL},
+    [NS_OS_LAYER] = {"os.layer", 0, 15, 0, 1, nakano_os_changed},
     [NS_PWR_SLEEP_MIN] = {"pwr.sleep_min", 0, 240, 0, 1, nakano_power_settings_changed},
     [NS_BAT_MODE] = {"bat.mode", 0, 2, 0, 1, nakano_battery_settings_changed},
     [NS_BAT_MIN_MV] = {"bat.min_mv", 1000, 4500, 1950, 10, nakano_battery_settings_changed},
@@ -175,6 +184,10 @@ int nakano_setting_set_by_index(int idx, int32_t value, int32_t *applied) {
     return 0;
 }
 
+int nakano_setting_set_key(const char *key, int32_t value) {
+    return nakano_setting_set_by_index(nakano_setting_find(key), value, NULL);
+}
+
 void nakano_settings_reset_all(void) {
     for (int i = 0; i < NS_COUNT; i++) {
         if (values[i] != defs[i].def) {
@@ -185,6 +198,7 @@ void nakano_settings_reset_all(void) {
     nakano_trackball_settings_changed();
     nakano_power_settings_changed();
     nakano_battery_settings_changed(); /* 電池・LED の設定も、すぐ使い・左手へ送る */
+    nakano_os_changed();
 }
 
 #if IS_ENABLED(CONFIG_SETTINGS)
@@ -205,6 +219,7 @@ static int s_set(const char *name, size_t len, settings_read_cb read_cb, void *c
 static int s_commit(void) {
     nakano_trackball_settings_changed();
     nakano_power_settings_changed();
+    nakano_os_changed();
     return 0;
 }
 
@@ -227,6 +242,7 @@ SETTINGS_STATIC_HANDLER_DEFINE(nakano_values, "nakano/s", NULL, s_set, s_commit,
 static int s_apply_defaults(void) {
     nakano_trackball_settings_changed();
     nakano_power_settings_changed();
+    nakano_os_changed();
     return 0;
 }
 SYS_INIT(s_apply_defaults, APPLICATION, 99);

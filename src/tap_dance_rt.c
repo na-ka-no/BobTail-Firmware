@@ -39,6 +39,8 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/keymap.h>
 
+#include "act.h"
+
 
 LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 
@@ -106,18 +108,26 @@ static int tap_index(const struct tdslot *s, int count) {
     return (i >= 0 && defined(s, i)) ? i : 0;
 }
 
+bool nakano_act_binding(uint8_t kind, uint32_t val, struct zmk_behavior_binding *b) {
+    if (!kind || kind > ARRAY_SIZE(kinds)) {
+        return false;
+    }
+    const struct tkind *k = &kinds[kind - 1];
+    *b = (struct zmk_behavior_binding){.behavior_dev = k->dev};
+    if (k->two_params) {
+        b->param1 = val & 0xFFFF;
+        b->param2 = val >> 16;
+    } else {
+        b->param1 = val;
+    }
+    return true;
+}
+
 static void invoke(int act, bool pressed) {
     const struct tdact *a = &slots[st.slot].a[act];
-    if (!a->kind || a->kind > ARRAY_SIZE(kinds)) {
+    struct zmk_behavior_binding b;
+    if (!nakano_act_binding(a->kind, a->val, &b)) {
         return;
-    }
-    const struct tkind *k = &kinds[a->kind - 1];
-    struct zmk_behavior_binding b = {.behavior_dev = k->dev};
-    if (k->two_params) {
-        b.param1 = a->val & 0xFFFF;
-        b.param2 = a->val >> 16;
-    } else {
-        b.param1 = a->val;
     }
     struct zmk_behavior_binding_event ev = st.ev;
     ev.timestamp = k_uptime_get();
@@ -358,6 +368,20 @@ static int parse_act(const char *t, struct tdact *a) {
     return 0;
 }
 
+int nakano_act_parse(const char *t, uint8_t *kind, uint32_t *val) {
+    struct tdact a;
+    int err = parse_act(t, &a);
+    if (!err) {
+        *kind = a.kind;
+        *val = a.val;
+    }
+    return err;
+}
+
+int nakano_act_format(char *buf, size_t size, uint8_t kind, uint32_t val) {
+    return kind ? snprintf(buf, size, " %d:%x", kind - 1, val) : snprintf(buf, size, " -");
+}
+
 int nakano_td_cmd(char *args, char *reply, size_t size) {
     if (!strcmp(args, "info")) {
         snprintf(reply, size, "ok td info %d %d %d", SLOTS, TERM_MIN, TERM_MAX);
@@ -435,6 +459,12 @@ int nakano_td_cmd(char *args, char *reply, size_t size) {
 }
 
 #else
+
+bool nakano_act_binding(uint8_t kind, uint32_t val, struct zmk_behavior_binding *b) { return false; }
+int nakano_act_parse(const char *t, uint8_t *kind, uint32_t *val) { return -ENOTSUP; }
+int nakano_act_format(char *buf, size_t size, uint8_t kind, uint32_t val) {
+    return snprintf(buf, size, " -");
+}
 
 int nakano_td_cmd(char *args, char *reply, size_t size) {
     snprintf(reply, size, "err td none");

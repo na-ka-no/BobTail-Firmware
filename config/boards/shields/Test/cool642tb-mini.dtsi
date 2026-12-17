@@ -161,7 +161,7 @@
              * マクロの手順で使える、キー以外の動作。並び順がマクロの中身と一緒に保存されるので、
              * 並べ替えたり途中に入れたりしない（足すときは最後に足す。15 個まで）。
              */
-            behaviors = <&mkp &msc &mmv &to &tog &sl &sk &kt &bt &out &caps_word>;
+            behaviors = <&mkp &msc &mmv &to &tog &sl &sk &kt &bt &out &caps_word &nkam &nkos>;
             display-name = "マクロ";
         };
 
@@ -174,8 +174,32 @@
             compatible = "nakano,behavior-tap-dance";
             #binding-cells = <1>;
             key-press = <&kp>;
-            behaviors = <&mo &tog &to &sl &sk &mkp &kt &bt &out &caps_word>;
+            behaviors = <&mo &tog &to &sl &sk &mkp &kt &bt &out &caps_word &nkam &nkos>;
             display-name = "タップダンス";
+        };
+
+        /*
+         * ジェスチャー（src/gesture_rt.c）。押したままボールを転がした向きで動作が変わるキー。
+         * 中身は設定アプリの「特別なキー」で決め、キーマップでは &nkgs <番号>（1〜4）で使う。
+         */
+        nkgs: nkgs {
+            compatible = "nakano,behavior-gesture";
+            #binding-cells = <1>;
+            display-name = "ジェスチャー";
+        };
+
+        /* オートマウスレイヤーから戻るキー（src/am_exit.c）。&nkam 0 = 戻るだけ、1 = 戻って日本語オフ、2 = 戻って日本語オン */
+        nkam: nkam {
+            compatible = "nakano,behavior-automouse-exit";
+            #binding-cells = <1>;
+            display-name = "マウスから戻る";
+        };
+
+        /* Mac / Windows の切り替え（src/os_mode.c）。&nkos 0 = 切り替え、1 = Windows、2 = Mac */
+        nkos: nkos {
+            compatible = "nakano,behavior-os-mode";
+            #binding-cells = <1>;
+            display-name = "Mac/Windows";
         };
 
         /*

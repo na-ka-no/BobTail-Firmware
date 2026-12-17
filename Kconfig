@@ -73,6 +73,12 @@ config NAKANO_KO_TEST_RULE
     help
       試験用（tests/key-override）。ko set の引数と同じ（番号を除き、空白の代わりにカンマ）。空なら何もしない。
 
+config NAKANO_TEST_CMDS
+    string "Test only: commands run at boot (/ between commands, , between words)"
+    default ""
+    help
+      試験用（tests/ball など）。例："set,tb.am_layer,1/bm,set,0,1"。空なら何もしない。
+
 config NAKANO_HOST_JIS_DEFAULT
     int "Default for host.jis (0 = US host, 1 = JIS host)"
     default 0

@@ -29,7 +29,10 @@
 #define HAVE_PMW3610_RUNTIME 1
 #endif
 
+void nakano_ball_apply(void);
+
 void nakano_trackball_settings_changed(void) {
+    nakano_ball_apply(); /* ボールのモード・ジェスチャー・直線補正・オートマウスの戻り方（ball_rt.c） */
 #ifdef HAVE_PMW3610_RUNTIME
     pmw3610_runtime_set_cpi(nakano_setting_get(NS_TB_CPI));
     pmw3610_runtime_set_scroll_tick(nakano_setting_get(NS_TB_SCROLL_DIV));
@@ -71,6 +74,17 @@ int32_t nakano_tb_scale(int32_t value, int32_t speed_pct, int32_t accel, int32_t
     return out;
 }
 
+/* 精密モードのレイヤーがオンか（ビットはレイヤーの ID。スクロールのレイヤーと同じ） */
+bool nakano_tb_precision_active(void) {
+    int32_t prec = nakano_setting_get(NS_TB_PREC_LAYERS);
+    for (int i = 0; prec && i < 16; i++) {
+        if ((prec & BIT(i)) && zmk_keymap_layer_active(i)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
 static int32_t rem_x, rem_y;
@@ -87,13 +101,9 @@ static int ip_handle_event(const struct device *dev, struct input_event *event, 
         int32_t speed = nakano_setting_get(NS_TB_SPEED);
         int32_t accel = nakano_setting_get(NS_TB_ACCEL);
         /* 精密モード：決めたレイヤーがオンの間は遅くする（加速もかけない） */
-        int32_t prec = nakano_setting_get(NS_TB_PREC_LAYERS);
-        for (int i = 0; prec && i < 16; i++) { /* ビットはレイヤーの ID（スクロールのレイヤーと同じ） */
-            if ((prec & BIT(i)) && zmk_keymap_layer_active(i)) {
-                speed = speed * nakano_setting_get(NS_TB_PREC_PCT) / 100;
-                accel = 0;
-                break;
-            }
+        if (nakano_tb_precision_active()) {
+            speed = speed * nakano_setting_get(NS_TB_PREC_PCT) / 100;
+            accel = 0;
         }
         if (speed == 100 && accel == 0) {
             break; /* 変更なし */
