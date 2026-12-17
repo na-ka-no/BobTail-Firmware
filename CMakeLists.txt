@@ -71,6 +71,7 @@ if(CONFIG_NAKANO_CONFIG)
     src/cfg_core.c
     src/cfg_channel.c
     src/tb_view.c
+    src/bt_profiles.c
   )
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_USB app PRIVATE src/cfg_hid_usb.c)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)

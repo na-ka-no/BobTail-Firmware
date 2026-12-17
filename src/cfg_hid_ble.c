@@ -22,6 +22,8 @@
 #include <zephyr/bluetooth/gatt.h>
 #include <zephyr/bluetooth/uuid.h>
 
+#include <zmk/ble.h>
+
 #include "cfg_channel.h"
 #include "cfg_hid_desc.h"
 #include "studio_tunnel.h"
@@ -204,9 +206,23 @@ BT_CONN_CB_DEFINE(nakano_cfg_hid_conn_cb) = {
     .disconnected = on_disconnected,
 };
 
+int nakano_cfg_hid_ble_profile(void) {
+    int idx = -1;
+    k_mutex_lock(&reply_conn_lock, K_FOREVER);
+    if (reply_conn) {
+        idx = zmk_ble_profile_index(bt_conn_get_dst(reply_conn));
+        if (idx < 0) {
+            idx = -1;
+        }
+    }
+    k_mutex_unlock(&reply_conn_lock);
+    return idx;
+}
+
 static int cfg_hid_ble_init(void) {
     k_mutex_init(&reply_conn_lock);
     nakano_cfg_channel_init(&ble_channel);
+    ble_channel.via_ble = true;
     input_attr = bt_gatt_find_by_uuid(nakano_hid_svc.attrs, nakano_hid_svc.attr_count,
                                       BT_UUID_HIDS_REPORT);
     return input_attr ? 0 : -EINVAL;

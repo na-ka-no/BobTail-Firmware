@@ -45,6 +45,12 @@ void nakano_trackball_settings_changed(void) {
 #ifdef PMW3610_RUNTIME_HAS_ORIENTATION
     pmw3610_runtime_set_orientation(nakano_setting_get(NS_TB_ROT));
 #endif
+#ifdef PMW3610_RUNTIME_HAS_AM_THRESHOLD
+    pmw3610_runtime_set_automouse_threshold(nakano_setting_get(NS_TB_AM_THR));
+#endif
+#ifdef PMW3610_RUNTIME_HAS_REPORT_RATE
+    pmw3610_runtime_set_report_250(nakano_setting_get(NS_TB_RATE) == 1);
+#endif
 #endif
 }
 
@@ -88,6 +94,11 @@ static int ip_handle_event(const struct device *dev, struct input_event *event, 
     }
     case INPUT_REL_WHEEL:
         if (nakano_setting_get(NS_TB_SCROLL_INV)) {
+            event->value = -event->value;
+        }
+        break;
+    case INPUT_REL_HWHEEL:
+        if (nakano_setting_get(NS_TB_HSCROLL_INV)) {
             event->value = -event->value;
         }
         break;

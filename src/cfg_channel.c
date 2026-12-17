@@ -283,6 +283,11 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 
+    if (!strcmp(cmd, "btp") || !strncmp(cmd, "btp ", 4)) {
+        nakano_bt_profiles_cmd(cmd[3] ? cmd + 4 : "", reply, reply_size);
+        return;
+    }
+
     if (!strcmp(cmd, "bat")) {
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
         struct nakano_battery_reading r;
@@ -462,6 +467,12 @@ static void send_reply(struct nakano_cfg_channel *ch, const char *reply) {
     }
 }
 
+static bool cur_via_ble;
+bool nakano_cfg_request_via_ble(void) { return cur_via_ble; }
+
+/* Bluetooth の設定用 HID がないファームでは、相手の番号は分からない */
+__weak int nakano_cfg_hid_ble_profile(void) { return -1; }
+
 static void channel_work_handler(struct k_work *work) {
     struct nakano_cfg_channel *ch = CONTAINER_OF(work, struct nakano_cfg_channel, work);
     uint8_t c;
@@ -473,6 +484,7 @@ static void channel_work_handler(struct k_work *work) {
             } else {
                 char reply[NAKANO_CFG_REPLY_MAX];
                 ch->line[ch->line_len] = '\0';
+                cur_via_ble = ch->via_ble;
                 nakano_cfg_handle_line(ch->line, reply, sizeof(reply));
                 if (reply[0]) {
                     send_reply(ch, reply);

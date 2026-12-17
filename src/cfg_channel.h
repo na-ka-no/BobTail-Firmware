@@ -27,6 +27,7 @@
  *   mac ...                     マクロ（macro_rt.h）
  *   kmset <レイヤーID> <位置> <behavior番号> <p1> <p2>   キーの割り当てを直接書く（Studio が受け付けない割り当て用。マウスの移動・スクロール、
  *                               F13〜F24 やかな・英数など番号が 0x68〜0xDF のキー）
+ *   btp ...                     Bluetooth の接続先の状態・切り替え・登録の削除・メモ（bt_profiles.c）（版数 10 から）
  *   tunnel                      ok tunnel ...（キーマップの通信の通り道の数。読み込みに失敗したときの原因調べ用。studio_tunnel.h）
  *   list / get <キー> / set <キー> <値> / range <キー> / defaults   数値の設定（cfg_settings.h）
  *   combo max / get / set / del / reset                          コンボ（cfg_channel.c の説明を参照）
@@ -61,6 +62,7 @@ struct nakano_cfg_channel {
     char line[NAKANO_CFG_LINE_MAX];
     size_t line_len;
     bool overflow;
+    bool via_ble; /* Bluetooth の設定用 HID の通り道か（cfg_hid_ble.c が起動時に true にする） */
 };
 
 #define NAKANO_CFG_CHANNEL_DEFINE(_name, _send)                                                    \
@@ -76,6 +78,13 @@ void nakano_cfg_channel_rx(struct nakano_cfg_channel *ch, const uint8_t *data, s
 /* HID レポート（[0]=長さ, [1..]=データ）を受け取ったときに使う */
 void nakano_cfg_channel_rx_report(struct nakano_cfg_channel *ch, const uint8_t *report,
                                   size_t len);
+
+/* いま処理している命令が Bluetooth から来たか（命令の処理中だけ正しい） */
+bool nakano_cfg_request_via_ble(void);
+/* Bluetooth の設定用 HID でつながっている相手が、何番の接続先か（分からなければ -1。cfg_hid_ble.c） */
+int nakano_cfg_hid_ble_profile(void);
+/* Bluetooth の接続先の命令（btp ...。bt_profiles.c） */
+int nakano_bt_profiles_cmd(const char *args, char *reply, size_t size);
 
 /* トラックボールのセンサーの見え方の命令（tbq / tbframe。tb_view.c）。該当しなければ -ENOENT */
 int nakano_cfg_trackball_cmd(const char *cmd, char *reply, size_t size);

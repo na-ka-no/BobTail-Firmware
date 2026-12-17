@@ -37,6 +37,13 @@ LOG_MODULE_REGISTER(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #define TB_AM_LAYER_DEF 0
 #define TB_SCR_DEF 0
 #endif
+/* オートマウスに入る動きの大きさ・PC に送る回数の初期値は、右手の .conf の値 */
+#ifdef CONFIG_PMW3610_MOVEMENT_THRESHOLD
+#define TB_AM_THR_DEF CONFIG_PMW3610_MOVEMENT_THRESHOLD
+#else
+#define TB_AM_THR_DEF 5
+#endif
+#define TB_RATE_DEF (IS_ENABLED(CONFIG_PMW3610_POLLING_RATE_250) ? 1 : 0)
 /* センサーの向きの初期値は、右手の .conf の CONFIG_PMW3610_ORIENTATION_* */
 #define TB_ROT_DEF                                                                                 \
     (IS_ENABLED(CONFIG_PMW3610_ORIENTATION_90)    ? 1                                              \
@@ -73,6 +80,9 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_TB_JITTER] = {"tb.jitter", 0, 30, 0, 1, nakano_trackball_settings_changed},
     [NS_TB_AM_LAYER] = {"tb.am_layer", 0, 15, TB_AM_LAYER_DEF, 1, nakano_trackball_settings_changed},
     [NS_TB_ROT] = {"tb.rot", 0, 3, TB_ROT_DEF, 1, nakano_trackball_settings_changed},
+    [NS_TB_HSCROLL_INV] = {"tb.hscroll_inv", 0, 1, 0, 1, NULL},
+    [NS_TB_AM_THR] = {"tb.am_thr", 0, 50, TB_AM_THR_DEF, 1, nakano_trackball_settings_changed},
+    [NS_TB_RATE] = {"tb.rate", 0, 1, TB_RATE_DEF, 1, nakano_trackball_settings_changed},
     [NS_TB_SCR_MODES] = {"tb.scr_modes", 0, 0x3FFFFFFF, TB_SCR_DEF, 1,
                          nakano_trackball_settings_changed},
     [NS_ENC_MODE] = {"enc.mode", 0, 7, 0, 1, NULL},

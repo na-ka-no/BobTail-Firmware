@@ -51,6 +51,14 @@
   .seg button { border: 0; border-radius: 0; border-left: 1px solid var(--line); }
   .seg button:first-child { border-left: 0; }
   .seg button.on { background: var(--acc); color: #fff; }
+  .btp-row { display: grid; grid-template-columns: 72px 150px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .btp-row:first-child { border-top: 0; }
+  .btp-row .st { font-size: 13px; }
+  .btp-row .st small { display: block; color: var(--mut); font-size: 11.5px; font-family: ui-monospace, monospace; }
+  .btp-row.active .no { font-weight: 700; color: var(--acc); }
+  .btp-row input[type=text] { width: 100%; min-width: 0; }
+  .btp-row .no { white-space: nowrap; }
+  @media (max-width: 640px) { .btp-row { grid-template-columns: 72px 1fr; } .btp-row input[type=text], .btp-row .ctl { grid-column: 1 / -1; } }
   .note { background: var(--acc-weak); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
   .empty { text-align: center; padding: 50px 20px; color: var(--mut); }
   .empty button { margin-top: 14px; }
@@ -347,6 +355,9 @@
       <div class="row"><label class="name">センサーの解像度（CPI）</label>
         <div class="ctl"><select data-key="tb.cpi"></select></div>
         <div class="help">センサーが細かく動きを読む度合い。大きいほど少しの回転で大きく動きます。</div></div>
+      <div class="row"><label class="name">PC に送る回数</label>
+        <div class="ctl"><div class="seg" data-seg="tb.rate"><button data-v="0">毎秒 125 回</button><button data-v="1">毎秒 250 回</button></div><span class="val" data-segnote="tb.rate"></span></div>
+        <div class="help">ボールの動きを PC に知らせる回数です。センサー自体はどちらでも毎秒 250 回読んでいて、125 回のときは 2 回分をまとめて送っています。250 回にするとポインタの動きがなめらかになりますが、無線では電池の減りが早くなり、PC との通信量も増えます。</div></div>
       <div class="row"><label class="name">速さ</label>
         <div class="ctl"><input type="range" data-key="tb.speed" min="10" max="400" step="5"><span class="val" data-show="tb.speed" data-unit="%"></span></div>
         <div class="help">解像度とは別に、PCに送る量を何倍にするか。100% がそのまま。</div></div>
@@ -413,6 +424,9 @@
       <div class="row"><label class="name">元に戻るまでの時間</label>
         <div class="ctl"><input type="range" data-key="tb.am_ms" min="100" max="5000" step="50"><span class="val" data-show="tb.am_ms" data-fmt="ms"></span></div>
         <div class="help">ボールを止めてから、マウス用レイヤーが外れるまでの時間。</div></div>
+      <div class="row"><label class="name">切り替わる動きの大きさ</label>
+        <div class="ctl"><input type="range" data-key="tb.am_thr" min="0" max="50" step="1"><span class="val" data-show="tb.am_thr"></span><span class="val" data-segnote="tb.am_thr"></span></div>
+        <div class="help">センサーが 1 回に読んだ動き（縦と横の量の合計）がこの値より大きいと、マウス用レイヤーに切り替わります。大きくすると、机の振動やキーを打ったときの小さなゆれでは切り替わりにくくなります。0 にすると少しでも動けば切り替わります。</div></div>
     </div>
     <div class="card">
       <h2>スクロール（ボールでスクロールするレイヤー）</h2>
@@ -425,6 +439,9 @@
         <div class="help">1段スクロールするのに必要な回転量。小さいほど速くスクロールします。</div></div>
       <div class="row"><label class="name">上下の向き</label>
         <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.scroll_inv"> 逆にする</label></div></div>
+      <div class="row"><label class="name">左右の向き</label>
+        <div class="ctl"><label class="switch"><input type="checkbox" data-key="tb.hscroll_inv"> 逆にする</label></div>
+        <div class="help">スクロールの向きだけを逆にします（ポインタの動きは変わりません）。</div></div>
     </div>
   </section>
 
@@ -519,6 +536,15 @@
       <div class="row"><label class="name">いま使われている出力</label>
         <div class="ctl"><span id="txNow">–</span></div></div>
       <div class="note">無線でこの画面につないだまま大きく下げると、この画面との通信が切れることがあります。その場合は USB でつないで「既定」に戻してください。</div>
+    </div>
+    <div class="card">
+      <h2>接続先（ペアリングした PC・スマホ）</h2>
+      <p class="desc">キーボードは 5 台までの PC やスマホを覚えておけます（接続先 0〜4。ZMK では「プロファイル」と呼びます）。キーマップの「Bluetooth の接続先を選ぶ」キーと同じ切り替えや、登録の削除をここからできます。</p>
+      <div id="btpList"></div>
+      <div class="ctl" style="margin-top:8px"><button id="btpRefresh">表示を更新</button><button id="btpClrAll">すべての登録を消す</button><span class="val" id="btpVia"></span></div>
+      <div class="note">キーボードは接続先の機器の名前を覚えていないので、どれがどの機器か分かるように「メモ」を付けられます（キーボードに保存。15 バイトまで）。<br>
+        登録を消すと、その機器とのつながりが切れ、もう一度ペアリングするまでつながりません。PC 側にも古い登録が残るので、PC の Bluetooth の一覧からも削除してからペアリングし直してください。<br>
+        この画面に Bluetooth でつないでいるときに、その接続先を消したり切り替えたりすると、この画面との通信も切れます。USB でつないで操作するのが確実です。</div>
     </div>
     <div class="card">
       <h2>Bluetooth の名前</h2>
@@ -2257,12 +2283,14 @@ async function loadAll() {
     const m = r && r.match(/^ok (\S+) (-?\d+)$/);
     if (m) state.values[m[1]] = Number(m[2]);
   }
-  // センサーの向きの既定（ファームを作ったときの向き）
-  state.rotDef = undefined;
-  if (state.values['tb.rot'] !== undefined) {
-    const r = await link.cmd('range tb.rot'); const m = r && r.match(/^ok range tb\.rot -?\d+ -?\d+ (-?\d+)$/);
-    if (m) state.rotDef = Number(m[1]);
+  // ファームを作ったときの既定（右手の .conf で決まるもの）
+  state.defs = {};
+  for (const k of ['tb.rot', 'tb.am_thr', 'tb.rate']) {
+    if (state.values[k] === undefined) continue;
+    const r = await link.cmd(`range ${k}`); const m = r && r.match(/^ok range \S+ -?\d+ -?\d+ (-?\d+)$/);
+    if (m) state.defs[k] = Number(m[1]);
   }
+  state.rotDef = state.defs['tb.rot'];
   bindAll();
   await loadTx();
   const mx = await link.cmd('combo max');
@@ -2272,6 +2300,7 @@ async function loadAll() {
   await ht.load();
   await mac.load();
   await loadName();
+  await btp.load();
   showBatLinear();
   showFwVersion();
   toast('読み込みました');
@@ -2344,6 +2373,18 @@ function bindAll() {
   const rot = state.values['tb.rot'], rotDef = link ? state.rotDef : PREVIEW_DEFAULTS['tb.rot'];
   document.querySelectorAll('#rotSeg button').forEach(b => { b.classList.toggle('on', Number(b.dataset.v) === rot); b.disabled = rot === undefined; });
   $('rotNote').textContent = rot === undefined ? 'ファームが古いため変えられません' : rotDef !== undefined ? `既定は ${rotDef * 90}°` : '';
+  // ボタンを並べた設定（data-seg）と、その既定の表示（data-segnote）
+  document.querySelectorAll('[data-seg]').forEach(seg => {
+    const v = state.values[seg.dataset.seg];
+    seg.querySelectorAll('button').forEach(b => { b.classList.toggle('on', Number(b.dataset.v) === v); b.disabled = v === undefined; });
+  });
+  document.querySelectorAll('[data-segnote]').forEach(el => {
+    const k = el.dataset.segnote, v = state.values[k], d = link ? state.defs?.[k] : PREVIEW_DEFAULTS[k];
+    if (v === undefined) { el.textContent = 'ファームが古いため変えられません'; return; }
+    if (d === undefined) { el.textContent = ''; return; }
+    const seg = document.querySelector(`[data-seg="${k}"] button[data-v="${d}"]`);
+    el.textContent = `既定は ${seg ? seg.textContent : d}`;
+  });
 }
 async function setValue(key, v) {
   const r = await link.cmd(`set ${key} ${v}`);
@@ -2358,6 +2399,7 @@ async function setValue(key, v) {
 })();
 document.querySelectorAll('#hostSeg button').forEach(b => b.onclick = () => setValue('host.jis', Number(b.dataset.v)));
 document.querySelectorAll('#rotSeg button').forEach(b => b.onclick = () => setValue('tb.rot', Number(b.dataset.v)));
+document.querySelectorAll('[data-seg]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => setValue(seg.dataset.seg, Number(b.dataset.v))));
 
 /* =========================================================================
    Bluetooth の送信出力
@@ -3197,6 +3239,88 @@ $('ledShow').onclick = async () => {
   const r = await link.cmd(`led show ${style}`);
   toast(r && r.startsWith('ok') ? 'LED を確認してください' : '表示できませんでした');
 };
+/* =========================================================================
+   Bluetooth の接続先（プロファイル）
+   ========================================================================= */
+const PROTOCOL_BTP = 10;
+const btp = {
+  list: [], active: -1, via: null, memos: [],
+  supported() { return link && state.proto >= PROTOCOL_BTP; },
+  async load() {
+    if (!link) { this.render(); return; }
+    if (!this.supported()) { this.list = []; this.render('キーボードのファームが古いため、この設定は使えません。新しいファームを書き込んでください。'); return; }
+    const r = await link.cmd('btp');
+    const m = r && r.match(/^ok btp (\d+) (\d+) (u|b-?\d+)((?: [cpe]:\S+)*)$/);
+    if (!m) { this.list = []; this.render(r && r.startsWith('err btp no') ? 'このファームは Bluetooth を使っていません。' : '接続先を読めませんでした。'); return; }
+    this.active = Number(m[1]);
+    this.via = m[3] === 'u' ? 'usb' : Number(m[3].slice(1));
+    this.list = m[4].trim().split(' ').filter(Boolean).map(t => { const [st, a] = t.split(':'); return { st, addr: a === '-' ? '' : a.toUpperCase().match(/../g).join(':') }; });
+    const n = await link.cmd('btp names');
+    const nm = n && n.match(/^ok btp names(.*)$/);
+    this.memos = nm ? nm[1].trim().split(' ').map(h => h === '-' || !h ? '' : new TextDecoder().decode(new Uint8Array(h.match(/../g).map(x => parseInt(x, 16))))) : [];
+    this.render();
+  },
+  render(msg) {
+    const box = $('btpList'); box.textContent = '';
+    const off = !this.supported() || !this.list.length;
+    $('btpRefresh').disabled = $('btpClrAll').disabled = off;
+    $('btpVia').textContent = !link ? '' : this.via === 'usb' ? 'この画面には USB でつないでいます' : typeof this.via === 'number' ? (this.via >= 0 ? `この画面には Bluetooth（接続先 ${this.via}）でつないでいます` : 'この画面には Bluetooth でつないでいます') : '';
+    if (msg) { box.append(Object.assign(document.createElement('p'), { className: 'desc', textContent: msg })); return; }
+    const rows = this.list.length ? this.list : Array.from({ length: 5 }, () => ({ st: 'e', addr: '' }));
+    rows.forEach((p, i) => {
+      const row = document.createElement('div'); row.className = 'btp-row' + (i === this.active ? ' active' : '');
+      const no = Object.assign(document.createElement('div'), { className: 'no', textContent: `接続先 ${i}` });
+      const st = document.createElement('div'); st.className = 'st';
+      const label = { c: 'つながっている', p: 'ペアリング済み', e: '空き' }[p.st] + (i === this.active ? '（使用中）' : '');
+      st.textContent = label;
+      if (p.addr) st.append(Object.assign(document.createElement('small'), { textContent: p.addr, title: '相手の機器の Bluetooth アドレス' }));
+      const memo = Object.assign(document.createElement('input'), { type: 'text', placeholder: p.st === 'e' ? '' : 'メモ（例：会社の PC）', value: this.memos[i] || '', disabled: off });
+      memo.onchange = () => this.setMemo(i, memo);
+      const btns = document.createElement('div'); btns.className = 'ctl'; btns.style.flexWrap = 'nowrap';
+      const sel = Object.assign(document.createElement('button'), { textContent: '切り替える', disabled: off || i === this.active });
+      sel.onclick = () => this.select(i);
+      const clr = Object.assign(document.createElement('button'), { textContent: '登録を消す', disabled: off || p.st === 'e' });
+      clr.onclick = () => this.clear(i);
+      btns.append(sel, clr);
+      row.append(no, st, memo, btns); box.append(row);
+    });
+  },
+  // この画面が Bluetooth でその接続先を通ってつながっているか
+  viaSlot(i) { return typeof this.via === 'number' && (this.via === i || this.via < 0); },
+  async setMemo(i, input) {
+    const t = input.value.trim(); const b = new TextEncoder().encode(t);
+    if (b.length > 15) { toast('メモは 15 バイトまでです（日本語は 1 文字 3 バイト）'); input.value = this.memos[i] || ''; return; }
+    const hex = b.length ? Array.from(b, x => x.toString(16).padStart(2, '0')).join('') : '-';
+    const r = await link.cmd(`btp name ${i} ${hex}`);
+    if (r && r.startsWith('ok')) { this.memos[i] = t; toast('メモを保存しました'); } else { toast('保存できませんでした'); input.value = this.memos[i] || ''; }
+  },
+  async select(i) {
+    if (typeof this.via === 'number' && !confirm(`この画面には Bluetooth でつないでいます。接続先 ${i} に切り替えると、いまの PC とのつながりが切れ、この画面との通信も切れることがあります。切り替えますか？`)) return;
+    const r = await link.cmd(`btp sel ${i}`);
+    if (r && r.startsWith('ok')) toast(`接続先 ${i} に切り替えました`); else toast('切り替えられませんでした');
+    setTimeout(() => this.load(), 500);
+  },
+  async clear(i) {
+    const name = this.memos[i] ? `「${this.memos[i]}」` : '';
+    let q = `接続先 ${i}${name || ' '}の登録を消しますか？\nその機器とはつながらなくなり、使うにはペアリングし直す必要があります。`;
+    if (this.viaSlot(i)) q += '\n\nこの画面はこの接続先を通って Bluetooth でつながっているため、消すと通信が切れます。';
+    if (!confirm(q)) return;
+    const r = await link.cmd(`btp clr ${i}`);
+    if (r && r.startsWith('ok')) toast(`接続先 ${i} の登録を消しました`); else toast('消せませんでした');
+    setTimeout(() => this.load(), 500);
+  },
+  async clearAll() {
+    let q = 'すべての接続先の登録を消しますか？\nどの機器ともつながらなくなり、接続先 0 に戻ります。使うにはペアリングし直す必要があります。';
+    if (typeof this.via === 'number') q += '\n\nこの画面は Bluetooth でつながっているため、消すと通信が切れます。';
+    if (!confirm(q)) return;
+    const r = await link.cmd('btp clrall');
+    if (r && r.startsWith('ok')) toast('すべての登録を消しました'); else toast('消せませんでした');
+    setTimeout(() => this.load(), 500);
+  },
+};
+$('btpRefresh').onclick = () => btp.load();
+$('btpClrAll').onclick = () => btp.clearAll();
+
 const utf8len = t => new TextEncoder().encode(t).length;
 $('btName').addEventListener('input', () => { const n = utf8len($('btName').value); $('btNameBytes').textContent = `${n} / 16 バイト`; $('btNameBytes').style.color = n > 16 ? 'var(--ng)' : ''; });
 async function loadName() {
@@ -3498,7 +3622,8 @@ $('macTest').onclick = () => mac.test();
 // 表示に使う既定値（src/cfg_settings.c の既定値と、右手の .conf の値。ファームを変えたらここも合わせる）
 const PREVIEW_DEFAULTS = { 'tb.cpi': 600, 'tb.speed': 100, 'tb.accel': 0, 'tb.am_on': 1, 'tb.am_ms': 800, 'tb.scroll_div': 16, 'tb.scroll_inv': 0, 'tb.smart': 1, 'tb.awake': 0,
   'tb.squal_min': 0, 'tb.jitter': 0, 'enc.mode': 0, 'enc.inv': 0, 'enc.taps': 1, 'host.jis': 0, 'pwr.sleep_min': 0, 'bat.mode': 0, 'bat.min_mv': 1950, 'bat.max_mv': 2350,
-  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10, 'tb.rot': 2 };
+  'bat.avg': 5, 'led.boot': 1, 'bat.report': 0, 'tb.am_layer': 4, 'tb.scr_modes': 1 << 10, 'tb.rot': 2,
+  'tb.hscroll_inv': 0, 'tb.am_thr': 2, 'tb.rate': 0 };
 const viewPicker = new KeyPicker($('kmpPick'));
 const preview = {
   map: null, layer: 0,
@@ -3581,6 +3706,7 @@ const preview = {
     this.render(); this.combos(); this.holdTaps(); this.macros();
     viewPicker.show({ scope: 'view', title: '', value: null, onPick: () => toast('割り当てるには、キーボードに接続してください', 2500) });
     $('btName').value = 'keyboard'; $('btNameBytes').textContent = '';
+    btp.list = []; btp.memos = []; btp.via = null; btp.active = 0; btp.render();
     document.querySelectorAll('#txSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === 'default')); $('txNow').textContent = '–';
     this.lock(true);
   },
