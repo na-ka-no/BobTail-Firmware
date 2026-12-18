@@ -91,6 +91,11 @@
   .td-row { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .td-acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .bm-row { flex-wrap: wrap; }
+  .report-btn { font-size: 13px; padding: 6px 10px; margin-right: 6px; }
+  dialog.report { max-width: 620px; width: calc(100% - 32px); }
+  dialog.report input[type=text], dialog.report textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
+  .rep-l { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  .rep-env { font-size: 12px; background: var(--key); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 0 0 8px; white-space: pre-wrap; color: var(--mut); }
   #flashMsg.ok { border-color: #2e9d5b; color: #1f7a45; background: #eefaf2; font-weight: 600; }
   #flashMsg.ng { border-color: var(--ng); color: var(--ng); }
   .practice { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; background: var(--key); }
@@ -254,6 +259,7 @@
     <h1 id="title">TailTune</h1>
     <span class="who"><span class="dot" id="dot"></span><span id="status">未接続</span><button id="fwBadge" class="fw-badge" hidden></button></span>
     <span class="spacer"></span>
+    <button id="reportBtn" class="report-btn" title="不具合の報告や、ほしい機能を送れます（GitHub に公開されます）">不具合・要望</button>
     <button class="primary" id="connect">キーボードに接続</button>
     <button id="disconnect" hidden>切断</button>
   </div>
@@ -279,6 +285,27 @@
   </nav>
 </header>
 
+<dialog id="reportDlg" class="guide report">
+  <h2 style="margin-top:0">不具合・要望を送る</h2>
+  <p class="desc" style="margin-top:0">送った内容は GitHub の「Issues」に<b>公開</b>され、誰でも見られます。送るには GitHub のアカウント（無料）が必要です。名前・メールアドレスなどの個人情報は書かないでください。</p>
+  <div class="seg" id="repType"><button data-v="bug" class="on">不具合</button><button data-v="request">要望</button></div>
+  <label class="rep-l" for="repTitle">タイトル（短く）</label>
+  <input type="text" id="repTitle" maxlength="80" placeholder="例：速さを変えるとポインタが止まる">
+  <label class="rep-l" for="repWhat" id="repWhatL">何をしたら、どうなったか</label>
+  <textarea id="repWhat" rows="4"></textarea>
+  <label class="rep-l" for="repMore" id="repMoreL">本当はどうなってほしいか</label>
+  <textarea id="repMore" rows="2"></textarea>
+  <label class="rep-l"><input type="checkbox" id="repEnvOn" checked> 使っている環境を付ける（下の内容。個人を特定する情報は入りません）</label>
+  <pre id="repEnv" class="rep-env"></pre>
+  <div class="ctl" style="justify-content:flex-end;flex-wrap:wrap">
+    <a href="https://github.com/na-ka-no/BobTail-Firmware/issues" target="_blank" rel="noopener" style="margin-right:auto;font-size:13px">みんなの報告・要望を見る</a>
+    <button id="repClear" title="書いた内容を消します">書いた内容を消す</button>
+    <button id="repCopy" title="GitHub のアカウントがないときは、コピーして X で送ってください">文章をコピー</button>
+    <button id="repClose">閉じる</button>
+    <button class="primary" id="repSend">GitHub で送る</button>
+  </div>
+  <p style="font-size:12px;color:var(--mut);margin:6px 0 0">「GitHub で送る」を押すと、入力した内容が入った GitHub の投稿画面が開きます。そこで「Create」（作成）を押すと送られます。ログインしていなければ、先にログイン画面が出ます。</p>
+</dialog>
 <dialog id="envDlg" class="guide">
   <h2 style="margin-top:0">動作を確認している環境</h2>
   <p style="font-size:14px;line-height:1.8;margin:0 0 6px">TailTune は、<b>Windows の Microsoft Edge と Google Chrome</b> でだけ動作を確認しています。<br><b>Mac では確認していません。</b>うまく動かないところがあるかもしれません。</p>
@@ -910,6 +937,8 @@
   <a href="https://nakanoo.booth.pm" target="_blank" rel="noopener">BOOTH（キーボードの販売）</a>
   <a href="https://note.com/na__ka__no" target="_blank" rel="noopener">note</a>
   <a href="https://github.com/na-ka-no/BobTail-Firmware" target="_blank" rel="noopener">GitHub</a>
+  <a href="#" id="reportLink">不具合・要望を送る</a>
+  <a href="https://github.com/na-ka-no/BobTail-Firmware/issues" target="_blank" rel="noopener">みんなの報告・要望を見る</a>
 </footer>
 
 <!-- コンボの編集 -->
@@ -4744,6 +4773,78 @@ $('pairRight').onclick = () => pair.right();
 pair.render();
 
 
+
+// ---- 不具合・要望を送る（GitHub の Issues に、入力した内容を入れた状態で開く） ----
+const REPO = 'na-ka-no/BobTail-Firmware';
+const report = {
+  type: 'bug', env: '',
+  async makeEnv() {
+    const ua = navigator.userAgentData;
+    let os = navigator.platform || '不明', browser = navigator.userAgent;
+    try {
+      if (ua) {
+        const h = await ua.getHighEntropyValues(['platformVersion', 'fullVersionList']);
+        const b = (h.fullVersionList || ua.brands).filter(x => !/Not.?A.?Brand|Chromium/i.test(x.brand));
+        browser = b.map(x => `${x.brand} ${x.version}`).join(', ') || browser;
+        os = ua.platform === 'Windows' ? `Windows ${parseInt(h.platformVersion) >= 13 ? '11' : '10 以前'}` : `${ua.platform} ${h.platformVersion || ''}`.trim();
+      }
+    } catch {}
+    const via = !link ? '未接続' : btp.via === 'usb' ? 'USB' : typeof btp.via === 'number' ? 'Bluetooth' : '接続中（種類不明）';
+    this.env = [
+      `キーボード：${link ? state.name : '（つないでいない）'}`,
+      `ファームの版数：${link ? state.proto : '–'}`,
+      `つなぎ方：${via}`,
+      `TailTune：${fw?.built ? `${fw.built}${fw.commit ? `（${String(fw.commit).slice(0, 7)}）` : ''}` : 'このパソコンのファイル'}`,
+      `OS：${os}`,
+      `ブラウザ：${browser}`,
+    ].join('\n');
+    $('repEnv').textContent = this.env;
+  },
+  setType(t) {
+    this.type = t;
+    document.querySelectorAll('#repType button').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+    $('repWhatL').textContent = t === 'bug' ? '何をしたら、どうなったか' : 'ほしい機能・変えてほしいところ';
+    $('repMoreL').textContent = t === 'bug' ? '本当はどうなってほしいか' : 'どんなときに使いたいか・困っていること';
+    $('repWhat').placeholder = t === 'bug' ? '例：トラックボールのタブで速さを変えたら、ポインタが動かなくなった。毎回起きる。' : '例：レイヤーごとにトラックボールの速さを変えたい。';
+    $('repMore').placeholder = t === 'bug' ? '例：速さだけが変わってほしい。' : '例：表計算で細かく選ぶときだけ遅くしたい。';
+    this.save();
+  },
+  // 書きかけは、このブラウザに残しておく（閉じても消えない）
+  save() { try { localStorage.setItem('tt.report.draft', JSON.stringify({ type: this.type, title: $('repTitle').value, what: $('repWhat').value, more: $('repMore').value })); } catch {} },
+  load() { try { const d = JSON.parse(localStorage.getItem('tt.report.draft') || 'null'); if (d) { $('repTitle').value = d.title || ''; $('repWhat').value = d.what || ''; $('repMore').value = d.more || ''; return d.type; } } catch {} return 'bug'; },
+  async open() { this.setType(this.load()); await this.makeEnv(); $('reportDlg').showModal(); $('repTitle').focus(); },
+  text() {
+    const env = $('repEnvOn').checked ? this.env : '';
+    return { title: `${this.type === 'bug' ? '[不具合]' : '[要望]'} ${$('repTitle').value.trim()}`, what: $('repWhat').value.trim(), more: $('repMore').value.trim(), env };
+  },
+  url() {
+    const t = this.text(), q = new URLSearchParams({ template: this.type === 'bug' ? 'bug.yml' : 'request.yml', title: t.title, what: t.what });
+    if (t.more) q.set(this.type === 'bug' ? 'expect' : 'why', t.more);
+    if (t.env) q.set('env', t.env);
+    return `https://github.com/${REPO}/issues/new?${q}`;
+  },
+  send() {
+    if (!$('repTitle').value.trim() || !$('repWhat').value.trim()) { toast('タイトルと、1 つ目の欄を書いてください'); return; }
+    const u = this.url();
+    if (u.length > 7500) { toast('長すぎて送れません。短くするか、「文章をコピー」を使ってください', 5000); return; }
+    window.open(u, '_blank', 'noopener');
+    toast('GitHub の投稿画面を開きました。「Create」を押すと送られます', 6000);
+  },
+  copy() {
+    const t = this.text();
+    const body = `${t.title}\n\n${t.what}${t.more ? `\n\n${$('repMoreL').textContent}：\n${t.more}` : ''}${t.env ? `\n\n${t.env}` : ''}`;
+    navigator.clipboard.writeText(body).then(() => toast('コピーしました。X（@na__ka__no）などに貼り付けて送ってください'), () => prompt('この文章をコピーしてください', body));
+  },
+};
+$('reportBtn').onclick = () => report.open();
+$('reportLink').onclick = e => { e.preventDefault(); report.open(); };
+document.querySelectorAll('#repType button').forEach(b => b.onclick = () => report.setType(b.dataset.v));
+['repTitle', 'repWhat', 'repMore'].forEach(id => $(id).addEventListener('input', () => report.save()));
+$('repSend').onclick = () => report.send();
+$('repCopy').onclick = () => report.copy();
+$('repClose').onclick = () => $('reportDlg').close();
+$('repClear').onclick = () => { if (!confirm('書いた内容を消しますか？')) return; $('repTitle').value = $('repWhat').value = $('repMore').value = ''; report.save(); };
+
 // ---- 最初に開いたときだけ：動作を確認している環境の案内 ----
 (() => {
   const KEY = 'tt.notice.env';
@@ -4758,7 +4859,7 @@ pair.render();
 const CHANGES = [
   { v: 14, date: '2026-12-18',
     fw: ['PC との Bluetooth で 2Mbps の通信方式を使わない（一部の Windows で新しくペアリングできない・無線のときトラックボールが鈍くなる問題を直す）', '「いま使われている出力」を、その場で読んで返す（つながっていないとき・適用できなかったときに古い値を出さない）', '左手の名前を keyboard_L に', 'ライブ表示で、短いタップを見落とさない'],
-    app: ['名前が既定のままのとき、見分けやすい名前をすすめる', '送信出力が選んだ値になっていないときに知らせる', 'タブの並びを整理し、元に戻す・やり直すを右下に'] },
+    app: ['名前が既定のままのとき、見分けやすい名前をすすめる', '送信出力が選んだ値になっていないときに知らせる', 'タブの並びを整理し、元に戻す・やり直すを右下に', '画面の上の「不具合・要望」から、GitHub に報告・要望を送れる', '最初に開いたときに、動作を確認している環境（Windows の Edge・Chrome）を案内'] },
   { v: 13, date: '2026-12-17',
     fw: ['左右のつながりを直す：右手は設定アプリから、左手は USB でつないでブラウザから、ペアリングの記録を消せる（設定の初期化のファームを書き込まなくてよい）'],
     app: ['「Bluetooth」のタブに「左右のつながりを直す」', 'ブラウザからの書き込みで、キーボードが再起動したのを確かめてから「書き込みが完了しました」を出す'] },
