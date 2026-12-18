@@ -9,6 +9,8 @@
  *   btp sel <番号>          その接続先に切り替える
  *   btp clr <番号>          その接続先の登録（ペアリング）を消す。メモも消す
  *   btp clrall              すべての登録を消す（番号 0 に戻る）。メモも消す
+ *   btp wipe                Bluetooth の記録をすべて消して再起動（どの番号にも結びついていない古い記録と、左手の記録も）。版数 14 から
+ *   btp addr                このキーボードの Bluetooth の住所（12 桁の 16 進）。版数 14 から
  *   btp name <番号> <16進|-> メモを付ける（UTF-8 で 15 バイトまで。キーボードに保存）
  *
  * 切り替え・登録の削除は ZMK 本体の関数（&bt と同じもの）を呼ぶだけ。ZMK は使用中の接続先の登録しか
@@ -33,6 +35,8 @@ LOG_MODULE_DECLARE(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_ZMK_BLE)
 
 #include <zephyr/bluetooth/addr.h>
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/conn.h>
 #include <zmk/ble.h>
 
 #define MEMO_MAX 15
@@ -79,6 +83,9 @@ static int hexval(char c) {
 }
 
 /* 使用中でない番号の登録を消す：その番号に切り替えて消し、元の番号に戻す */
+int nakano_split_forget_all(void); /* split_forget.c */
+void nakano_reboot_soon(void);      /* split_forget.c */
+
 static void clear_profile(int i) {
     int prev = zmk_ble_active_profile_index();
     if (i != prev) {
@@ -125,6 +132,34 @@ int nakano_bt_profiles_cmd(const char *args, char *reply, size_t size) {
                 w += snprintf(reply + w, size - w, "%02x", (uint8_t)*p);
             }
         }
+        return 0;
+    }
+    if (!strcmp(args, "wipe")) {
+        /* Bluetooth の記録をすべて消して再起動：接続先 0〜4、左手、どの番号にも結びついていない古い記録まで */
+        zmk_ble_clear_all_bonds();
+        int left = nakano_split_forget_all();
+        bt_unpair(BT_ID_DEFAULT, NULL);
+        for (int i = 0; i < count; i++) {
+            if (memos[i][0]) {
+                memos[i][0] = '\0';
+                save_memo(i);
+            }
+        }
+        snprintf(reply, size, "ok btp wipe %d", left);
+        nakano_reboot_soon();
+        return 0;
+    }
+    if (!strcmp(args, "addr")) {
+        /* このキーボードの Bluetooth の住所（名前の候補を作るのに使う） */
+        bt_addr_le_t ids[CONFIG_BT_ID_MAX];
+        size_t n = ARRAY_SIZE(ids);
+        bt_id_get(ids, &n);
+        if (!n) {
+            snprintf(reply, size, "err btp addr");
+            return 0;
+        }
+        const uint8_t *v = ids[0].a.val;
+        snprintf(reply, size, "ok btp addr %02x%02x%02x%02x%02x%02x", v[5], v[4], v[3], v[2], v[1], v[0]);
         return 0;
     }
     if (!strcmp(args, "clrall")) {

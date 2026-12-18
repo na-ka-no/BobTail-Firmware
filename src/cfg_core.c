@@ -64,6 +64,50 @@ static int hci_set_tx_power(uint8_t handle_type, uint16_t handle, int8_t dbm, in
     return err;
 }
 
+/* いまコントローラが実際に使っている強さを読む（覚えておいた値ではなく、その場で確かめる） */
+static int hci_get_tx_power(uint8_t handle_type, uint16_t handle, int8_t *dbm) {
+    struct bt_hci_cp_vs_read_tx_power_level *cp;
+    struct bt_hci_rp_vs_read_tx_power_level *rp;
+    struct net_buf *buf, *rsp = NULL;
+
+    buf = bt_hci_cmd_create(BT_HCI_OP_VS_READ_TX_POWER_LEVEL, sizeof(*cp));
+    if (!buf) {
+        return -ENOBUFS;
+    }
+    cp = net_buf_add(buf, sizeof(*cp));
+    cp->handle = sys_cpu_to_le16(handle);
+    cp->handle_type = handle_type;
+
+    int err = bt_hci_cmd_send_sync(BT_HCI_OP_VS_READ_TX_POWER_LEVEL, buf, &rsp);
+    if (err) {
+        return err;
+    }
+    rp = (void *)rsp->data;
+    if (rp->status) {
+        err = -EIO;
+    } else {
+        *dbm = rp->tx_power_level;
+    }
+    net_buf_unref(rsp);
+    return err;
+}
+
+/* PC との接続（このキーボードがペリフェラル側）のうち最初の 1 つの、実際の強さ。なければ未設定の値 */
+static void read_conn(struct bt_conn *conn, void *user_data) {
+    int8_t *out = user_data;
+    struct bt_conn_info info;
+    uint16_t handle;
+    int8_t dbm;
+    if (*out != NAKANO_TX_POWER_UNSET || bt_conn_get_info(conn, &info) ||
+        info.state != BT_CONN_STATE_CONNECTED || info.role != BT_CONN_ROLE_PERIPHERAL ||
+        bt_hci_get_conn_handle(conn, &handle)) {
+        return;
+    }
+    if (!hci_get_tx_power(BT_HCI_VS_LL_HANDLE_TYPE_CONN, handle, &dbm)) {
+        *out = dbm;
+    }
+}
+
 static void apply_to_conn(struct bt_conn *conn, void *user_data) {
     int8_t dbm = *(int8_t *)user_data;
     struct bt_conn_info info;
@@ -135,8 +179,13 @@ BT_CONN_CB_DEFINE(nakano_cfg_conn_cb) = {
 
 void nakano_cfg_get_txpwr(struct nakano_txpwr_state *out) {
     out->requested = requested_dbm;
-    out->applied_conn = applied_conn_dbm;
-    out->applied_adv = applied_adv_dbm;
+    /* 覚えておいた値は、接続が切れたり適用に失敗したりすると古くなるので、その場で読み直す。
+     * PC と Bluetooth でつながっていなければ未設定の値（127）を返す */
+    int8_t conn = NAKANO_TX_POWER_UNSET;
+    bt_conn_foreach(BT_CONN_TYPE_LE, read_conn, &conn);
+    out->applied_conn = conn;
+    int8_t adv;
+    out->applied_adv = hci_get_tx_power(BT_HCI_VS_LL_HANDLE_TYPE_ADV, 0, &adv) ? applied_adv_dbm : adv;
 }
 
 int nakano_cfg_set_txpwr(int8_t dbm) {

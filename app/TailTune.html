@@ -719,6 +719,9 @@
       <p class="desc">キーボードは 5 台までの PC やスマホを覚えておけます（接続先 0〜4。ZMK では「プロファイル」と呼びます）。キーマップの「Bluetooth の接続先を選ぶ」キーと同じ切り替えや、登録の削除をここからできます。</p>
       <div id="btpList"></div>
       <div class="ctl" style="margin-top:8px"><button id="btpRefresh">表示を更新</button><button id="btpClrAll">すべての登録を消す</button><span class="val" id="btpVia"></span></div>
+      <div class="row" id="btpWipeRow"><label class="name">それでもペアリングできないとき</label>
+        <div class="ctl"><button id="btpWipe">Bluetooth の記録を全部消して再起動</button><span class="val" id="btpWipeNote"></span></div>
+        <div class="help">接続先 0〜4 の登録に加えて、どの番号にも結びついていない古い記録（前のファームの記録など）と、左手との記録も消します。設定の初期化のファームを書き込むのと同じように Bluetooth の記録だけを消し、キーマップや設定は消しません。消したあとは、下の「左右のつながりを直す」の 1（左手の記録を消す）が必要です。</div></div>
       <div class="note">キーボードは接続先の機器の名前を覚えていないので、どれがどの機器か分かるように「メモ」を付けられます（キーボードに保存。15 バイトまで）。<br>
         登録を消すと、その機器とのつながりが切れ、もう一度ペアリングするまでつながりません。PC 側にも古い登録が残るので、PC の Bluetooth の一覧からも削除してからペアリングし直してください。<br>
         この画面に Bluetooth でつないでいるときに、その接続先を消したり切り替えたりすると、この画面との通信も切れます。USB でつないで操作するのが確実です。</div>
@@ -729,6 +732,7 @@
       <div class="row"><label class="name">名前</label>
         <div class="ctl"><input type="text" id="btName" style="width:220px" maxlength="16"><span class="val" id="btNameBytes"></span>
           <button class="primary" id="btNameSave">変える</button><button id="btNameReset">既定に戻す</button></div>
+        <div class="note" id="btNameHint" hidden>名前が既定の「keyboard」のままです。同じファームのキーボードがほかにもあると、PC の Bluetooth の一覧で見分けられず、違うほうとつなごうとしてしまうことがあります。<button id="btNameSuggest">見分けやすい名前を入れる</button>（このキーボードの住所の末尾 4 桁を付けます。入れたあと「変える」を押すと保存します）</div>
         <div class="help">16 バイトまで（英数字なら 16 文字、日本語は 1 文字 3 バイトなので 5 文字まで）。電波で知らせる情報に入る長さの上限です。</div></div>
       <div class="note">すでにペアリングしている PC には、前の名前が残ることがあります（Windows は名前を覚えているため）。新しい名前で表示させたいときは、PC 側でいったん削除してペアリングし直してください。</div>
     </div>
@@ -2667,15 +2671,26 @@ const TX_LEVELS = [8, 4, 0, -4, -8, -12, -16, -20];
   TX_LEVELS.forEach(v => { const b = document.createElement('button'); b.dataset.v = v; b.textContent = (v > 0 ? '+' : '') + v; b.onclick = () => setTx(v); seg.append(b); });
   const d = document.createElement('button'); d.dataset.v = 'default'; d.textContent = '既定'; d.onclick = () => setTx('default'); seg.append(d);
 })();
+const TX_DEFAULT_DBM = 0; // ファームの既定（CONFIG_BT_CTLR_TX_PWR_DBM）
 function showTx(r) {
-  const m = r && r.match(/^ok txpwr (-?\d+) (-?\d+) (-?\d+)$/); if (!m) return;
+  const m = r && r.match(/^ok txpwr (-?\d+) (-?\d+) (-?\d+)$/); if (!m) { $('txNow').textContent = '読めませんでした（もう一度開くか、選び直してください）'; return; }
   const [req, conn] = [Number(m[1]), Number(m[2])];
   state.txpwr = req;
   document.querySelectorAll('#txSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === (req === 127 ? 'default' : String(req))));
-  $('txNow').textContent = conn === 127 ? 'PC と Bluetooth でつながっていません' : `${conn > 0 ? '+' : ''}${conn} dBm`;
+  const fmt = v => `${v > 0 ? '+' : ''}${v} dBm`, want = req === 127 ? TX_DEFAULT_DBM : req;
+  // 版数 14 から、ファームは「いま実際に使っている値」をその場で読んで返す
+  $('txNow').textContent = conn === 127 ? `PC と Bluetooth でつながっていません（つながると ${fmt(want)} で送ります）`
+    : conn === want || state.proto < 14 ? fmt(conn) : `${fmt(conn)}（選んだ ${fmt(want)} になっていません。もう一度選んでください）`;
+  $('txNow').style.color = conn !== 127 && conn !== want && state.proto >= 14 ? 'var(--ng)' : '';
 }
 async function loadTx() { showTx(await link.cmd('txpwr')); }
-async function setTx(v) { const r = await link.cmd(`txpwr ${v}`); if (r && r.startsWith('ok')) { showTx(r); toast('保存しました'); } }
+async function setTx(v) {
+  const r = await link.cmd(`txpwr ${v}`);
+  if (!r?.startsWith('ok')) { toast('変更できませんでした（通信が途切れたかもしれません。もう一度選んでください）'); await loadTx(); return; }
+  showTx(r); toast('保存しました');
+  setTimeout(() => link && loadTx(), 500); // 少し待ってから、実際の値を読み直す
+}
+document.querySelector('#tabs button[data-tab="bt"]').addEventListener('click', () => { if (link) { loadTx(); } });
 
 /* =========================================================================
    コンボ
@@ -3591,6 +3606,16 @@ $('btNameSave').onclick = async () => {
   const r = await link.cmd(`name set ${t}`);
   if (r && r.startsWith('ok name')) { toast('名前を変えました'); await loadName(); } else toast('変えられませんでした');
 };
+function showNameHint() {
+  $('btNameHint').hidden = !link || state.proto < 14 || $('btName').value.trim() !== 'keyboard';
+}
+$('btNameSuggest').onclick = async () => {
+  const r = await link.cmd('btp addr'), m = r && r.match(/^ok btp addr ([0-9a-f]{12})$/);
+  if (!m) { toast('住所を読めませんでした'); return; }
+  $('btName').value = `keyboard-${m[1].slice(-4).toUpperCase()}`; $('btName').dispatchEvent(new Event('input'));
+  toast('名前の候補を入れました。「変える」を押すと保存します');
+};
+{ const raw = loadName; loadName = async function () { await raw(); showNameHint(); }; }
 $('btNameReset').onclick = async () => {
   const r = await link.cmd('name reset');
   if (r && r.startsWith('ok name')) { toast('既定の名前に戻しました'); await loadName(); } else toast('戻せませんでした');
@@ -4661,6 +4686,24 @@ async function flashUf2(f) {
 $('flashDoneOk').onclick = () => $('flashDoneDlg').close();
 
 
+
+// ---- Bluetooth の記録を全部消す（版数 14 から） ----
+function renderWipe() {
+  const ok = !!link && state.proto >= 14;
+  $('btpWipe').disabled = !ok;
+  $('btpWipeNote').textContent = !link ? '' : ok ? '' : '右手のファームが古いため使えません（版数 14 から）';
+}
+$('btpWipe').onclick = async () => {
+  if (!confirm('右手の Bluetooth の記録を全部消して、右手を再起動します。\n・接続先 0〜4 の登録とメモ\n・どの番号にも結びついていない古い記録\n・左手との記録\nが消えます（キーマップや設定は消えません）。\n\n消したあとは、PC やスマホの Bluetooth の一覧からもこのキーボードを削除し、ペアリングし直してください。左手は「左右のつながりを直す」の 1 で記録を消す必要があります。進みますか？')) return;
+  const r = await link.cmd('btp wipe', 3000, true);
+  if (!r?.startsWith('ok btp wipe')) { toast(`消せませんでした（${r ?? '返事なし'}）`); return; }
+  $('flashDoneTitle').textContent = 'Bluetooth の記録を全部消しました';
+  $('flashDoneText').textContent = '右手は再起動したので、この画面との接続は切れます。次に、左手だけを USB でつなぎ、「Bluetooth」タブの「左右のつながりを直す」の 1（左手の記録を消す）を押してください。そのあと PC の Bluetooth の一覧からこのキーボードを削除し、ペアリングし直してください。';
+  $('flashDoneDlg').showModal();
+};
+{ const raw = setConnected; setConnected = function (on) { raw(on); renderWipe(); }; }
+renderWipe();
+
 // ---- 左右のつながりを直す（左手は USB の仮想シリアル、右手は設定アプリの命令） ----
 const pair = {
   msg(t, cls) { const el = $('pairMsg'); el.hidden = false; el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); },
@@ -4717,6 +4760,9 @@ pair.render();
 // ---- 更新履歴・ファームの版の表示 ----
 // fw = ファーム（キーボードに書き込むと使える）、app = この設定アプリ（ページを開き直すと使える）
 const CHANGES = [
+  { v: 14, date: '2026-12-18',
+    fw: ['PC との Bluetooth で 2Mbps の通信方式を使わない（一部の Windows で新しくペアリングできない・無線のときトラックボールが鈍くなる問題を直す）', 'Bluetooth の記録を全部消す命令（古い記録・左手の記録も）', '「いま使われている出力」を、その場で読んで返す（つながっていないとき・適用できなかったときに古い値を出さない）', '左手の名前を keyboard_L に', 'ライブ表示で、短いタップを見落とさない'],
+    app: ['「Bluetooth」タブに「Bluetooth の記録を全部消して再起動」', '名前が既定のままのとき、見分けやすい名前をすすめる', '送信出力が選んだ値になっていないときに知らせる', 'タブの並びを整理し、元に戻す・やり直すを右下に'] },
   { v: 13, date: '2026-12-17',
     fw: ['左右のつながりを直す：右手は設定アプリから、左手は USB でつないでブラウザから、ペアリングの記録を消せる（設定の初期化のファームを書き込まなくてよい）'],
     app: ['「Bluetooth」のタブに「左右のつながりを直す」', 'ブラウザからの書き込みで、キーボードが再起動したのを確かめてから「書き込みが完了しました」を出す'] },
