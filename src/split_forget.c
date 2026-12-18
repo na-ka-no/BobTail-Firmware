@@ -8,7 +8,6 @@
  * 設定アプリの命令（版数 13 から）：
  *   split          → ok split <記録している左手の数>
  *   split forget   → ok split forget <消した数>。そのあと 0.5 秒で再起動する
- * （bt_profiles.c の「btp wipe」も、ここの nakano_split_forget_all を使う）
  *                    （ZMK 本体は左手の住所を起動時に読み込んで覚えているので、消したあとは再起動が必要）
  * 再起動すると右手は、近くで待っている左手を探して、新しくつなぎ直す。
  * 左手の記録は、左手を USB でつないで消す（left_usb.c）。

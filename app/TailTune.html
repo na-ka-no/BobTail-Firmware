@@ -279,6 +279,12 @@
   </nav>
 </header>
 
+<dialog id="envDlg" class="guide">
+  <h2 style="margin-top:0">動作を確認している環境</h2>
+  <p style="font-size:14px;line-height:1.8;margin:0 0 6px">TailTune は、<b>Windows の Microsoft Edge と Google Chrome</b> でだけ動作を確認しています。<br><b>Mac では確認していません。</b>うまく動かないところがあるかもしれません。</p>
+  <p style="font-size:13px;line-height:1.7;color:var(--mut);margin:0 0 10px">Safari・Firefox と、スマホのブラウザでは、キーボードにつなぐ機能（WebHID）がないため、つなぐことはできません。</p>
+  <div class="ctl" style="justify-content:flex-end"><button class="primary" id="envOk">わかりました</button></div>
+</dialog>
 <dialog id="flashDoneDlg" class="guide">
   <h2 style="margin-top:0" id="flashDoneTitle">書き込みが完了しました</h2>
   <p id="flashDoneText" style="font-size:14px;line-height:1.8"></p>
@@ -719,9 +725,6 @@
       <p class="desc">キーボードは 5 台までの PC やスマホを覚えておけます（接続先 0〜4。ZMK では「プロファイル」と呼びます）。キーマップの「Bluetooth の接続先を選ぶ」キーと同じ切り替えや、登録の削除をここからできます。</p>
       <div id="btpList"></div>
       <div class="ctl" style="margin-top:8px"><button id="btpRefresh">表示を更新</button><button id="btpClrAll">すべての登録を消す</button><span class="val" id="btpVia"></span></div>
-      <div class="row" id="btpWipeRow"><label class="name">それでもペアリングできないとき</label>
-        <div class="ctl"><button id="btpWipe">Bluetooth の記録を全部消して再起動</button><span class="val" id="btpWipeNote"></span></div>
-        <div class="help">接続先 0〜4 の登録に加えて、どの番号にも結びついていない古い記録（前のファームの記録など）と、左手との記録も消します。設定の初期化のファームを書き込むのと同じように Bluetooth の記録だけを消し、キーマップや設定は消しません。消したあとは、下の「左右のつながりを直す」の 1（左手の記録を消す）が必要です。</div></div>
       <div class="note">キーボードは接続先の機器の名前を覚えていないので、どれがどの機器か分かるように「メモ」を付けられます（キーボードに保存。15 バイトまで）。<br>
         登録を消すと、その機器とのつながりが切れ、もう一度ペアリングするまでつながりません。PC 側にも古い登録が残るので、PC の Bluetooth の一覧からも削除してからペアリングし直してください。<br>
         この画面に Bluetooth でつないでいるときに、その接続先を消したり切り替えたりすると、この画面との通信も切れます。USB でつないで操作するのが確実です。</div>
@@ -4687,23 +4690,6 @@ $('flashDoneOk').onclick = () => $('flashDoneDlg').close();
 
 
 
-// ---- Bluetooth の記録を全部消す（版数 14 から） ----
-function renderWipe() {
-  const ok = !!link && state.proto >= 14;
-  $('btpWipe').disabled = !ok;
-  $('btpWipeNote').textContent = !link ? '' : ok ? '' : '右手のファームが古いため使えません（版数 14 から）';
-}
-$('btpWipe').onclick = async () => {
-  if (!confirm('右手の Bluetooth の記録を全部消して、右手を再起動します。\n・接続先 0〜4 の登録とメモ\n・どの番号にも結びついていない古い記録\n・左手との記録\nが消えます（キーマップや設定は消えません）。\n\n消したあとは、PC やスマホの Bluetooth の一覧からもこのキーボードを削除し、ペアリングし直してください。左手は「左右のつながりを直す」の 1 で記録を消す必要があります。進みますか？')) return;
-  const r = await link.cmd('btp wipe', 3000, true);
-  if (!r?.startsWith('ok btp wipe')) { toast(`消せませんでした（${r ?? '返事なし'}）`); return; }
-  $('flashDoneTitle').textContent = 'Bluetooth の記録を全部消しました';
-  $('flashDoneText').textContent = '右手は再起動したので、この画面との接続は切れます。次に、左手だけを USB でつなぎ、「Bluetooth」タブの「左右のつながりを直す」の 1（左手の記録を消す）を押してください。そのあと PC の Bluetooth の一覧からこのキーボードを削除し、ペアリングし直してください。';
-  $('flashDoneDlg').showModal();
-};
-{ const raw = setConnected; setConnected = function (on) { raw(on); renderWipe(); }; }
-renderWipe();
-
 // ---- 左右のつながりを直す（左手は USB の仮想シリアル、右手は設定アプリの命令） ----
 const pair = {
   msg(t, cls) { const el = $('pairMsg'); el.hidden = false; el.textContent = t; el.className = 'note' + (cls ? ' ' + cls : ''); },
@@ -4757,12 +4743,22 @@ $('pairRight').onclick = () => pair.right();
 { const raw = setConnected; setConnected = function (on) { raw(on); pair.render(); }; }
 pair.render();
 
+
+// ---- 最初に開いたときだけ：動作を確認している環境の案内 ----
+(() => {
+  const KEY = 'tt.notice.env';
+  let seen = false; try { seen = !!localStorage.getItem(KEY); } catch {}
+  $('envOk').onclick = () => { try { localStorage.setItem(KEY, '1'); } catch {} $('envDlg').close(); };
+  $('envDlg').oncancel = () => { try { localStorage.setItem(KEY, '1'); } catch {} }; // Esc で閉じても、次からは出さない
+  if (!seen) $('envDlg').showModal();
+})();
+
 // ---- 更新履歴・ファームの版の表示 ----
 // fw = ファーム（キーボードに書き込むと使える）、app = この設定アプリ（ページを開き直すと使える）
 const CHANGES = [
   { v: 14, date: '2026-12-18',
-    fw: ['PC との Bluetooth で 2Mbps の通信方式を使わない（一部の Windows で新しくペアリングできない・無線のときトラックボールが鈍くなる問題を直す）', 'Bluetooth の記録を全部消す命令（古い記録・左手の記録も）', '「いま使われている出力」を、その場で読んで返す（つながっていないとき・適用できなかったときに古い値を出さない）', '左手の名前を keyboard_L に', 'ライブ表示で、短いタップを見落とさない'],
-    app: ['「Bluetooth」タブに「Bluetooth の記録を全部消して再起動」', '名前が既定のままのとき、見分けやすい名前をすすめる', '送信出力が選んだ値になっていないときに知らせる', 'タブの並びを整理し、元に戻す・やり直すを右下に'] },
+    fw: ['PC との Bluetooth で 2Mbps の通信方式を使わない（一部の Windows で新しくペアリングできない・無線のときトラックボールが鈍くなる問題を直す）', '「いま使われている出力」を、その場で読んで返す（つながっていないとき・適用できなかったときに古い値を出さない）', '左手の名前を keyboard_L に', 'ライブ表示で、短いタップを見落とさない'],
+    app: ['名前が既定のままのとき、見分けやすい名前をすすめる', '送信出力が選んだ値になっていないときに知らせる', 'タブの並びを整理し、元に戻す・やり直すを右下に'] },
   { v: 13, date: '2026-12-17',
     fw: ['左右のつながりを直す：右手は設定アプリから、左手は USB でつないでブラウザから、ペアリングの記録を消せる（設定の初期化のファームを書き込まなくてよい）'],
     app: ['「Bluetooth」のタブに「左右のつながりを直す」', 'ブラウザからの書き込みで、キーボードが再起動したのを確かめてから「書き込みが完了しました」を出す'] },
