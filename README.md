@@ -100,7 +100,7 @@ GitHub に push すると、GitHub Actions（`.github/workflows/build.yml`）が
 1. build … ファーム（`keyboard_R` / `keyboard_L` / `settings_reset`。`build.yaml`）
 2. settings-app … ファームを埋め込んだ TailTune（成果物「TailTune」）
 3. pages … main への push のとき、TailTune を GitHub Pages に公開（リポジトリの Settings → Pages → Source を「GitHub Actions」にしておく）
-4. release … `v` で始まるタグ（例：`v14`）を push したとき、ファーム 3 つと TailTune を GitHub の Releases に置く（前の版を残すため。タグ名は `src/nakano_cfg.h` の版数に合わせる）
+4. release … `v` で始まるタグ（例：`v14`）を push したとき、または Actions の手動実行（Run workflow）で「release」に版の名前を入れたとき、ファーム 3 つと TailTune を GitHub の Releases に置く（前の版を残すため。名前は `src/nakano_cfg.h` の版数に合わせる）
 
 手元でファームを埋め込むときは `python3 app/firmware/embed.py app/TailTune.html <uf2 のフォルダ> --out <出力>`。
 リポジトリの `app/TailTune.html` にはファームは入っていません。

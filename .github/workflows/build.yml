@@ -1,4 +1,12 @@
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Releases に置くときの版の名前（例：v14）。空なら置かない"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -46,11 +54,12 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v5
 
-  # v で始まるタグ（例：v14）を push したとき、そのビルドのファームと TailTune を Releases に置く。
+  # v で始まるタグ（例：v14）を push したとき、または手動実行で release に版の名前を入れたとき、
+  # そのビルドのファームと TailTune を Releases に置く（タグがなければ、このコミットに作る）。
   # 公開ページはいつも最新版なので、前の版に戻したい人はここからダウンロードする。
   release:
     needs: settings-app
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.release != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,6 +74,7 @@ jobs:
           path: app
       - env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release || github.ref_name }}
         run: |
           cat > notes.md <<'NOTES'
           BobTail / BobTailESC / cool642tb-mini 用の BobTail Firmware です。
@@ -75,5 +85,5 @@ jobs:
           書き込み方・元に戻す方法：https://note.com/na__ka__no/n/nd1b707016b91
           最新版の設定アプリ：https://na-ka-no.github.io/BobTail-Firmware/
           NOTES
-          gh release create "$GITHUB_REF_NAME" fw/*.uf2 app/TailTune.html \
-            --repo "$GITHUB_REPOSITORY" --title "BobTail Firmware $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$TAG" fw/*.uf2 app/TailTune.html --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --title "BobTail Firmware $TAG" --notes-file notes.md
