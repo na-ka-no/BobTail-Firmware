@@ -8,6 +8,44 @@ Bluetooth の名前は TailTune で機種ごとに変えます（キーボード
 本家 ZMK（`config/west.yml` で固定したコミット）に、このリポジトリの設定モジュールを足して作っています。
 ZMK 本体は書き換えていません。
 
+## 購入者の方へ
+
+- **設定アプリ TailTune：** https://na-ka-no.github.io/BobTail-Firmware/
+  （ページの「ファーム」タブから、ファームのダウンロードと書き込みもできます）
+- **動作環境：** 動作を確認しているのは Windows の Chrome と Edge だけです。Mac・iPhone・iPad などでは、まだ確かめていません。
+  Firefox と Safari は、ブラウザから USB 機器とやり取りする仕組み（WebHID）がないため使えません。
+
+### ファームは 2 種類あります
+
+2026 年 12 月から、従来のファームからこの BobTail Firmware へ順番に切り替えています。
+お届けする時期によって、どちらのファームが入っているかが異なります。
+
+| | 従来のファーム | BobTail Firmware（このリポジトリ） |
+|---|---|---|
+| キーマップの変え方 | ZMK Studio・Keymap Editor・リポジトリの編集 | TailTune |
+| Bluetooth の名前 | BobTail（BobTail・BobTailESC）／ cool642tb-mini | keyboard（TailTune で変えられる） |
+| リポジトリ | [zmk-config-BobTail](https://github.com/na-ka-no/zmk-config-BobTail)・[config-cool642tb-mini](https://github.com/na-ka-no/config-cool642tb-mini) | このリポジトリ |
+
+見分け方：右手を USB でつないで TailTune の「キーボードに接続」を押し、一覧にキーボードが出れば BobTail Firmware、出なければ従来のファームです。
+
+### 移し方・元に戻し方
+
+くわしい手順は note の記事にまとめています：
+[BobTail シリーズのファームウェア：見分け方・新しいファームへの移し方・元に戻す方法](https://note.com/na__ka__no/n/nd1b707016b91)
+
+1. PC の Bluetooth の設定で、今のキーボードを削除する。
+2. 書き込みたい側を USB でつなぎ、リセットボタンをすばやく 2 回押す（ドライブが出てくる）。
+3. 左右それぞれに、設定の初期化 → 右手用（または左手用）の順でファイルをコピーする。
+4. PC とペアリングし直す。
+
+- BobTail Firmware のファイル：TailTune の「ファーム」タブ、または [Releases](https://github.com/na-ka-no/BobTail-Firmware/releases)（前の版もここに残ります）
+- 従来のファームのファイル：各リポジトリの `firmware` フォルダ（[BobTail・BobTailESC](https://github.com/na-ka-no/zmk-config-BobTail/tree/main/firmware)・[cool642tb-mini](https://github.com/na-ka-no/config-cool642tb-mini/tree/main/firmware)）
+
+### 不具合・要望
+
+TailTune の「不具合・要望」ボタン、またはこのリポジトリの [Issues](https://github.com/na-ka-no/BobTail-Firmware/issues) から送れます（GitHub のアカウントが必要です）。
+GitHub を使っていない方は、BOOTH のメッセージか X（[@na__ka__no](https://x.com/na__ka__no)）へどうぞ。
+
 ## 構成
 
 | 場所 | 内容 |
@@ -41,7 +79,7 @@ USB でも Bluetooth でも接続できます（WebHID）。変更はその場�
 | 節電 | 操作しないときのディープスリープ（既定は眠らない） |
 | 保存・共有 | キーマップを含むすべての設定を 1 つのファイルに保存・復元、共有コード・リンクで渡す（入れる前に、変わるキーに青い点を付けて見せる）、最初の設定ガイド（PC の配列、Windows / Mac で Ctrl と ⌘ の入れ替え、ポインタの速さ）、すべて既定に戻す |
 | （画面の右下・上） | 右下に元に戻す・やり直す（直前に変えたものの名前も出る。Ctrl + Z / Ctrl + Shift + Z。設定・キーマップ・キーごとの長押し・タップダンス・キーの置き換え・ボールのモード・ジェスチャー。コンボとマクロはまだ）、つないでいるキーボードのファームの版数（古いときは増える機能の数）。保存していないキーマップの変更があるときは、閉じる・切断する前に確かめる |
-| ファーム | このページに入っている BobTail Firmware のダウンロードと書き込み方、ブラウザから書き込みモードのドライブへ直接書き込む（試作。Chrome・Edge のパソコン版）、更新履歴 |
+| ファーム | このページに入っている BobTail Firmware のダウンロードと書き込み方、ブラウザから書き込みモードのドライブへ直接書き込む（試作。Windows の Chrome・Edge で書き込めることを確認済み）、更新履歴 |
 | （画面の上の「不具合・要望」） | 不具合の報告・要望を書いて、GitHub の Issues に送る（ブラウザ・OS・ファームの版数を自動で付ける。送るには GitHub のアカウントが必要。送った内容は公開される） |
 
 - キーマップの読み書きは ZMK 本体の Studio の機能をそのまま使い、通信だけを設定用 HID に通しています（`src/studio_tunnel.c`）。
@@ -62,6 +100,7 @@ GitHub に push すると、GitHub Actions（`.github/workflows/build.yml`）が
 1. build … ファーム（`keyboard_R` / `keyboard_L` / `settings_reset`。`build.yaml`）
 2. settings-app … ファームを埋め込んだ TailTune（成果物「TailTune」）
 3. pages … main への push のとき、TailTune を GitHub Pages に公開（リポジトリの Settings → Pages → Source を「GitHub Actions」にしておく）
+4. release … `v` で始まるタグ（例：`v14`）を push したとき、ファーム 3 つと TailTune を GitHub の Releases に置く（前の版を残すため。タグ名は `src/nakano_cfg.h` の版数に合わせる）
 
 手元でファームを埋め込むときは `python3 app/firmware/embed.py app/TailTune.html <uf2 のフォルダ> --out <出力>`。
 リポジトリの `app/TailTune.html` にはファームは入っていません。

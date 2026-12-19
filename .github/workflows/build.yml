@@ -45,3 +45,35 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  # v で始まるタグ（例：v14）を push したとき、そのビルドのファームと TailTune を Releases に置く。
+  # 公開ページはいつも最新版なので、前の版に戻したい人はここからダウンロードする。
+  release:
+    needs: settings-app
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: fw
+      - uses: actions/download-artifact@v8
+        with:
+          name: TailTune
+          path: app
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          BobTail / BobTailESC / cool642tb-mini 用の BobTail Firmware です。
+
+          - `keyboard_R.uf2`：右手、`keyboard_L.uf2`：左手、`settings_reset.uf2`：設定の初期化
+          - `TailTune.html`：この版のファームを入れた設定アプリ（ブラウザで開いて使えます）
+
+          書き込み方・元に戻す方法：https://note.com/na__ka__no/n/nd1b707016b91
+          最新版の設定アプリ：https://na-ka-no.github.io/BobTail-Firmware/
+          NOTES
+          gh release create "$GITHUB_REF_NAME" fw/*.uf2 app/TailTune.html \
+            --repo "$GITHUB_REPOSITORY" --title "BobTail Firmware $GITHUB_REF_NAME" --notes-file notes.md
