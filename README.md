@@ -12,7 +12,7 @@ ZMK 本体は書き換えていません。
 
 - **設定アプリ TailTune：** https://na-ka-no.github.io/BobTail-Firmware/
   （ページの「ファーム」タブから、ファームのダウンロードと書き込みもできます）
-- **動作環境：** 動作を確認しているのは Windows の Chrome と Edge だけです。Mac・iPhone・iPad などでは、まだ確かめていません。
+- **動作環境：** 動作を確認しているのは Windows の Chrome と Edge だけです。Mac ではまだ確かめていません。スマホ・タブレットのブラウザでは使えません。
   Firefox と Safari は、ブラウザから USB 機器とやり取りする仕組み（WebHID）がないため使えません。
 
 ### ファームは 2 種類あります
