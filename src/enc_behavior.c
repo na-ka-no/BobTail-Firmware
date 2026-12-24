@@ -11,6 +11,7 @@
  *   enc.taps … 1目盛りあたり何回動作させるか
  *
  * 回転量を何クリック分かに換算する部分は ZMK の behavior_sensor_rotate_common.c（MIT）と同じ考え方。
+ * 動作を出す順番は、ZMK 本体の順番待ち（behavior_queue）を使わず、ここで決める（「回した分を出す」の説明を参照）。
  *
  * SPDX-License-Identifier: MIT
  */
@@ -21,16 +22,17 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/sensor.h>
+#include <zephyr/input/input.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
-#include <zmk/behavior_queue.h>
 #include <zmk/keymap.h>
 #include <zmk/sensors.h>
 #include <zmk/virtual_key_position.h>
 #include <zmk/events/position_state_changed.h>
+#include <dt-bindings/zmk/pointing.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -61,10 +63,115 @@ struct encb {
 };
 static struct encb user_cfg[ZMK_KEYMAP_LAYERS_LEN];
 
+/* 回した分を出すところ（エンコーダー 1 つ分） */
+struct enc_out {
+    struct k_work_delayable work;
+    struct zmk_behavior_binding b; /* 次に出す動作 */
+    struct zmk_behavior_binding_event event;
+    int tap_ms;
+    int left;     /* あと何回出すか */
+    int last;     /* そのうち、最後のクリックの分 */
+    int64_t at;   /* 最後に回した時刻 */
+    bool down;    /* held を押している */
+    struct zmk_behavior_binding held;
+};
+
 struct enc_rt_data {
     struct sensor_value remainder[ZMK_KEYMAP_SENSORS_LEN][ZMK_KEYMAP_LAYERS_LEN];
     int triggers[ZMK_KEYMAP_SENSORS_LEN][ZMK_KEYMAP_LAYERS_LEN];
+    struct enc_out out[ZMK_KEYMAP_SENSORS_LEN];
 };
+
+/* ---- 回した分を出す ----
+ * 以前は、1 クリックごとに「押す・tap_ms 待つ・離す」を ZMK 本体の順番待ち（behavior_queue）に入れていた。出せるのは
+ * 20 ミリ秒に 1 回なのに、速く回すと 1 秒に 100 クリック以上来るので、
+ *   - 止めたあとも、たまった分（最大 64 クリック = 約 1.3 秒）が出続けた
+ *   - 順番待ちがいっぱいになると「押す」だけ入って「離す」が捨てられ、スクロールやキーがずっと出たままになった
+ * ここでは、押したら必ず離し、回すのをやめたらすぐ止まるように、自分で順番に出す：
+ *   - スクロール（&msc）は、たまった分を足して 1 回で送る。速く回しても 1 クリックも減らず、遅れない
+ *   - ほかの動作は 1 つずつ。たまっているときは 1 回を短くして追いつく。回すのをやめて STOP_MS たったら、残りは捨てる
+ *   - 向きや動作（レイヤー）が変わったら、前の分は捨てて（スクロールは先に送って）、すぐ新しいほうを出す
+ */
+#define FAST_MS 8   /* たまっているときの 1 回の長さ。スクロールを送る間隔 */
+#define STOP_MS 100 /* 最後に回してから、これを過ぎたら、たまっている分は捨てる */
+#define LEFT_MAX 1000
+
+extern struct k_msgq zmk_behavior_queue_msgq; /* ZMK 本体の順番待ち（app/src/behavior_queue.c）。マクロが使う */
+
+#define MSC DT_NODELABEL(msc)
+#if DT_NODE_HAS_STATUS(MSC, okay) && IS_ENABLED(CONFIG_ZMK_POINTING)
+/* 1 クリックのスクロール量。&msc を tap_ms の間押したときに出る量と同じ（小さすぎて 0 になるときは 1） */
+static int scroll_per_click(int16_t speed, int tap_ms) {
+    const int period = DT_PROP(MSC, trigger_period_ms);
+    const int v = speed * period * MAX(tap_ms / period, 1) / 1000;
+    return v ? v : CLAMP(speed, -1, 1);
+}
+static bool scroll_out(const struct enc_out *o) {
+    const struct device *msc = DEVICE_DT_GET(MSC);
+    if (zmk_behavior_get_binding(o->b.behavior_dev) != msc) {
+        return false;
+    }
+    const int x = scroll_per_click(MOVE_X_DECODE(o->b.param1), o->tap_ms) * o->left;
+    const int y = scroll_per_click(MOVE_Y_DECODE(o->b.param1), o->tap_ms) * o->left;
+    if (x) {
+        input_report_rel(msc, DT_PROP(MSC, x_input_code), CLAMP(x, INT16_MIN, INT16_MAX), !y, K_NO_WAIT);
+    }
+    if (y) {
+        input_report_rel(msc, DT_PROP(MSC, y_input_code), CLAMP(y, INT16_MIN, INT16_MAX), true, K_NO_WAIT);
+    }
+    return true;
+}
+#else
+static bool scroll_out(const struct enc_out *o) { return false; }
+#endif
+
+static void out_step(struct k_work *work) {
+    struct enc_out *o = CONTAINER_OF(k_work_delayable_from_work(work), struct enc_out, work);
+    struct zmk_behavior_binding_event event = o->event;
+    event.timestamp = k_uptime_get();
+    if (o->down) {
+        o->down = false;
+        zmk_behavior_invoke_binding(&o->held, event, false);
+    }
+    if (event.timestamp - o->at > STOP_MS) {
+        o->left = MIN(o->left, o->last); /* 最後の 1 クリックの分（enc.taps 回）は、必ず出す */
+    }
+    if (!o->left) {
+        return;
+    }
+    if (scroll_out(o)) {
+        o->left = 0;
+        k_work_schedule(&o->work, K_MSEC(FAST_MS)); /* この間に来た分は、次にまとめて送る */
+        return;
+    }
+    if (k_msgq_num_used_get(&zmk_behavior_queue_msgq)) {
+        k_work_schedule(&o->work, K_MSEC(FAST_MS)); /* マクロを流している途中なら、終わるまで待つ */
+        return;
+    }
+    o->left--;
+    o->held = o->b;
+    o->down = true;
+    zmk_behavior_invoke_binding(&o->held, event, true);
+    k_work_schedule(&o->work, K_MSEC(o->left > 2 ? MIN(o->tap_ms, FAST_MS) : o->tap_ms));
+}
+
+static void out_add(struct enc_out *o, const struct zmk_behavior_binding *b,
+                    const struct zmk_behavior_binding_event *event, int count, int tap_ms) {
+    if (o->left &&
+        (o->b.behavior_dev != b->behavior_dev || o->b.param1 != b->param1 || o->b.param2 != b->param2)) {
+        scroll_out(o); /* スクロールなら、たまっている分を先に送る。ほかの動作なら捨てる */
+        o->left = 0;
+    }
+    o->b = *b;
+    o->event = *event;
+    o->tap_ms = tap_ms;
+    o->last = count;
+    o->at = k_uptime_get();
+    o->left = MIN(o->left + count, LEFT_MAX);
+    if (!k_work_delayable_is_pending(&o->work)) {
+        out_step(&o->work.work);
+    }
+}
 
 static int enc_accept_data(struct zmk_behavior_binding *binding,
                            struct zmk_behavior_binding_event event,
@@ -127,10 +234,7 @@ static int enc_process(struct zmk_behavior_binding *binding, struct zmk_behavior
     event.source = ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL;
 #endif
 
-    for (int i = 0; i < count; i++) {
-        zmk_behavior_queue_add(&event, b, true, cfg->tap_ms);
-        zmk_behavior_queue_add(&event, b, false, 0);
-    }
+    out_add(&data->out[sensor_index], &b, &event, count, cfg->tap_ms);
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
@@ -307,6 +411,14 @@ int nakano_encb_cmd(char *args, char *reply, size_t size) {
 }
 #endif
 
+static int enc_init(const struct device *dev) {
+    struct enc_rt_data *data = dev->data;
+    for (int i = 0; i < ZMK_KEYMAP_SENSORS_LEN; i++) {
+        k_work_init_delayable(&data->out[i].work, out_step);
+    }
+    return 0;
+}
+
 static const struct behavior_driver_api enc_api = {
     .sensor_binding_accept_data = enc_accept_data,
     .sensor_binding_process = enc_process,
@@ -331,7 +443,7 @@ static const struct behavior_driver_api enc_api = {
         .tap_ms = DT_INST_PROP_OR(n, tap_ms, 5),                                                   \
     };                                                                                             \
     static struct enc_rt_data enc_rt_data_##n = {};                                                \
-    BEHAVIOR_DT_INST_DEFINE(n, NULL, NULL, &enc_rt_data_##n, &enc_rt_config_##n, POST_KERNEL,      \
+    BEHAVIOR_DT_INST_DEFINE(n, enc_init, NULL, &enc_rt_data_##n, &enc_rt_config_##n, POST_KERNEL,  \
                             CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &enc_api);
 
 DT_INST_FOREACH_STATUS_OKAY(ENC_INST)

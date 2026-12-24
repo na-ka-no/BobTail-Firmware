@@ -9,6 +9,56 @@ config NAKANO_BATTERY_VOLTAGE_DIVIDER
         Battery voltage divider driver with the custom state-of-charge curve
         used by cool642tb-mini / BobTail / BobTailESC.
 
+DT_COMPAT_NAKANO_WHEEL := nakano,wheel
+
+# ホイールの省電力の読み取り（drivers/sensor/nakano_wheel.c）。左手で使う
+config NAKANO_WHEEL
+    bool
+    default $(dt_compat_enabled,$(DT_COMPAT_NAKANO_WHEEL))
+    depends on SENSOR && GPIO
+
+# 試験用：ホイールの接点と線をまねる（tests/enc/wheel_sim.c）
+config NAKANO_WHEEL_SIM
+    bool "Test only: turn a simulated wheel (tests/enc)"
+    depends on BOARD_NATIVE_SIM
+    select GPIO
+    select SENSOR
+
+if NAKANO_WHEEL_SIM
+
+config NAKANO_WHEEL_SIM_RISE_NS
+    int "How long an open line needs to read as 1 after its pull-up is turned on (ns)"
+    default 800
+    help
+      線の容量 50 pF × 引き上げ 13k で約 0.8 マイクロ秒。100 nF のコンデンサが付いた基板なら約 1,500,000。
+
+config NAKANO_WHEEL_SIM_START
+    int "Contacts closed at start (bit1 = A, bit0 = B)"
+    default 0
+
+config NAKANO_WHEEL_SIM_CLICKS
+    int "Random clicks to turn (0 = the fixed script)"
+    default 0
+
+config NAKANO_WHEEL_SIM_FLICKS
+    int "Random flicks to turn"
+    default 0
+
+config NAKANO_WHEEL_SIM_SEED
+    int "Seed of the random clicks"
+    default 1
+
+config NAKANO_WHEEL_SIM_VERBOSE
+    bool "Print extra numbers"
+
+endif
+
+# 試験用：ホイールを速く回す（tests/enc/spin_sim.c）
+config NAKANO_SPIN_SIM
+    bool "Test only: turn a wheel very fast (tests/enc)"
+    depends on BOARD_NATIVE_SIM
+    select SENSOR
+
 # キー入力まわり（設定値・JIS変換・コンボ・エンコーダー・トラックボール）。Bluetooth には依存しない
 config NAKANO_SETTINGS
     bool "nakano runtime settings (combos, JIS conversion, encoder, trackball)"

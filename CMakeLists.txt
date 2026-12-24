@@ -1,6 +1,7 @@
-if(CONFIG_NAKANO_BATTERY_VOLTAGE_DIVIDER)
+if(CONFIG_NAKANO_BATTERY_VOLTAGE_DIVIDER OR CONFIG_NAKANO_WHEEL)
   zephyr_library()
-  zephyr_library_sources(drivers/battery/nakano_battery_voltage_divider.c)
+  zephyr_library_sources_ifdef(CONFIG_NAKANO_BATTERY_VOLTAGE_DIVIDER drivers/battery/nakano_battery_voltage_divider.c)
+  zephyr_library_sources_ifdef(CONFIG_NAKANO_WHEEL drivers/sensor/nakano_wheel.c)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -57,6 +58,14 @@ endif()
 # 左手：USB でつないだときだけ、左右のつながりを直す命令を受け付ける（left_usb.c）
 if(CONFIG_NAKANO_LEFT_USB_RESET)
   target_sources(app PRIVATE src/left_usb.c)
+endif()
+
+# 試験用：ホイールの接点と線をまねる（tests/enc）
+if(CONFIG_NAKANO_WHEEL_SIM)
+  target_sources(app PRIVATE tests/enc/wheel_sim.c)
+endif()
+if(CONFIG_NAKANO_SPIN_SIM)
+  target_sources(app PRIVATE tests/enc/spin_sim.c)
 endif()
 
 if(CONFIG_NAKANO_SETTINGS)

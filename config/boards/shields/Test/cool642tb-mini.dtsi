@@ -117,7 +117,9 @@
     sensors: sensors {
         compatible = "zmk,keymap-sensors";
         sensors = <&left_encoder &right_encoder>;
-        triggers-per-rotation = <10>;
+        /* ホイール（Kailh の密閉型：1 周 24 クリック・12 パルス）は、1 クリックで接点が 2 回変わる。steps = 24 では 1 回が
+         * 15 度なので、30 度ごと（= 12）にすると、1 クリックで必ず 1 回動く。10 だと 36 度ごとで、6 クリックに 1 回抜ける */
+        triggers-per-rotation = <12>;
     };
 
     

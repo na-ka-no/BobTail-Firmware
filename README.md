@@ -53,6 +53,7 @@ GitHub を使っていない方は、BOOTH のメッセージか X（[@na__ka__n
 | `config/` | キーマップ、シールド（配線・センサー）の定義、`west.yml` |
 | `src/` | 設定モジュール（TailTune から変えられる設定、コンボ、長押し、マクロ、JIS 変換など） |
 | `drivers/battery/` | 電池残量の計算のしかたを変えられる電池ドライバ（左右で使用） |
+| `drivers/sensor/` | ホイール（エンコーダー）の省電力の読み取り（左手で使用） |
 | `dts/bindings/` | 設定モジュールで使う devicetree の定義 |
 | `tests/` | 設定モジュールの試験（ZMK のシミュレーターで実行。`tests/README.md`） |
 | `app/` | 設定アプリ TailTune（`TailTune.html`、1ファイルで動く）と、その作り方 |
@@ -90,6 +91,8 @@ USB でも Bluetooth でも接続できます（WebHID）。変更はその場�
 - マクロで使える動作を足すときは、`config/boards/shields/Test/cool642tb-mini.dtsi` の `nkmacro` の `behaviors` の**最後**に足し
   （並び順がマクロの中身と一緒に保存されるため）、`app/TailTune.html` の `MACRO_DEVS` にも足します。
 - 電池と LED の設定は右手から左手へ送ります（`src/split_cfg.c`、内部用の behavior `nkcfg`）。
+- ホイールを回した分は、右手が順番に出します（`src/enc_behavior.c`）。速く回したとき、スクロールはたまった分を 1 回にまとめて送り、
+  ほかの動作は、回すのをやめて 0.1 秒たったら残りを捨てます（止めたあとに出続けないように）。
 - Bluetooth でつなぐと、ブラウザの選ぶ画面に「Unknown Device (1D50:615E)」と出ます。Bluetooth の機器の名前を
   Windows がブラウザに渡さないためで、キーボード側では変えられません。
 
