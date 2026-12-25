@@ -7,9 +7,11 @@
  * 左手で動かすと、左手はその値を保存して使う。
  *
  * 右手が送るのは：
- *   - 左手から電池残量を受け取ったとき（左右がつながった直後に必ず届くので、つながるたびに送ることになる）
+ *   - 左右がつながって、左手から最初の電池残量を受け取ったとき。RESEND_MS 後に、念のためもう 1 回
  *   - 設定アプリで設定が変わったとき
  * 左右がつながっていないときに送った分は ZMK が捨てる。次につながったときに送り直される。
+ * もう 1 回送るのは、初めてペアリングした直後は、最初の分が届かないことがあるため（模擬で確認）。左手は、
+ * 値が変わったときだけ保存するので、同じ値が何度届いても害はない。
  *
  * 右手ではさらに、PC に Bluetooth で知らせる電池残量を「右手だけ／左右の少ないほう／左右の平均」から
  * 選べるようにする（電池ドライバの nakano_battery_report_pct を上書き）。
@@ -64,9 +66,15 @@ int nakano_pcfg_peripheral_pct(void) { return peripheral_pct; }
 static void sync_step(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(sync_work, sync_step);
 static int sync_next;
+static int sync_rounds; /* あと何回、最初から送るか */
+#define RESEND_MS 3000
 
 static void sync_step(struct k_work *work) {
     if (sync_next >= NPC_COUNT) {
+        if (--sync_rounds > 0) {
+            sync_next = 0;
+            k_work_schedule(&sync_work, K_MSEC(RESEND_MS));
+        }
         return;
     }
     struct zmk_behavior_binding binding = {
@@ -86,24 +94,27 @@ static void sync_step(struct k_work *work) {
     k_work_schedule(&sync_work, K_MSEC(50));
 }
 
-void nakano_pcfg_sync(void) {
+static void sync_start(int rounds) {
     sync_next = 0;
+    sync_rounds = rounds;
     k_work_reschedule(&sync_work, K_MSEC(100));
 }
 #else
-void nakano_pcfg_sync(void) {}
+static void sync_start(int rounds) {}
 #endif
+
+/* 左手がつながっているか。ZMK は、左手が切れたときにも「残量 0%」というお知らせを流す。これを本物の残量として扱うと、
+ * 切れている間も左手を 0% と数え、次につながったときに設定を送り直さなくなる */
+static bool left_linked;
 
 static int peripheral_battery_listener(const zmk_event_t *eh) {
     const struct zmk_peripheral_battery_state_changed *ev =
         as_zmk_peripheral_battery_state_changed(eh);
-    if (ev && ev->source == 0) {
+    if (ev && ev->source == 0 && left_linked) {
         bool first = peripheral_pct < 0;
         peripheral_pct = ev->state_of_charge;
-        /* 左右がつながった直後（最初の通知）に設定を送る。以後は変わるたびに送っても害はないが、
-         * 送りすぎないよう、最初と設定変更のときだけにする */
-        if (first) {
-            nakano_pcfg_sync();
+        if (first) { /* つながって最初の通知 */
+            sync_start(2);
         }
     }
     return ZMK_EV_EVENT_BUBBLE;
@@ -112,15 +123,25 @@ static int peripheral_battery_listener(const zmk_event_t *eh) {
 ZMK_LISTENER(nakano_split_cfg, peripheral_battery_listener);
 ZMK_SUBSCRIPTION(nakano_split_cfg, zmk_peripheral_battery_state_changed);
 
-/* 左右の接続が切れたら、次につながったときにまた送れるように */
+void nakano_pcfg_sync(void) { sync_start(1); }
+
 #include <zephyr/bluetooth/conn.h>
-static void on_disconnected(struct bt_conn *conn, uint8_t reason) {
+static bool is_left(struct bt_conn *conn) { /* 右手から接続した相手（＝左手）か */
     struct bt_conn_info info;
-    if (bt_conn_get_info(conn, &info) == 0 && info.role == BT_CONN_ROLE_CENTRAL) {
-        peripheral_pct = -1; /* 右手から接続した相手（＝左手）が切れた */
+    return bt_conn_get_info(conn, &info) == 0 && info.role == BT_CONN_ROLE_CENTRAL;
+}
+static void on_connected(struct bt_conn *conn, uint8_t err) {
+    if (!err && is_left(conn)) {
+        left_linked = true;
     }
 }
-BT_CONN_CB_DEFINE(nakano_split_cfg_conn) = {.disconnected = on_disconnected};
+static void on_disconnected(struct bt_conn *conn, uint8_t reason) {
+    if (is_left(conn)) {
+        left_linked = false;
+        peripheral_pct = -1;
+    }
+}
+BT_CONN_CB_DEFINE(nakano_split_cfg_conn) = {.connected = on_connected, .disconnected = on_disconnected};
 
 /* PC に知らせる残量：0 = 右手だけ、1 = 左右の少ないほう、2 = 左右の平均 */
 uint8_t nakano_battery_report_pct(uint8_t own_pct) {
