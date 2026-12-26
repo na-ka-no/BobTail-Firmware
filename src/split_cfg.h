@@ -22,5 +22,12 @@ int nakano_pcfg_get(enum nakano_pcfg k);
 /* 右手：左手の残量（%）。まだ受け取っていなければ -1 */
 int nakano_pcfg_peripheral_pct(void);
 
+#include <stdbool.h>
+#include <stdint.h>
+/* 右手：左手とつながっているか */
+bool nakano_pcfg_left_linked(void);
+/* 右手：左手の nkcfg を 1 回動かす */
+void nakano_split_cfg_send(uint32_t p1, uint32_t p2);
+
 /* 右手：左手に設定を送る（つながっていなければ何もしない） */
 void nakano_pcfg_sync(void);

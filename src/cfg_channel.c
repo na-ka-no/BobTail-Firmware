@@ -22,6 +22,7 @@ int nakano_split_cmd(const char *args, char *reply, size_t size); /* split_forge
 #include "hold_tap_rt.h"
 #include "boot_led.h"
 #include "split_cfg.h"
+#include "batlog.h"
 #include "enc_behavior.h"
 #include "macro_rt.h"
 #include "studio_tunnel.h"
@@ -320,6 +321,12 @@ void nakano_cfg_handle_line(char *cmd, char *reply, size_t reply_size) {
         return;
     }
 
+#if IS_ENABLED(CONFIG_NAKANO_BATLOG)
+    if (!strcmp(cmd, "batlog") || !strncmp(cmd, "batlog ", 7)) {
+        nakano_batlog_cmd(cmd + 6, reply, reply_size);
+        return;
+    }
+#endif
     if (!strcmp(cmd, "bat")) {
 #if DT_HAS_COMPAT_STATUS_OKAY(nakano_battery_voltage_divider)
         struct nakano_battery_reading r;

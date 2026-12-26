@@ -15,6 +15,7 @@
 | `am/` | オートマウスの戻り方の試験 3 件（クリックで戻る、ほかのキーで戻る（Shift では戻らない）、戻るキーと日本語入力のオン・オフ）。ドライバの代わりに、試験用の仮のオートマウスを使う |
 | `os/` | Mac / Windows の切り替えの試験 1 件（Ctrl と ⌘ の入れ替え、Mac 用のレイヤーを重ねる） |
 | `macro/` | マクロの試験 3 件（キーの順番、待ち時間、マウスのクリック・スクロール・ポインタの移動・レイヤーの移動） |
+| `batlog/` | 電池の減り方の記録（`test_batlog.c`：`cc -std=gnu11 -o /tmp/t tests/batlog/test_batlog.c && /tmp/t`）と、残り日数の予測（`predict.mjs`：`node tests/batlog/predict.mjs`。予測の式とは別の作りの、作りものの電池で、幅に入る割合を確かめる。本物の電池では確かめていない）の試験。ZMK のシミュレーターは使わない |
 
 使い方：`ZMK_APP=<zmk/app のパス> ./tests/run.sh`（フォルダ名を付けるとそれだけ。例：`./tests/run.sh macro`）。
 

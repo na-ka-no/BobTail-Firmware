@@ -34,6 +34,7 @@
 #include <zmk/event_manager.h>
 
 #include "split_cfg.h"
+#include "batlog.h"
 #include "../drivers/battery/nakano_battery.h"
 
 #if IS_ENABLED(CONFIG_NAKANO_SETTINGS)
@@ -69,19 +70,9 @@ static int sync_next;
 static int sync_rounds; /* あと何回、最初から送るか */
 #define RESEND_MS 3000
 
-static void sync_step(struct k_work *work) {
-    if (sync_next >= NPC_COUNT) {
-        if (--sync_rounds > 0) {
-            sync_next = 0;
-            k_work_schedule(&sync_work, K_MSEC(RESEND_MS));
-        }
-        return;
-    }
+void nakano_split_cfg_send(uint32_t p1, uint32_t p2) {
     struct zmk_behavior_binding binding = {
-        .behavior_dev = DEVICE_DT_NAME(DT_DRV_INST(0)),
-        .param1 = sync_next,
-        .param2 = nakano_pcfg_get(sync_next),
-    };
+        .behavior_dev = DEVICE_DT_NAME(DT_DRV_INST(0)), .param1 = p1, .param2 = p2};
     struct zmk_behavior_binding_event event = {
         .position = 0,
         .timestamp = k_uptime_get(),
@@ -90,6 +81,17 @@ static void sync_step(struct k_work *work) {
 #endif
     };
     zmk_behavior_invoke_binding(&binding, event, true);
+}
+
+static void sync_step(struct k_work *work) {
+    if (sync_next >= NPC_COUNT) {
+        if (--sync_rounds > 0) {
+            sync_next = 0;
+            k_work_schedule(&sync_work, K_MSEC(RESEND_MS));
+        }
+        return;
+    }
+    nakano_split_cfg_send(sync_next, nakano_pcfg_get(sync_next));
     sync_next++;
     k_work_schedule(&sync_work, K_MSEC(50));
 }
@@ -101,11 +103,13 @@ static void sync_start(int rounds) {
 }
 #else
 static void sync_start(int rounds) {}
+void nakano_split_cfg_send(uint32_t p1, uint32_t p2) {}
 #endif
 
 /* 左手がつながっているか。ZMK は、左手が切れたときにも「残量 0%」というお知らせを流す。これを本物の残量として扱うと、
  * 切れている間も左手を 0% と数え、次につながったときに設定を送り直さなくなる */
 static bool left_linked;
+bool nakano_pcfg_left_linked(void) { return left_linked; }
 
 static int peripheral_battery_listener(const zmk_event_t *eh) {
     const struct zmk_peripheral_battery_state_changed *ev =
@@ -159,6 +163,8 @@ uint8_t nakano_battery_report_pct(uint8_t own_pct) {
 }
 #else
 int nakano_pcfg_peripheral_pct(void) { return -1; }
+bool nakano_pcfg_left_linked(void) { return false; }
+void nakano_split_cfg_send(uint32_t p1, uint32_t p2) {}
 void nakano_pcfg_sync(void) {}
 #endif
 
@@ -244,6 +250,12 @@ int nakano_battery_cfg_avg(void) { return nakano_pcfg_get(NPC_BAT_AVG); }
 static int nkcfg_pressed(struct zmk_behavior_binding *binding,
                          struct zmk_behavior_binding_event event) {
 #if !IS_ENABLED(CONFIG_NAKANO_SETTINGS)
+#if IS_ENABLED(CONFIG_NAKANO_BATLOG)
+    if (binding->param1 == NPC_ASK_MV) {
+        nakano_batlog_answer();
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+#endif
     pcfg_set(binding->param1, binding->param2);
 #endif
     return ZMK_BEHAVIOR_OPAQUE;

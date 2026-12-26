@@ -14,8 +14,16 @@
 #include <zephyr/settings/settings.h>
 
 #include "cfg_settings.h"
+#include "link_rest.h"
 
 LOG_MODULE_REGISTER(nakano_cfg, CONFIG_ZMK_LOG_LEVEL);
+
+/* 休んでいる間だけ左右の通信を減らすまでの秒数の初期値 */
+#ifdef CONFIG_NAKANO_LINK_REST_SEC
+#define NAKANO_LINK_REST_SEC CONFIG_NAKANO_LINK_REST_SEC
+#else
+#define NAKANO_LINK_REST_SEC 10
+#endif
 
 #ifndef CONFIG_PMW3610_CPI
 #define CONFIG_PMW3610_CPI 600
@@ -100,6 +108,8 @@ static const struct setting_def defs[NS_COUNT] = {
     [NS_OS_MAC] = {"os.mac", 0, 1, 0, 1, nakano_os_changed},
     [NS_OS_SWAP] = {"os.swap", 0, 1, 1, 1, NULL},
     [NS_OS_LAYER] = {"os.layer", 0, 15, 0, 1, nakano_os_changed},
+    [NS_PWR_LINK_REST] = {"pwr.link_rest", 0, 1, IS_ENABLED(CONFIG_NAKANO_LINK_REST), 1, nakano_link_settings_changed},
+    [NS_PWR_LINK_REST_S] = {"pwr.link_rest_s", 5, 600, NAKANO_LINK_REST_SEC, 1, nakano_link_settings_changed},
     [NS_PWR_SLEEP_MIN] = {"pwr.sleep_min", 0, 240, 0, 1, nakano_power_settings_changed},
     [NS_BAT_MODE] = {"bat.mode", 0, 2, 0, 1, nakano_battery_settings_changed},
     [NS_BAT_MIN_MV] = {"bat.min_mv", 1000, 4500, 1950, 10, nakano_battery_settings_changed},

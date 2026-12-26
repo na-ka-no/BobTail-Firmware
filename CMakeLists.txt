@@ -48,6 +48,9 @@ function(nakano_place_sources)
   nakano_insert_before(${NAKANO_SRC_DIR}/src/combo_rt.c "コンボ" "src/keymap\\.c")
 endfunction()
 
+# 左右とも：電池の減り方の記録（batlog.c）。左手の電圧の通知を、ほかの処理（節電・キーマップ）より先に受け取るため、いちばん先に置く
+target_sources_ifdef(CONFIG_NAKANO_BATLOG app PRIVATE src/batlog.c)
+
 # 左右とも：電池残量の LED、左右で共通の設定（右手から左手へ送る）
 if(CONFIG_ZMK_SPLIT OR CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE src/split_cfg.c src/boot_led.c)
@@ -98,6 +101,7 @@ if(CONFIG_NAKANO_CONFIG)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_USB app PRIVATE src/cfg_hid_usb.c)
   target_sources_ifdef(CONFIG_NAKANO_CONFIG_HID_BLE app PRIVATE src/cfg_hid_ble.c)
   target_sources_ifdef(CONFIG_NAKANO_SLEEP app PRIVATE src/power.c)
+  target_sources_ifdef(CONFIG_NAKANO_LINK_REST app PRIVATE src/link_rest.c)
   target_sources_ifdef(CONFIG_NAKANO_STUDIO_TUNNEL app PRIVATE src/studio_tunnel.c)
 endif()
 

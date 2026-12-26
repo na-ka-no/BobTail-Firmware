@@ -49,6 +49,8 @@ enum nakano_setting_id {
     NS_OS_SWAP,       /* Mac のとき Ctrl と ⌘ を入れ替える（0/1） */
     NS_OS_LAYER,      /* Mac のときに重ねるレイヤー（0=なし） */
     /* 電源 */
+    NS_PWR_LINK_REST,
+    NS_PWR_LINK_REST_S,
     NS_PWR_SLEEP_MIN, /* 操作しないとき完全に眠るまでの分数（0=眠らない） */
     /* 電池 */
     NS_BAT_MODE,      /* 残量の計算 0=これまでの式 1=直線（下の2つ） 2=ZMK標準（リチウムイオン） */

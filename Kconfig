@@ -60,6 +60,17 @@ config NAKANO_SPIN_SIM
     select SENSOR
 
 # キー入力まわり（設定値・JIS変換・コンボ・エンコーダー・トラックボール）。Bluetooth には依存しない
+# 電池の減り方の記録（batlog.c）
+config NAKANO_BATLOG
+    bool "Record how the batteries drain, to predict the remaining days"
+    default y
+    depends on NAKANO_BATTERY_VOLTAGE_DIVIDER && ZMK_SPLIT_BLE && ZMK_KEYMAP_SENSORS && SETTINGS
+
+config NAKANO_BATLOG_TICK_SEC
+    int "Length of one minute (s). Shorter only for tests"
+    default 60
+    depends on NAKANO_BATLOG
+
 config NAKANO_SETTINGS
     bool "nakano runtime settings (combos, JIS conversion, encoder, trackball)"
     default y if !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
@@ -163,6 +174,18 @@ config NAKANO_STUDIO_TUNNEL_PRIORITY
     int "Studio tunnel work queue priority"
     default 5
     depends on NAKANO_STUDIO_TUNNEL
+
+# 休んでいる間だけ、左右の通信を減らす（link_rest.c）
+config NAKANO_LINK_REST
+    bool "Slow down the link between the halves while nothing is touched (src/link_rest.c)"
+    default y
+    depends on ZMK_SPLIT_BLE && ZMK_SPLIT_ROLE_CENTRAL && NAKANO_CONFIG && INPUT
+
+config NAKANO_LINK_REST_SEC
+    int "Default time without any input before the link is slowed down (s, setting pwr.link_rest_s)"
+    default 10
+    range 5 600
+    depends on NAKANO_LINK_REST
 
 # 操作しないときのディープスリープ（power.c）
 config NAKANO_SLEEP
