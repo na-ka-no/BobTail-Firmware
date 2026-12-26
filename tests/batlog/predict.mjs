@@ -37,4 +37,26 @@ for (const [name, kind, setKind, full, withPrev] of [['充電式、1 本目、�
   const h = all.hit / all.n, l = all.late / all.n, need = full ? .75 : .65, most = full ? .15 : .25, ng = h < need || l > most; bad += ng; // 途中まで使った電池は、当たりにくいのを承知のうえで少しゆるめる
   show.push(`${ng ? 'NG' : 'OK'} ${name}：平均で、幅に入った ${pc(h)}、長く言いすぎ ${pc(l)}`, ...rows);
 }
+// リチウムイオン。予測に使う表とは別の 3 通りの形にし、容量・充電の終わり・気温の影響も 1 本ごとに変える
+{
+  const LI = [line([[4200, 1], [4060, .9], [3980, .8], [3920, .7], [3870, .6], [3820, .5], [3790, .4], [3770, .3], [3740, .2], [3680, .1], [3450, .05], [3000, 0]]), // よくある別の表
+    x => 3690 + 420 * x ** 1.6 + 70 * Math.exp((x - 1) / .08) - 380 * Math.exp(-x / .035), // なめらかな式
+    x => 3760 + 90 * x + 330 * Math.max(0, x - .5) ** 1.15 * 2 - 12 / (x + .02)]; // 分数の式
+  let k3 = 0; const cell = (T, x0) => { const f = LI[k3 % 3], sh = gauss() * 8, day = 1 + rnd() * 4, ph = rnd() * 6, v = t => f(Math.max(0, x0 - t / T)) + sh + day * Math.sin(t / 24 * 6.283 + ph); let end = 1; while (v(end) > 3450 && end < T * 1.1) end++; return { v, end }; };
+  for (const [name, full, before] of [['リチウムイオン、満充電から', true, 0], ['リチウムイオン、途中までの充電', false, 0], ['リチウムイオン、充電する前の記録あり', true, 1], ['リチウムイオン、記録あり・途中までの充電', false, 1]]) {
+    const all = { n: 0, hit: 0, late: 0 }, rows = [];
+    for (const part of [.02, .1, .25, .4, .55, .7, .85, .95]) {
+      let n = 0, hit = 0, late = 0; const err = [], width = [];
+      for (let k = 0; k < N; k++, k3++) {
+        const T = 1000 * Math.exp(gauss() * .8), b = cell(T, full ? 1 - rnd() * .04 : .35 + rnd() * .5), now = Math.max(before ? 4 : 30, b.end * part), left = b.end - now; if (left <= 1) continue;
+        let prev = null; if (before) { const T2 = T * Math.exp(gauss() * .1), p = cell(T2, 1 - rnd() * .3); prev = record(p, Math.max(20, p.end * (.4 + rnd() * .5))); }
+        const log = record(b, now); log.s.push({ t: now, mv: Math.round(b.v(now) + gauss() * 3) }); const r = batPredict({ log, prev, now, kind: 4, cut: 3450, typical: 900 }); if (!r.ready) continue; n++;
+        hit += left >= r.lo && left <= r.hi; late += r.lo > left; err.push(Math.abs(r.mid - left) / left); width.push(r.hi / Math.max(1, r.lo));
+      }
+      err.sort((a, b) => a - b); width.sort((a, b) => a - b); all.n += n; all.hit += hit; all.late += late;
+      rows.push(`   ${pc(part)} 使った時点：幅に入った ${pc(hit / n)}、長く言いすぎ ${pc(late / n)}、真ん中の値のずれ ${pc(err[n >> 1])}、幅（上÷下） ${width[n >> 1].toFixed(1)}`);
+    }
+    const h = all.hit / all.n, l = all.late / all.n, ng = h < .75 || l > .15; bad += ng; show.push(`${ng ? 'NG' : 'OK'} ${name}：平均で、幅に入った ${pc(h)}、長く言いすぎ ${pc(l)}`, ...rows);
+  }
+}
 console.log(show.join('\n')); console.log('NG', bad); process.exitCode = bad ? 1 : 0;

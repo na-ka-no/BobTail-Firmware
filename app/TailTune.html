@@ -817,18 +817,18 @@
     </div>
     <div class="card">
       <h2>あと何日もつか（見込み）</h2>
-      <p class="desc">電池の電圧の減り方と、いまの電圧から計算した<b>見込み</b>です。電圧は残りの量にまっすぐ比例しないので、幅で出します。<b>1 組目の電池では幅が大きく、電池を 1 回使い切ると、2 組目からはその記録を使って幅が狭くなります。</b></p>
+      <p class="desc">電池の電圧の減り方と、いまの電圧から計算した<b>見込み</b>です。電圧は残りの量にまっすぐ比例しないので、幅で出します。<b><span id="blDesc"></span></b></p>
       <div class="meter" id="blMeter">
         <div><div class="lbl">右手</div><div class="num" id="blR">–</div><div class="lbl" id="blRNote"></div></div>
         <div><div class="lbl">左手</div><div class="num" id="blL">–</div><div class="lbl" id="blLNote"></div></div>
       </div>
       <div class="note" id="blFirst" hidden></div>
       <div id="blChart" style="margin:12px 0 4px"></div>
-      <div class="row"><label class="name">電池の種類</label>
+      <div class="row" id="blKindRow"><label class="name">電池の種類</label>
         <div class="ctl"><select id="blKind" style="max-width:100%"><option value="0">自動で見分ける（既定）</option><option value="1">充電式（エネループなど）</option><option value="2">アルカリ乾電池</option></select></div>
-        <div class="help">わかっているなら選んでください。種類によって、電圧の下がり方が大きく違います。</div></div>
+        <div class="help">わかっているなら選んでください。種類によって、電圧の下がり方が大きく違います。リチウムイオン（LiPo）のときは、下の「残量の計算のしかた」で選びます。</div></div>
       <div class="ctl" style="margin:8px 0 4px"><button id="blNewR">右手の電池を替えた</button><button id="blNewL">左手の電池を替えた</button></div>
-      <div style="font-size:12.5px;color:var(--mut)">満充電・新品の電池に替えると、たいてい自動で気づいて数え直します。気づかないとき（途中まで使った電池に替えたときなど）は、ボタンを押してください。</div>
+      <div style="font-size:12.5px;color:var(--mut)" id="blHelp"></div>
     </div>
     <div class="card">
       <h2>PC に知らせる残量</h2>
@@ -846,7 +846,7 @@
         <div class="ctl"><select data-key="bat.mode">
           <option value="0">BobTailESC・BobTail・cool642tb-mini（1.95〜2.35 V）</option>
           <option value="1">自分で決めた電圧の間を直線で</option>
-          <option value="2">ZMK の標準（リチウムイオン 3.45〜4.2 V）</option>
+          <option value="2">リチウムイオン・LiPo（3.45〜4.2 V。ZMK の標準）</option>
         </select></div></div>
       <div id="batLinear">
         <div class="row"><label class="name">空（0%）の電圧</label>
@@ -911,8 +911,8 @@
         <div class="row"><label class="name">1 日に電源が入っている時間</label><div class="ctl"><input type="range" id="ecoOn" min="1" max="24" step="1"><span class="val" id="ecoOnV"></span></div></div>
         <div class="row"><label class="name">そのうち、さわっている時間</label><div class="ctl"><input type="range" id="ecoUse" min="0.5" max="16" step="0.5"><span class="val" id="ecoUseV"></span></div></div>
         <div class="row"><label class="name">そのうち、ボールを動かす時間</label><div class="ctl"><input type="range" id="ecoBall" min="0" max="8" step="0.25"><span class="val" id="ecoBallV"></span></div></div>
-        <div class="row"><label class="name">電池 1 本あたりの容量</label><div class="ctl"><input type="range" id="ecoCap" min="400" max="1200" step="10"><span class="val" id="ecoCapV"></span></div>
-          <div class="help">単 4 電池に「min. 750mAh」のように書いてある数字を、そのまま入れてください（エネループなら、標準が 750、プロが 930）。片手に 2 本入れる前提で計算します。</div></div>
+        <div class="row"><label class="name" id="ecoCapName"></label><div class="ctl"><input type="range" id="ecoCap" min="400" max="1200" step="10"><span class="val" id="ecoCapV"></span></div>
+          <div class="help" id="ecoCapHelp"></div></div>
       </div>
     </div>
     <div class="card">
@@ -954,7 +954,7 @@
           <li>資料の値：マイコン（nRF52840）の電波は、送るとき 4.8 mA・受けるとき 4.6 mA（送信出力 0 dBm）、送信出力 +4 dBm で 9.6 mA、+8 dBm で 14.8 mA。ボールのセンサー（PMW3610）は、動いているとき 0.60 mA、休止中 0.007〜0.036 mA。</li>
           <li>模擬で数えた値：左右の呼びかけは、ふだん 1 秒に約 130 回、減らすと約 32 回。PC との通信は、何もしていないとき 1 秒に約 3 回。左手がいないとき、右手が電波を受けている時間は 1 秒のうち約 0.35 秒。</li>
           <li><b>推測の値</b>：呼びかけ 1 回に使う電気（2.6〜4.5 マイクロクーロン）、そのほかでいつも使う分（0.07〜0.09 mA）、文字を打っている間の PC との通信（1 秒に約 20 回）。持ちを幅で出しているのは、この幅のためです。</li>
-          <li>使い方の仮定：さわっている 1 時間に 10 回、「減らすまでの時間」より長く手が止まる。眠るのは 1 日 3 回。電源を入れるのは 1 日 1 回。左右とも電源が入っていて、PC とつながっているとします。電池が使わなくても自然に減る分は、1 年で 15% としています（エネループ プロの資料の値。ほかの電池ではもっと多いことがあります）。</li>
+          <li>使い方の仮定：さわっている 1 時間に 10 回、「減らすまでの時間」より長く手が止まる。眠るのは 1 日 3 回。電源を入れるのは 1 日 1 回。左右とも電源が入っていて、PC とつながっているとします。電池が使わなくても自然に減る分は、1 年で 15% としています（エネループ プロの資料の値。ほかの電池ではもっと多いことがあります）、リチウムイオンは 25%（推測）。</li>
           <li>電池 2 本は直列につながっているので、流せる電気の量（mAh）は 1 本ぶんのまま、電圧が 2 本ぶんになります。そのため、1 本あたりの容量で計算します。</li>
           <li>はじめの使い方（1 日 6 時間、1 本 750 mAh など）は、省電力機能を入れる前の構成で、右手が約 6 か月になるものを選んであります。自分の使い方に合わせて変えてください。</li>
           <li>左手は、いつも使う分を右手と同じと仮定しています。右手への返事は、休んでいるとき 1 秒に約 4 回、打っているとき約 15 回（模擬で数えた値）。ホイールを回している間の分は入れていません。</li>
@@ -3614,7 +3614,7 @@ $('frameLoop').onclick = () => frame.run();
 // 電池の電圧は、残りの量に対してまっすぐ下がらない（充電式は、長い間ほとんど変わらず、終わりに急に下がる）。しかも、下がり方は電池ごとに違う。
 // だから「残りの量 → 電圧」の曲線を、形を変えて何通りも用意し、記録（時間と電圧の組）に合うものを探して、空になるまでの時間を出す。
 // 合うものは 1 つに決まらないので、合いぐあいで重みを付けて、10 回に 8 回は入るくらいの幅で答える。
-const PROTOCOL_BATLOG = 17;
+const PROTOCOL_BATLOG = 17, PROTOCOL_BATLOG_LI = 18; // 18：リチウムイオンの電圧も記録する
 const batPredict = (() => {
   const curve = f => Float64Array.from({ length: 201 }, (_, i) => f(i / 200)), norm = (v, m, s) => -.5 * ((v - m) / s) ** 2;
   // 2 本ぶんの電圧（mV）。s：まん中の傾き、k：終わりに下がり始める早さ、d：下がる深さ（残りは、最後にがくんと落ちる）。まん中あたりは Analog Devices の技術記事の表（ニッケル水素、0.1C、20 ℃）に近い
@@ -3633,8 +3633,42 @@ const batPredict = (() => {
     const f = x => { let j = pts.length - 2; while (j > 0 && pts[j][1] < x) j--; const [v1, x1] = pts[j], [v2, x2] = pts[j + 1]; return x1 === x2 ? v1 : v2 + (v1 - v2) * (x - x2) / (x1 - x2); };
     return { T, cs: [.8, 1, 1.25].map(g => curve(x => f(x ** g))) };
   };
-  // log：{ s: [{ t: 時間（h）, mv }] }（いちばん後ろは、いまの値）、prev：前の電池（life：替えるまでの時間）、now：いまの時間（h）、kind：0 = 自動、1 = 充電式、2 = アルカリ、cut：空の電圧、typical：ふつうの寿命（h）
+  // ---- リチウムイオン 1 本。残りの量は、いまの電圧からかなり絞れる。減る速さは、記録（充電する前の記録 prev も）から出す
+  // よく使われている「休ませたときの電圧と残り」の表。キーボードの電流はとても小さいので、使っている間もこれに近い
+  const OCV = [[3270, 0], [3610, .05], [3690, .1], [3710, .15], [3730, .2], [3750, .25], [3770, .3], [3790, .35], [3800, .4], [3820, .45], [3840, .5], [3850, .55], [3870, .6], [3910, .65], [3950, .7], [3980, .75], [4020, .8], [4080, .85], [4110, .9], [4150, .95], [4200, 1]];
+  const ocv = x => { let j = 0; while (j < OCV.length - 2 && OCV[j + 1][1] < x) j++; const [v1, x1] = OCV[j], [v2, x2] = OCV[j + 1]; return v1 + (v2 - v1) * (x - x1) / (x2 - x1); };
+  const LI = []; for (const g of [.75, 1, 1.3]) for (const d of [-90, 0, 90]) for (const k of [-.05, 0, .04]) { const c = curve(x => { const y = x ** g + k * Math.exp(-x / .08); return ocv(Math.max(0, y)) + Math.min(0, y) * 6000 + d * x * (1 - x); }); for (let i = 1; i <= 200; i++) c[i] = Math.max(c[i], c[i - 1] + .2); LI.push(c); } // d：まん中の高さの違い、k：終わりに急に下がり始める早さの違い
+  const inv = (c, mv) => { if (mv <= c[0]) return 0; if (mv >= c[200]) return 1; let a = 0, b = 200; while (b - a > 1) { const m = a + b >> 1; if (c[m] <= mv) a = m; else b = m; } return (a + (mv - c[a]) / (c[b] - c[a])) / 200; };
+  const at = (c, x) => { const p = Math.min(200, Math.max(0, x * 200)), i = Math.min(199, p | 0); return c[i] + (c[i + 1] - c[i]) * (p - i); };
+  const lithium = ({ log, prev, now, cut, typical }) => {
+    const s = log.s, n = s.length, drop = o => o && o.s.length > 2 ? o.s[0].mv - o.s[o.s.length - 1].mv : 0; if (prev && !(prev.s.length > 2 && prev.s[0].mv > 3000)) prev = null;
+    const known = drop(log) >= 30 || drop(prev) >= 30, span = n ? s[n - 1].t - s[0].t : 0; if (!n || (!known && span < 24)) return { ready: false, need: Math.max(1, Math.ceil(24 - span)) };
+    const got = [], segs = [{ s, w: s.map(p => .25 + Math.exp((p.t - now) / (.12 * now + 1))) }]; if (prev) segs.push({ s: prev.s, w: prev.s.map(() => 1) });
+    for (const g of segs) { g.W = g.w.reduce((a, b) => a + b, 0); g.eff = Math.min(g.s.length, 6); g.t = g.s.reduce((a, p, i) => a + g.w[i] * p.t, 0) / g.W; g.mv = g.s.reduce((a, p, i) => a + g.w[i] * p.mv, 0) / g.W; }
+    const sg = 15; // 1 つの値の、曲線からのずれ（mV）
+    for (const c of LI) for (let sh = -30; sh <= 30; sh += 15) for (let e = 0; e <= 70; e++) {
+      const T = 40 * 1.11 ** e; let lp = norm(sh, 0, 15) + norm(Math.log(T / typical), 0, 1.1), x1 = 0; // T：満タンから空までの時間。電池の大きさがいろいろなので、広めに見ておく
+      for (const g of segs) {
+        // 平均の電圧に合う残り xm を中心に、時間がたつと 1/T ずつ減るとして、記録と比べる。xm は、曲線の曲がりのぶん 2 回直す
+        let xm = inv(c, g.mv - sh); for (let k = 0; k < 2; k++) { let d = 0; g.s.forEach((p, i) => { d += g.w[i] * (p.mv - sh - at(c, xm + (g.t - p.t) / T)); }); d /= g.W; xm = inv(c, at(c, xm) + d); }
+        const x0 = xm + g.t / T, end = xm + (g.t - (g === segs[0] ? now : g.s[g.s.length - 1].t)) / T; if (x0 > 1.03 || end < -.02) { lp = -Infinity; break; }
+        let sse = 0; g.s.forEach((p, i) => { const d = p.mv - sh - at(c, xm + (g.t - p.t) / T); sse += g.w[i] * Math.min(d * d, 6400); }); lp -= .5 * sse / g.W * g.eff / sg / sg; if (g === segs[0]) x1 = Math.max(0, end);
+      }
+      if (lp > -Infinity) got.push([Math.max(0, (x1 - inv(c, cut - sh)) * T), lp]);
+    }
+    if (!got.length) return { ready: false, need: 0 };
+    return { ready: true, ...spread(got), usedPrev: !!prev, kind: 4 };
+  };
+  // 重み（対数）つきの候補から、幅を出す
+  const spread = got => {
+    const top = got.reduce((m, g) => Math.max(m, g[1]), -Infinity); let sum = 0; for (const g of got) { g[1] = Math.exp(g[1] - top); sum += g[1]; }
+    got.sort((a, b) => a[0] - b[0]); const pick = f => { let c = 0; for (const g of got) { c += g[1]; if (c >= f * sum) return g[0]; } return got[got.length - 1][0]; };
+    const lo = pick(.05), mid = pick(.5), hi = pick(.85); return { lo, mid, hi, wide: hi > 5 * Math.max(lo, 12) };
+  };
+  // log：{ s: [{ t: 時間（h）, mv }] }（いちばん後ろは、いまの値）、prev：前の電池（life：替えるまでの時間）、now：いまの時間（h）、kind：0 = 自動、1 = 充電式、2 = アルカリ、4 = リチウムイオン、cut：空の電圧、typical：ふつうの寿命（h）
   return ({ log, prev, now, kind = 0, cut = 1950, typical = 1300 }) => {
+    if (kind === 4) return lithium({ log, prev, now, cut, typical });
+    if (prev?.s[0]?.mv > 3000) prev = null; // リチウムイオンのときの記録
     const s = log.s, n = s.length, span = n ? s[n - 1].t - s[0].t : 0, old = fromPrev(prev, cut);
     if (n < 4 || (!old && span < 24)) return { ready: false, need: Math.max(1, old ? 5 - n : Math.ceil(24 - span)) };
     const sets = [];
@@ -3673,50 +3707,60 @@ const batLife = { at: 0, busy: false,
     }
   },
   range: dayRange,
+  // リチウムイオンか（ファームの batlog.c の lithium() と同じ決め方）
+  li() { const m = Number(state.values['bat.mode']); return m === 2 || (m === 1 && Number(state.values['bat.max_mv']) > 3400); },
+  words() {
+    const li = this.li(); $('blKindRow').hidden = li; $('blNewR').textContent = `右手の電池を${li ? '充電した' : '替えた'}`; $('blNewL').textContent = `左手の電池を${li ? '充電した' : '替えた'}`;
+    $('blDesc').textContent = li ? 'リチウムイオン（LiPo）として計算しています。充電する前の記録も使うので、何回か充電しながら使うほど、幅が狭くなります。' : '1 組目の電池では幅が大きく、電池を 1 回使い切ると、2 組目からはその記録を使って幅が狭くなります。';
+    $('blHelp').textContent = li ? 'USB で充電すると、たいてい自動で気づいて数え直します。気づかないとき（少しだけ充電したときや、別の電池に替えたとき）は、ボタンを押してください。' : '満充電・新品の電池に替えると、たいてい自動で気づいて数え直します。気づかないとき（途中まで使った電池に替えたときなど）は、ボタンを押してください。';
+  },
   async refresh(force) {
     if (!link || this.busy || (!force && Date.now() - this.at < 60000)) return;
     const say = (id, t, n = '') => { $(id).textContent = t; $(id + 'Note').textContent = n; };
     const none = (t, n) => { say('blR', t, n); say('blL', t, n); $('blFirst').hidden = true; $('blChart').innerHTML = ''; };
     $('blNewR').disabled = $('blNewL').disabled = state.proto < PROTOCOL_BATLOG;
     if (state.proto < PROTOCOL_BATLOG) return none('–', `ファームを版数 ${PROTOCOL_BATLOG} 以降にすると表示できます`);
-    if (Number(state.values['bat.mode']) === 2) return none('–', 'リチウムイオン電池の計算のしかたでは使えません');
+    const li = this.li(); this.words();
+    if (li && state.proto < PROTOCOL_BATLOG_LI) return none('–', `リチウムイオンのときは、右手のファームを版数 ${PROTOCOL_BATLOG_LI} 以降にすると表示できます`);
+    if (!li && this.mv > 3400) return none('–', '電圧が乾電池より高いようです。リチウムイオン（LiPo）なら、下の「残量の計算のしかた」で「リチウムイオン・LiPo」を選んでください');
     this.busy = true;
     try {
       const h = (await link.cmd('batlog', 2000, true) ?? '').match(/^ok batlog 1 (\d+) (\d+) (\d) (-?\d+) (\d)$/); if (!h) return none('–', '記録を読めませんでした');
       const [rmin, lmin, linked, lmv, usb] = h.slice(1).map(Number), hour = Math.floor(Date.now() / 3600000);
       const days = [...(await link.cmd(`batlog day ${hour}`, 2000, true) ?? '').matchAll(/(\d+):(\d+):(\d+)/g)].map(m => m.slice(1).map(Number)), old = days[0], wall = old ? hour - old[0] : 0;
-      const cut = Number(state.values['bat.mode']) === 1 ? Number(state.values['bat.min_mv']) : 1950, res = {}, plot = [];
-      for (const [id, who, k, min, mv, typical] of [['blR', '右手', 'r', rmin, usb ? 0 : this.mv ?? 0, 1300], ['blL', '左手', 'l', lmin, linked ? lmv : 0, 5000]]) {
+      const cut = Number(state.values['bat.mode']) === 1 ? Number(state.values['bat.min_mv']) : li ? 3450 : 1950, res = {}, plot = [], since = li ? '充電してから' : '電池を入れてから';
+      for (const [id, who, k, min, mv, typical] of [['blR', '右手', 'r', rmin, usb ? 0 : this.mv ?? 0, li ? 900 : 1300], ['blL', '左手', 'l', lmin, linked ? lmv : 0, li ? 3500 : 5000]]) {
         const log = await this.read(k), before = await this.read(k + 'p'); if (!log) { say(id, '–', '記録を読めませんでした'); continue; }
         const now = Math.max(0, min / 60 - log.start), prev = before && before.s.length ? { s: before.s, life: log.start - before.start } : null;
-        if (mv > 1000) { while (log.s.length && log.s[log.s.length - 1].t >= now) log.s.pop(); log.s.push({ t: now, mv }); } // いまの電圧も足す
+        if (li !== (log.s[0]?.mv > 3000) && log.s.length) log.s = []; // 計算のしかたを変えたばかりで、前の種類の記録が残っている
+        if (mv > (li ? 3000 : 1000)) { while (log.s.length && log.s[log.s.length - 1].t >= now) log.s.pop(); log.s.push({ t: now, mv }); } // いまの電圧も足す
         plot.push({ who, s: log.s, now });
         if (k === 'l' && !log.s.length) { say(id, 'まだ', linked && lmv < 0 && lmin > 20 ? '左手のファームも、同じ版を書き込んでください' : linked ? '記録し始めたところです' : '左手とつながっていません'); continue; }
-        const p = batPredict({ log, prev, now, kind: this.kind(), cut, typical });
-        const used = `電池を入れてから、電源が入っていた時間 ${Math.round(now)} 時間`;
+        const p = batPredict({ log, prev, now, kind: li ? 4 : this.kind(), cut, typical });
+        const charging = li && (k === 'r' ? usb : linked && !lmv), used = `${since}、電源が入っていた時間 ${Math.round(now)} 時間${charging ? '。USB で充電中です。抜いて数分たつと、充電したあとの電圧で計算し直します' : ''}`;
         if (!p.ready) { say(id, 'まだ予測できません', p.need ? `あと約 ${p.need} 時間ぶん、電源を入れて使うと出ます。${used}` : used); continue; }
         // 1 日に電源が入っている時間。3 日以上の間をあけて、設定アプリにつないだことがあればわかる
         const on = wall >= 72 ? Math.min(24, (min - old[k === 'r' ? 1 : 2]) / 60 / wall * 24) : 0, per = on >= .2 ? on : 24, f = v => v / per;
         const how = on >= .2 ? `1 日に平均 ${on < 10 ? on.toFixed(1) : Math.round(on)} 時間使う場合（これまでの実績）` : 'ずっと電源を入れたままの場合（使い方の実績は、3 日以上あとに、もう一度つなぐとわかります）';
-        say(id, 'あと ' + (p.wide ? this.range(f(p.lo), 1e9).replace('以上', '') + '以上' : this.range(f(p.lo), f(p.hi))), `${how}。${p.usedPrev ? '前の電池の記録を使用。' : ''}${used}`);
+        say(id, 'あと ' + (p.wide ? this.range(f(p.lo), 1e9).replace('以上', '') + '以上' : this.range(f(p.lo), f(p.hi))), `${how}。${p.usedPrev ? li ? '充電する前の記録も使用。' : '前の電池の記録を使用。' : ''}${used}`);
         if (!p.wide) res[who] = f(p.mid);
       }
       const a = res['右手'], b = res['左手'], first = $('blFirst'); first.hidden = !(a !== undefined && b !== undefined && Math.max(a, b) > 1.3 * Math.min(a, b)); if (!first.hidden) first.textContent = `先に切れる見込みなのは ${a < b ? '右手' : '左手'} です。`;
-      this.draw(plot, cut); this.at = Date.now();
+      this.draw(plot, cut, since); this.at = Date.now();
     } finally { this.busy = false; }
   },
-  draw(plot, cut) {
+  draw(plot, cut, since) {
     const all = plot.filter(p => p.s.length > 1); if (!all.length) { $('blChart').innerHTML = ''; return; }
-    const W = Math.max(300, Math.min(640, $('blChart').clientWidth || 640)), H = 190, L = 46, B = 26, T = 12, Rr = 44, xm = Math.max(24, ...all.map(p => p.now)), top = Math.max(2700, ...all.flatMap(p => p.s.map(s => s.mv))) + 40, low = cut - 40, x = t => L + t / xm * (W - L - Rr), y = v => T + (top - v) / (top - low) * (H - T - B), day = xm > 96, step = [6, 12, 24, 48, 120, 240, 480, 960, 1920].find(k => xm / k <= W / 100) ?? 3840;
+    const W = Math.max(300, Math.min(640, $('blChart').clientWidth || 640)), H = 190, L = 46, B = 26, T = 12, Rr = 44, xm = Math.max(24, ...all.map(p => p.now)), top = Math.max(cut > 3000 ? 4200 : 2700, ...all.flatMap(p => p.s.map(s => s.mv))) + 40, low = cut - 40, x = t => L + t / xm * (W - L - Rr), y = v => T + (top - v) / (top - low) * (H - T - B), day = xm > 96, step = [6, 12, 24, 48, 120, 240, 480, 960, 1920].find(k => xm / k <= W / 100) ?? 3840;
     let g = ''; for (let v = Math.ceil(low / 200) * 200; v < top; v += 200) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${(v / 1000).toFixed(1)} V</text>`;
     for (let t = 0; t <= xm; t += step) g += `<text x="${x(t)}" y="${H - 8}" text-anchor="middle">${day ? t / 24 + ' 日' : t + ' 時間'}</text>`;
     g += `<line x1="${L}" x2="${W - Rr}" y1="${y(cut)}" y2="${y(cut)}" stroke="var(--ng)" stroke-dasharray="5 4"/><text x="${W - Rr - 4}" y="${y(cut) - 5}" text-anchor="end">空</text>`;
     const ends = all.map(p => y(p.s[p.s.length - 1].mv)); if (ends.length === 2 && Math.abs(ends[0] - ends[1]) < 14) { const up = ends[0] <= ends[1] ? 0 : 1, mid = (ends[0] + ends[1]) / 2; ends[up] = mid - 7; ends[1 - up] = mid + 7; }
     all.forEach((p, i) => { const c = p.who === '右手' ? 'var(--acc)' : '#3b82f6', e = p.s[p.s.length - 1]; g += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" points="${p.s.map(s => `${x(s.t).toFixed(1)},${y(s.mv).toFixed(1)}`).join(' ')}"/><circle cx="${x(e.t)}" cy="${y(e.mv)}" r="3.5" fill="${c}"/><text x="${x(e.t) + 7}" y="${ends[i] + 4}" style="fill:var(--fg)">${p.who}</text>`; });
-    $('blChart').innerHTML = `<div style="font-size:12.5px;color:var(--mut)">電圧の減り方（横は、いまの電池を入れてから電源が入っていた時間）</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="左右の電池の電圧の減り方" style="width:100%;max-width:${W}px;height:auto;font-size:11px;fill:var(--mut)">${g}</svg>`;
+    $('blChart').innerHTML = `<div style="font-size:12.5px;color:var(--mut)">電圧の減り方（横は、${since}電源が入っていた時間）</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="左右の電池の電圧の減り方" style="width:100%;max-width:${W}px;height:auto;font-size:11px;fill:var(--mut)">${g}</svg>`;
   },
   async replaced(k, who) {
-    if (!link || !confirm(`${who}の電池を替えましたか？\nいまの記録を「前の電池」に移して、数え直します。`)) return;
+    if (!link || !confirm(`${who}の電池を${this.li() ? '充電しましたか？\nいまの記録を「充電する前の記録」' : '替えましたか？\nいまの記録を「前の電池」'}に移して、数え直します。`)) return;
     const r = await link.cmd(`batlog new ${k}`); toast(r && r.startsWith('ok') ? '数え直しました' : '送れませんでした'); this.refresh(true);
   },
 };
@@ -3758,22 +3802,24 @@ const ecoCalc = (() => {
       o.keys = f * (912 / v['he.scan'] * K + idle * ((left ? u.on : A) - K)) / 1000 + .033 * u.on;
       for (const k in o) o[k] *= 3.1 / 2.5 / .85;
     }
-    o.self = u.cap * .15 / 365; // 使わなくても自然に減る分
+    o.self = u.cap * (u.li ? .25 : .15) / 365; // 使わなくても自然に減る分
     return o;
   };
   const sum = o => o.link + o.pc + o.ball + o.keys + o.other + o.self;
   return { sum, mid: (v, u, left) => day(v, u, E[1], left), life: (v, u, left) => E.map(e => u.cap / sum(day(v, u, e, left))) }; // 2 本は直列なので、流せる電気の量（mAh）は 1 本ぶんのまま
 })();
 const eco = {
-  use: { on: 6, use: 3, ball: .5, cap: 750 }, // cap は 1 本あたり。省電力機能を入れる前の構成で、右手が約 6 か月になる使い方を既定にしている
+  use: { on: 6, use: 3, ball: .5, cap: 750, capLi: 500 }, // cap は 1 本あたり。省電力機能を入れる前の構成で、右手が約 6 か月になる使い方を既定にしている
   OPT: { // 比べる値（値 → 表示）。効き目は、いちばん長く持つ値と短い値の差
     'pwr.link_rest': [[1, 'オン'], [0, 'オフ']], 'pwr.link_rest_s': [[5, '5 秒'], [10, '10 秒'], [600, '10 分']], 'pwr.sleep_min': [[5, '5 分'], [0, '眠らない']],
     'tb.awake': [[0, 'オフ'], [1, 'オン']], 'txpwr': [[-20, '-20'], [127, '既定（0）'], [8, '+8']], 'tb.rate': [[0, '125 回'], [1, '250 回']], 'led.boot': [[0, '表示しない'], [1, '色で 2 秒']] },
   save() { try { localStorage.setItem('tt.eco4', JSON.stringify(this.use)); } catch { /* 覚えられないだけ */ } },
   values() { return { ...state.values, txpwr: link ? state.txpwr ?? 127 : 127 }; },
   render() {
-    const u = this.use, v = this.values(), hm = h => h % 1 ? `${Math.floor(h) ? Math.floor(h) + ' 時間 ' : ''}${h % 1 * 60} 分` : `${h} 時間`; if (v['pwr.sleep_min'] === undefined) return;
-    u.use = Math.min(u.use, u.on); u.ball = Math.min(u.ball, u.use);
+    const li = batLife.li(), u = { ...this.use, cap: li ? this.use.capLi : this.use.cap, li }, v = this.values(), hm = h => h % 1 ? `${Math.floor(h) ? Math.floor(h) + ' 時間 ' : ''}${h % 1 * 60} 分` : `${h} 時間`; if (v['pwr.sleep_min'] === undefined) return;
+    u.use = Math.min(u.use, u.on); u.ball = Math.min(u.ball, u.use); this.use.use = u.use; this.use.ball = u.ball; batLife.words();
+    $('ecoCap').min = li ? 50 : 400; $('ecoCap').max = li ? 3000 : 1200; $('ecoCapName').textContent = li ? '電池の容量（リチウムイオン）' : '電池 1 本あたりの容量';
+    $('ecoCapHelp').textContent = li ? '電池に「500mAh」のように書いてある数字を入れてください。片手に 1 個の前提で計算します。' : '単 4 電池に「min. 750mAh」のように書いてある数字を、そのまま入れてください（エネループなら、標準が 750、プロが 930）。片手に 2 本入れる前提で計算します。';
     for (const [id, k, f] of [['ecoOn', 'on', x => x === 24 ? '24 時間（入れっぱなし）' : hm(x)], ['ecoUse', 'use', hm], ['ecoBall', 'ball', hm], ['ecoCap', 'cap', x => `${x} mAh`]]) { $(id).value = u[k]; $(id + 'V').textContent = f(u[k]); }
     const old = Object.fromEntries(Object.entries({ ...PREVIEW_DEFAULTS, 'pwr.link_rest': 0, txpwr: 127 }).filter(([k]) => !k.startsWith('he.') || v['he.scan'] !== undefined));
     const KIND = [['link', '左右の通信', 'var(--acc)'], ['pc', 'PC との通信', '#3b82f6'], ['ball', 'ボールのセンサー', '#16a34a'], ['keys', 'キーの読み取り', '#a855f7'], ['other', 'そのほか', '#8b8b86'], ['self', '電池が自然に減る分', '#c9c9c4']], seen = new Set();
@@ -3807,7 +3853,7 @@ const eco = {
   },
 };
 try { const o = JSON.parse(localStorage.getItem('tt.eco4')); for (const k in eco.use) if (Number.isFinite(o?.[k])) eco.use[k] = o[k]; } catch { /* 覚えていないだけ */ }
-for (const [id, k] of [['ecoOn', 'on'], ['ecoUse', 'use'], ['ecoBall', 'ball'], ['ecoCap', 'cap']]) $(id).oninput = e => { eco.use[k] = Number(e.target.value); if (k === 'use') eco.use.on = Math.max(eco.use.on, eco.use.use); if (k === 'ball') { eco.use.use = Math.max(eco.use.use, eco.use.ball); eco.use.on = Math.max(eco.use.on, eco.use.use); } eco.save(); eco.render(); };
+for (const [id, k] of [['ecoOn', 'on'], ['ecoUse', 'use'], ['ecoBall', 'ball'], ['ecoCap', 'cap']]) $(id).oninput = e => { eco.use[k === 'cap' && batLife.li() ? 'capLi' : k] = Number(e.target.value); if (k === 'use') eco.use.on = Math.max(eco.use.on, eco.use.use); if (k === 'ball') { eco.use.use = Math.max(eco.use.use, eco.use.ball); eco.use.on = Math.max(eco.use.on, eco.use.use); } eco.save(); eco.render(); };
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { document.querySelector(`#tabs button[data-tab="${b.dataset.goto}"]`).click(); scrollTo(0, 0); });
 const bat = { timer: null, last: null,
   async refresh() {
@@ -3831,7 +3877,7 @@ const bat = { timer: null, last: null,
   stop() { clearInterval(this.timer); this.timer = null; },
 };
 const showBatLinear = () => { $('batLinear').hidden = Number(state.values['bat.mode']) !== 1; };
-document.querySelector('[data-key="bat.mode"]').addEventListener('change', () => setTimeout(() => { showBatLinear(); bat.refresh(); }, 300));
+document.querySelector('[data-key="bat.mode"]').addEventListener('change', () => setTimeout(() => { showBatLinear(); batLife.at = 0; bat.refresh(); }, 300));
 $('batRefresh').onclick = () => { batLife.at = 0; bat.refresh(); };
 const setBatEdge = async key => {
   await bat.refresh();
@@ -5163,6 +5209,9 @@ $('repClear').onclick = () => { if (!confirm('書いた内容を消しますか�
 // ---- 更新履歴・ファームの版の表示 ----
 // fw = ファーム（キーボードに書き込むと使える）、app = この設定アプリ（ページを開き直すと使える）
 const CHANGES = [
+  { v: 18, date: '2026-12-27',
+    fw: ['リチウムイオン（LiPo）の電池でも、電圧の減り方を記録する。USB で充電したら、自動で気づいて数え直す'],
+    app: ['「電池」タブの「あと何日もつか」が、リチウムイオン（LiPo）でも出るように（「残量の計算のしかた」でリチウムイオンを選んだとき）', '「節電の目安」の計算も、リチウムイオンの容量を入れられるように'] },
   { v: 17, date: '2026-12-27',
     fw: ['左右それぞれの、電池の電圧の減り方と、電源が入っていた時間を記録する（左手の記録には、左手のファームも書き込んでください）', '休んでいる間だけ左右の通信を減らして、右手の電池を長持ちさせる（減らすまでの時間は 5 秒〜10 分で選べる）'],
     app: ['前のファームにない設定が、既定の値で使えるように見えていたのを直した', '「節電の目安」タブを追加（電池の持ちに効く設定を集めて、それぞれどのくらい違うかを計算で表示）', '「電池」タブに「あと何日もつか（見込み）」と、電圧の減り方のグラフを追加'] },

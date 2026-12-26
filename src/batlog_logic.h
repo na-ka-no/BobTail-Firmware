@@ -19,9 +19,13 @@
 #define BL_STEP0 6       /* 始めの間隔：60 分 */
 #define BL_MV_MIN 1000   /* 単4電池 2 本として、ありえる範囲。USB で充電の回路が動いているときの値などを捨てる */
 #define BL_MV_MAX 3400
+#define BL_LI_MIN 3000   /* リチウムイオン 1 本として、ありえる範囲 */
+#define BL_LI_MAX 4400
 #define BL_MIN_COUNT 3   /* 1 つの記録にするのに必要な測定の数 */
 #define BL_CHECK_COUNT 4 /* 電源が入ってから、電池が替わったかを見るまでの測定の数 */
 #define BL_NEW_JUMP 120  /* 前の記録よりこれだけ高く、 */
+#define BL_LI_JUMP 40    /* リチウムイオンは、入れたまま継ぎ足して充電する。前の記録よりこれだけ高ければ、充電したとみなす */
+#define BL_LI_DROP 60    /* 充電までにこれだけ下がっていない記録は、手がかりが少ない */
 #define BL_NEW_MV 2480   /* しかもこれ以上なら、電池を替えたとみなす（使い切った電池も、休ませると少し戻るため） */
 
 struct bl_sample {
@@ -59,16 +63,21 @@ static inline bool bl_valid(const struct bl_log *l, uint32_t total) {
         return false;
     }
     for (int i = 0; i < l->n; i++) {
-        if (l->s[i].mv < BL_MV_MIN || l->s[i].mv > BL_MV_MAX || (i && l->s[i].t <= l->s[i - 1].t)) {
+        if (l->s[i].mv < BL_MV_MIN || l->s[i].mv > BL_LI_MAX || (i && l->s[i].t <= l->s[i - 1].t)) {
             return false;
         }
     }
     return true;
 }
 
-/* 電池を替えた（自動で気づいたとき・設定アプリで押したとき） */
+/* 記録の始めから終わりまでに下がった電圧 */
+static inline int bl_drop(const struct bl_log *l) { return l->n ? l->s[0].mv - l->s[l->n - 1].mv : 0; }
+
+/* 電池を替えた・充電した（自動で気づいたとき・設定アプリで押したとき） */
 static inline void bl_new_battery(struct bl_side *b, uint32_t total) {
-    if (b->log.n >= 6) { /* すぐに替えた分は、手がかりにならない */
+    const bool li = b->log.n && b->log.s[0].mv >= BL_LI_MIN, li_prev = b->prev.n && b->prev.s[0].mv >= BL_LI_MIN;
+    /* すぐに替えた分は、手がかりにならない。こまめに充電したときは、大きく下がった前の記録のほうを残す */
+    if (b->log.n >= 6 && !(li && li_prev && bl_drop(&b->log) < BL_LI_DROP && bl_drop(&b->log) < bl_drop(&b->prev))) {
         b->prev = b->log;
     }
     bl_clear(&b->log, total);
@@ -96,20 +105,24 @@ static inline void bl_restart(struct bl_side *b) {
     b->check_sum = 0;
 }
 
-/* 測った電圧を 1 つ渡す。total は通算の時間 */
-static inline enum bl_result bl_feed(struct bl_side *b, uint32_t total, int mv) {
+/* 測った電圧を 1 つ渡す。total は通算の時間、li はリチウムイオンか（設定で選んだ「残量の計算のしかた」から） */
+static inline enum bl_result bl_feed(struct bl_side *b, uint32_t total, int mv, bool li) {
     struct bl_log *l = &b->log;
-    if (mv < BL_MV_MIN || mv > BL_MV_MAX) {
+    if (mv < (li ? BL_LI_MIN : BL_MV_MIN) || mv > (li ? BL_LI_MAX : BL_MV_MAX)) {
         return BL_NONE;
     }
     enum bl_result r = BL_NONE;
+    if (l->n && (l->s[0].mv >= BL_LI_MIN) != li) { /* 電池の種類が変わった */
+        bl_new_battery(b, total);
+        r = BL_CHANGED;
+    }
     if (b->check_n < BL_CHECK_COUNT) {
         b->check_sum += mv;
         if (++b->check_n < BL_CHECK_COUNT) {
-            return BL_NONE; /* 入れた直後の値は、休んで少し高く出るので、記録にも使わない */
+            return r; /* 入れた直後の値は、休んで少し高く出るので、記録にも使わない */
         }
         const int avg = b->check_sum / BL_CHECK_COUNT;
-        if (l->n && avg >= BL_NEW_MV && avg - l->s[l->n - 1].mv >= BL_NEW_JUMP) {
+        if (l->n && avg >= BL_NEW_MV && avg - l->s[l->n - 1].mv >= (li ? BL_LI_JUMP : BL_NEW_JUMP)) {
             bl_new_battery(b, total);
             r = BL_CHANGED;
         }

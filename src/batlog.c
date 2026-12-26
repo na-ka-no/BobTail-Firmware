@@ -124,8 +124,14 @@ static void save_due(bool now) {
     }
 }
 
+/* リチウムイオンか。「残量の計算のしかた」で選ぶ（自分で決めた電圧のときは、満タンの電圧で見分ける） */
+static bool lithium(void) {
+    const int mode = nakano_battery_cfg_mode();
+    return mode == 2 || (mode == 1 && nakano_battery_cfg_max_mv() > BL_MV_MAX);
+}
+
 static void feed(int s, int mv) {
-    enum bl_result r = bl_feed(&side[s], ten(s), mv);
+    enum bl_result r = bl_feed(&side[s], ten(s), mv, lithium());
     if (r != BL_NONE) {
         dirty[s] = true;
         unsaved = MAX(unsaved, SAVE_MIN);
@@ -184,6 +190,10 @@ static int batlog_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
     left_mv = ev->channel_data[0].value.val1;
+    if (left_usb && left_mv) { /* 左手の USB を抜いた：充電されたかを確かめる */
+        bl_restart(&side[L]);
+        asked = ask_wait = 0; /* しばらく 1 分ごとに聞く */
+    }
     left_usb = left_mv == 0;
     feed(L, left_mv);
     return ZMK_EV_EVENT_HANDLED;
