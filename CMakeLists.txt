@@ -56,6 +56,8 @@ if(CONFIG_ZMK_SPLIT OR CONFIG_NAKANO_SETTINGS)
   target_sources(app PRIVATE src/split_cfg.c src/boot_led.c)
   # 異常終了したら、止まったままにせず起動し直す（実機だけ。PC 上の試験では使わない）
   target_sources_ifdef(CONFIG_SOC_SERIES_NRF52X app PRIVATE src/fatal_restart.c)
+  # XIAO の中で、使わない電気を止める（外付けのフラッシュメモリを眠らせる・チップの不具合 246 番の回避）
+  target_sources_ifdef(CONFIG_SOC_NRF52840 app PRIVATE src/chip_rest.c)
 endif()
 
 # 左手：USB でつないだときだけ、左右のつながりを直す命令を受け付ける（left_usb.c）
